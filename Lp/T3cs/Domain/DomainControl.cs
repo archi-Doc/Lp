@@ -58,8 +58,9 @@ public partial class DomainControl
         if (!string.IsNullOrEmpty(domain))
         {
             var result = await this.AddDomain(domain).ConfigureAwait(false);
-            if (result != T3csResult.Success)
-            {
+            if (result != T3csResult.Success &&
+                result != T3csResult.NoData)
+            {// Without the seed key (e.g. a new data directory), only the domain is skipped, as with the stored domains below.
                 throw new PanicException();
             }
         }
@@ -128,7 +129,8 @@ public partial class DomainControl
             seedKey = await this.lpService.GetSeedKeyFromCode(domainAssignment.Code).ConfigureAwait(false);
             if (seedKey is null)
             {
-                return T3csResult.InvalidData;
+                this.logger.GetWriter(LogLevel.Error)?.Write(Hashed.Domain.FailedToRetrieveSeedKey, domainAssignment.Name);
+                return T3csResult.NoData;
             }
         }
 
