@@ -16,16 +16,16 @@ public partial class Batch
             this.logger = logger;
         }
 
-        public async Task Execute(ExecuteOptions option, string[] args, CancellationToken cancellationToken)
+        public async Task Execute(ExecuteOptions options, string[] args, CancellationToken cancellationToken)
         {
-            var name = GetName(option.Name);
+            var name = GetName(options.Name);
             if (this.vaultControl.Root.Remove(name))
             {
-                this.logger.GetWriter()?.Write(Hashed.CommandGroup.Removed, option.Name);
+                this.logger.GetWriter()?.Write(Hashed.CommandGroup.Removed, options.Name);
             }
             else
             {
-                this.logger.GetWriter(LogLevel.Warning)?.Write(Hashed.CommandGroup.NotFound, option.Name);
+                this.logger.GetWriter(LogLevel.Warning)?.Write(Hashed.CommandGroup.NotFound, options.Name);
             }
         }
 

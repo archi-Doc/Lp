@@ -13,8 +13,6 @@ namespace Lp;
 
 public partial class Merger : MergerBase, IUnitPreparable, IUnitExecutable
 {
-    private const string NameSuffix = "_M";
-
     #region FieldAndProperty
 
     [MemberNotNullWhen(true, nameof(Configuration))]
@@ -38,6 +36,8 @@ public partial class Merger : MergerBase, IUnitPreparable, IUnitExecutable
     protected EquityCreditPoint.GoshujinClass? equityCreditPoints;
 
     #endregion
+
+    private const string NameSuffix = "_M";
 
     public Merger(UnitContext context, LogUnit logUnit, NetBase netBase, LpBase lpBase, NetStats netStats, DomainControl domainControl)
         : base(context, logUnit, netBase, lpBase, netStats, domainControl)

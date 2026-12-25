@@ -94,7 +94,7 @@ public class Program
                 context.AddLogOutputResolver(context =>
                 {
                     if (context.LogLevel == LogLevel.Debug)
-                    {//
+                    {
                         context.SetOutput<ConsoleLogOutput>();
                         return;
                     }

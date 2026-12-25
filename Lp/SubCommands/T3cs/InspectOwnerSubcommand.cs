@@ -16,9 +16,9 @@ public class InspectOwnerSubcommand : ISimpleCommand<InspectOwnerOptions>
         this.lpService = lpService;
     }
 
-    public async Task Execute(InspectOwnerOptions option, string[] args, CancellationToken cancellationToken)
+    public async Task Execute(InspectOwnerOptions options, string[] args, CancellationToken cancellationToken)
     {
-        var r = await this.lpService.ParseAuthorityAndCredit(option.Source);
+        var r = await this.lpService.ParseAuthorityAndCredit(options.Source);
         if (!r.IsSuccess)
         {
             this.userInterfaceService.WriteLine(HashedString.FromEnum(r.Code));

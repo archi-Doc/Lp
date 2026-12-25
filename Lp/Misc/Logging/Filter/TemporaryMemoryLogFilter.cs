@@ -34,14 +34,14 @@ public class TemporaryMemoryLogFilter : ILogFilter
     {
     }
 
-    public LogWriter? Filter(LogFilterContext param)
+    public LogWriter? Filter(LogFilterContext context)
     {
         if (this.Enabled)
         {
-            return this.cache.TryGet(param);
+            return this.cache.TryGet(context);
         }
 
-        return param.OriginalWriter;
+        return context.OriginalWriter;
     }
 
     public bool Enabled { get; set; }

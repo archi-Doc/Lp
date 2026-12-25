@@ -13,42 +13,6 @@ public sealed partial class Authority
     public const string Name = "Authority";
     private const int MinimumSeedLength = 32;
 
-    internal static Authority? GetFromVault(Vault vault)
-    {
-        if (vault.TryGetObject<Authority>(Name, out var authority, out _))
-        {
-            authority.Vault = vault;
-            return authority;
-        }
-        else
-        {
-            // vault.ParentVault?.Remove(name);
-            return default;
-        }
-    }
-
-    private static SeedKey CreateSeedKey(byte[] seed, Credit credit)
-    {
-        SeedKey seedKey;
-        var writer = TinyhandWriter.CreateFromThreadStaticBuffer();
-        try
-        {
-            writer.WriteRaw(seed);
-            TinyhandSerializer.SerializeObject(ref writer, credit);
-            writer.FlushAndGetReadOnlySpan(out var span, out _);
-
-            Span<byte> s = stackalloc byte[Blake3.HashLength];
-            Blake3.Get256Span(span, s);
-            seedKey = SeedKey.New(s, KeyOrientation.NotSpecified);
-        }
-        finally
-        {
-            writer.Dispose();
-        }
-
-        return seedKey;
-    }
-
     #region FieldAndProperty
 
     [Key(0)]
@@ -137,4 +101,40 @@ public sealed partial class Authority
 
     public override string ToString()
         => $"PublicKey=\"{this.GetSeedKey().GetSignaturePublicKey()}\", Lifetime={this.Lifecycle}, DurationMics={this.DurationMics}";
+
+    internal static Authority? GetFromVault(Vault vault)
+    {
+        if (vault.TryGetObject<Authority>(Name, out var authority, out _))
+        {
+            authority.Vault = vault;
+            return authority;
+        }
+        else
+        {
+            // vault.ParentVault?.Remove(name);
+            return default;
+        }
+    }
+
+    private static SeedKey CreateSeedKey(byte[] seed, Credit credit)
+    {
+        SeedKey seedKey;
+        var writer = TinyhandWriter.CreateFromThreadStaticBuffer();
+        try
+        {
+            writer.WriteRaw(seed);
+            TinyhandSerializer.SerializeObject(ref writer, credit);
+            writer.FlushAndGetReadOnlySpan(out var span, out _);
+
+            Span<byte> s = stackalloc byte[Blake3.HashLength];
+            Blake3.Get256Span(span, s);
+            seedKey = SeedKey.New(s, KeyOrientation.NotSpecified);
+        }
+        finally
+        {
+            writer.Dispose();
+        }
+
+        return seedKey;
+    }
 }

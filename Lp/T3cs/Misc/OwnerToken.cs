@@ -65,8 +65,8 @@ public sealed partial class OwnerToken : ISignAndVerify, IEquatable<OwnerToken>,
 
     #endregion
 
-    public static bool TryParse(ReadOnlySpan<char> source, [MaybeNullWhen(false)] out OwnerToken instance, out int read, IConversionOptions? conversionOptions = default)
-        => TokenHelper.TryParse(Identifier, source, out instance, out read, conversionOptions);
+    public static bool TryParse(ReadOnlySpan<char> source, [MaybeNullWhen(false)] out OwnerToken result, out int charsRead, IConversionOptions? conversionOptions = default)
+        => TokenHelper.TryParse(Identifier, source, out result, out charsRead, conversionOptions);
 
     public bool Validate()
     {
@@ -97,6 +97,6 @@ public sealed partial class OwnerToken : ISignAndVerify, IEquatable<OwnerToken>,
     public int GetStringLength()
         => -1;
 
-    public bool TryFormat(Span<char> destination, out int written, IConversionOptions? conversionOptions = default)
-        => TokenHelper.TryFormat(this, Identifier, destination, out written, conversionOptions);
+    public bool TryFormat(Span<char> destination, out int charsWritten, IConversionOptions? conversionOptions = default)
+        => TokenHelper.TryFormat(this, Identifier, destination, out charsWritten, conversionOptions);
 }

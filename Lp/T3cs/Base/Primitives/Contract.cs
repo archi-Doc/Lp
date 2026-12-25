@@ -57,18 +57,18 @@ public readonly partial struct Contract : IEquatable<Contract>, ITinyhandSeriali
         this.Total = total;
     }
 
-    static void ITinyhandSerializable<Contract>.Serialize(ref TinyhandWriter writer, scoped ref Contract v, TinyhandSerializerOptions options)
+    static void ITinyhandSerializable<Contract>.Serialize(ref TinyhandWriter writer, scoped ref Contract value, TinyhandSerializerOptions options)
     {
         if (options.IsSignatureMode)
         {
-            if (v.proofOrIdentifier is ContractableProof)
+            if (value.proofOrIdentifier is ContractableProof)
             {
-                // v.GetIdentifier(writer.Level); // Cannot use a thread static buffer.
+                // value.GetIdentifier(writer.Level); // Cannot use a thread static buffer.
                 Span<byte> span = stackalloc byte[Identifier.Length];
-                v.GetHash(span);
+                value.GetHash(span);
                 writer.WriteRaw(span);
             }
-            else if (v.proofOrIdentifier is byte[] identifier)
+            else if (value.proofOrIdentifier is byte[] identifier)
             {
                 writer.WriteRaw(identifier);
             }
@@ -77,11 +77,11 @@ public readonly partial struct Contract : IEquatable<Contract>, ITinyhandSeriali
         {
             writer.WriteArrayHeader(3);
 
-            if (v.proofOrIdentifier is byte[] identifier)
+            if (value.proofOrIdentifier is byte[] identifier)
             {
                 writer.Write(identifier);
             }
-            else if (v.proofOrIdentifier is Proof proof)
+            else if (value.proofOrIdentifier is Proof proof)
             {
                 TinyhandSerializer.SerializeObject(ref writer, proof, options);
             }
@@ -90,12 +90,12 @@ public readonly partial struct Contract : IEquatable<Contract>, ITinyhandSeriali
                 writer.WriteNil();
             }
 
-            writer.Write(v.Partial);
-            writer.Write(v.Total);
+            writer.Write(value.Partial);
+            writer.Write(value.Total);
         }
     }
 
-    static unsafe void ITinyhandSerializable<Contract>.Deserialize(ref TinyhandReader reader, scoped ref Contract v, TinyhandSerializerOptions options)
+    static unsafe void ITinyhandSerializable<Contract>.Deserialize(ref TinyhandReader reader, scoped ref Contract value, TinyhandSerializerOptions options)
     {
         var numberOfData = reader.ReadArrayHeader();
         options.Security.IncrementDepth(ref reader);
@@ -107,12 +107,12 @@ public readonly partial struct Contract : IEquatable<Contract>, ITinyhandSeriali
                 if (c == (byte)MessagePackCode.Bin8 || c == (byte)MessagePackCode.Bin16 || c == (byte)MessagePackCode.Bin32)
                 {// byte[] Identifier
                     var identifier = reader.ReadBytesToArray();
-                    Unsafe.AsRef(in v.proofOrIdentifier) = identifier;
+                    Unsafe.AsRef(in value.proofOrIdentifier) = identifier;
                 }
                 else
                 {// Proof
                     var proof = TinyhandSerializer.DeserializeAndReconstructObject<Proof>(ref reader, options);
-                    Unsafe.AsRef(in v.proofOrIdentifier) = proof;
+                    Unsafe.AsRef(in value.proofOrIdentifier) = proof;
                 }
             }
 
@@ -120,7 +120,7 @@ public readonly partial struct Contract : IEquatable<Contract>, ITinyhandSeriali
             {
                 long vd;
                 vd = reader.ReadInt64();
-                fixed (long* ptr = &v.Partial)
+                fixed (long* ptr = &value.Partial)
                 {
                     *ptr = vd;
                 }
@@ -130,7 +130,7 @@ public readonly partial struct Contract : IEquatable<Contract>, ITinyhandSeriali
             {
                 long vd;
                 vd = reader.ReadInt64();
-                fixed (long* ptr = &v.Total)
+                fixed (long* ptr = &value.Total)
                 {
                     *ptr = vd;
                 }
@@ -147,10 +147,10 @@ public readonly partial struct Contract : IEquatable<Contract>, ITinyhandSeriali
         }
     }
 
-    static Contract ITinyhandCloneable<Contract>.Clone(scoped ref Contract v, TinyhandSerializerOptions options)
+    static Contract ITinyhandCloneable<Contract>.Clone(scoped ref Contract value, TinyhandSerializerOptions options)
     {// The generated method ignores the members of a type with custom serialization, so a deep copy is implemented here.
-        var value = v;
-        if (v.proofOrIdentifier is Proof proof)
+        var clone = value;
+        if (value.proofOrIdentifier is Proof proof)
         {// Proof is a union (abstract) type that does not support Clone(), so it is copied through serialization.
             var writer = TinyhandWriter.CreateFromBytePool();
             try
@@ -158,19 +158,19 @@ public readonly partial struct Contract : IEquatable<Contract>, ITinyhandSeriali
                 TinyhandSerializer.SerializeObject(ref writer, proof, options);
                 writer.FlushAndGetReadOnlySpan(out var span, out _);
                 var reader = new TinyhandReader(span);
-                Unsafe.AsRef(in value.proofOrIdentifier) = TinyhandSerializer.DeserializeObject<Proof>(ref reader, options);
+                Unsafe.AsRef(in clone.proofOrIdentifier) = TinyhandSerializer.DeserializeObject<Proof>(ref reader, options);
             }
             finally
             {
                 writer.Dispose();
             }
         }
-        else if (v.proofOrIdentifier is byte[] identifier)
+        else if (value.proofOrIdentifier is byte[] identifier)
         {
-            Unsafe.AsRef(in value.proofOrIdentifier) = identifier.AsSpan().ToArray();
+            Unsafe.AsRef(in clone.proofOrIdentifier) = identifier.AsSpan().ToArray();
         }
 
-        return value;
+        return clone;
     }
 
     public bool TryGetProof([MaybeNullWhen(false)] out ContractableProof proof)

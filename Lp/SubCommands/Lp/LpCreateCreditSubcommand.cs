@@ -16,7 +16,7 @@ public class LpCreateCreditSubcommand : ISimpleCommand<LpCreateCreditOptions>
         this.lpService = lpService;
     }
 
-    public async Task Execute(LpCreateCreditOptions option, string[] args, CancellationToken cancellationToken)
+    public async Task Execute(LpCreateCreditOptions options, string[] args, CancellationToken cancellationToken)
     {
         var lpSeedKey = await this.lpService.AuthorityControl.GetLpSeedKey(this.logger);
         if (lpSeedKey is null)
@@ -24,7 +24,7 @@ public class LpCreateCreditSubcommand : ISimpleCommand<LpCreateCreditOptions>
             return;
         }
 
-        var r = await this.lpService.ParseAuthorityAndCredit(option.Source);
+        var r = await this.lpService.ParseAuthorityAndCredit(options.Source);
         if (!r.IsSuccess)
         {
             this.userInterfaceService.WriteLine(HashedString.FromEnum(r.Code));

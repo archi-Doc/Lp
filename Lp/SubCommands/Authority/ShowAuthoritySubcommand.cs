@@ -19,15 +19,15 @@ public class ShowAuthoritySubcommand : ISimpleCommand<AuthoritySubcommandNameOpt
         this.authorityControl = authorityControl;
     }
 
-    public async Task Execute(AuthoritySubcommandNameOptions option, string[] args, CancellationToken cancellationToken)
+    public async Task Execute(AuthoritySubcommandNameOptions options, string[] args, CancellationToken cancellationToken)
     {
-        if (!this.authorityControl.Exists(option.AuthorityName))
+        if (!this.authorityControl.Exists(options.AuthorityName))
         {// Not found
-            this.userInterfaceService.WriteLine(Hashed.Authority.NotFound, option.AuthorityName);
+            this.userInterfaceService.WriteLine(Hashed.Authority.NotFound, options.AuthorityName);
             return;
         }
 
-        var authority = await this.authorityControl.GetAuthority(option.AuthorityName);
+        var authority = await this.authorityControl.GetAuthority(options.AuthorityName);
         if (authority is not null)
         {
             this.userInterfaceService.WriteLine($"{authority.ToString()}");
@@ -35,7 +35,7 @@ public class ShowAuthoritySubcommand : ISimpleCommand<AuthoritySubcommandNameOpt
         }
         else
         {
-            this.logger.GetWriter(LogLevel.Warning)?.Write(Hashed.Authority.NotAvailable, option.AuthorityName);
+            this.logger.GetWriter(LogLevel.Warning)?.Write(Hashed.Authority.NotAvailable, options.AuthorityName);
         }
     }
 }

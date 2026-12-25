@@ -128,7 +128,7 @@ public readonly partial struct DualAddress : IStringConvertible<DualAddress>
 
     public bool IsValidIpv6 => this.Port6 != 0;
 
-    public static bool TryParse(ReadOnlySpan<char> source, [MaybeNullWhen(false)] out DualAddress instance, out int read, IConversionOptions? conversionOptions = default)
+    public static bool TryParse(ReadOnlySpan<char> source, [MaybeNullWhen(false)] out DualAddress result, out int charsRead, IConversionOptions? conversionOptions = default)
     {// 1.2.3.4:55, []:55, 1.2.3.4:55[]:55
         ushort port4 = 0;
         ushort port6 = 0;
@@ -136,8 +136,8 @@ public readonly partial struct DualAddress : IStringConvertible<DualAddress>
         ulong address6a = 0;
         ulong address6b = 0;
 
-        instance = default;
-        read = 0;
+        result = default;
+        charsRead = 0;
 
         source = source.Trim();
         if (source.Length == 0)
@@ -152,8 +152,8 @@ public readonly partial struct DualAddress : IStringConvertible<DualAddress>
         // TryParse IPv6
         TryParseIPv6(ref source, out port6, out address6a, out address6b);
 
-        instance = new(port4, address4, port6, address6a, address6b);
-        read = source.Length;
+        result = new(port4, address4, port6, address6a, address6b);
+        charsRead = source.Length;
         return true;
     }
 
@@ -163,11 +163,11 @@ public readonly partial struct DualAddress : IStringConvertible<DualAddress>
     public int GetStringLength()
         => -1;
 
-    public bool TryFormat(Span<char> destination, out int written, IConversionOptions? conversionOptions = default)
+    public bool TryFormat(Span<char> destination, out int charsWritten, IConversionOptions? conversionOptions = default)
     {// 15 + 1 + 5, 54 + 1 + 5 + 2
         if (destination.Length < MaxStringLength)
         {
-            written = 0;
+            charsWritten = 0;
             return false;
         }
 
@@ -177,17 +177,17 @@ public readonly partial struct DualAddress : IStringConvertible<DualAddress>
             Span<byte> ipv4byte = stackalloc byte[4];
             BitConverter.TryWriteBytes(ipv4byte, this.Address4);
             var ipv4 = new IPAddress(ipv4byte);
-            if (!ipv4.TryFormat(span, out written))
+            if (!ipv4.TryFormat(span, out charsWritten))
             {
                 return false;
             }
 
-            span = span.Slice(written);
+            span = span.Slice(charsWritten);
 
             span[0] = ':';
             span = span.Slice(1);
-            this.Port4.TryFormat(span, out written);
-            span = span.Slice(written);
+            this.Port4.TryFormat(span, out charsWritten);
+            span = span.Slice(charsWritten);
         }
 
         if (this.IsValidIpv6)
@@ -199,22 +199,22 @@ public readonly partial struct DualAddress : IStringConvertible<DualAddress>
             BitConverter.TryWriteBytes(ipv6byte, this.Address6A);
             BitConverter.TryWriteBytes(ipv6byte.Slice(sizeof(ulong)), this.Address6B);
             var ipv6 = new IPAddress(ipv6byte);
-            if (!ipv6.TryFormat(span, out written))
+            if (!ipv6.TryFormat(span, out charsWritten))
             {
                 return false;
             }
 
-            span = span.Slice(written);
+            span = span.Slice(charsWritten);
 
             span[0] = ']';
             span[1] = ':';
             span = span.Slice(2);
 
-            this.Port6.TryFormat(span, out written);
-            span = span.Slice(written);
+            this.Port6.TryFormat(span, out charsWritten);
+            span = span.Slice(charsWritten);
         }
 
-        written = destination.Length - span.Length;
+        charsWritten = destination.Length - span.Length;
         return true;
     }
 

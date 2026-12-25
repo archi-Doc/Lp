@@ -88,39 +88,39 @@ public sealed partial record class CryptoOwnership : IValidatable, IEquatable<Cr
         }
     }*/
 
-    public static bool TryParse(ReadOnlySpan<char> source, [MaybeNullWhen(false)] out CryptoOwnership? instance, out int read, IConversionOptions? conversionOptions = default)
+    public static bool TryParse(ReadOnlySpan<char> source, [MaybeNullWhen(false)] out CryptoOwnership? result, out int charsRead, IConversionOptions? conversionOptions = default)
     {// CryptoKey@Ideitifier/Mergers
         var span = source;
-        instance = default;
-        read = 0;
+        result = default;
+        charsRead = 0;
 
-        if (!CryptoKey.TryParse(span, out var cryptoKey, out read, conversionOptions))
+        if (!CryptoKey.TryParse(span, out var cryptoKey, out charsRead, conversionOptions))
         {
             return false;
         }
 
-        span = span.Slice(read);
-        if (!Credit.TryParse(span, out var credit, out read, conversionOptions))
+        span = span.Slice(charsRead);
+        if (!Credit.TryParse(span, out var credit, out charsRead, conversionOptions))
         {
             return false;
         }
 
-        span = span.Slice(read);
+        span = span.Slice(charsRead);
         if (!CryptoOwnership.TryCreate(cryptoKey, credit, out var value))
         {
             return false;
         }
 
-        instance = value;
-        read = source.Length - span.Length;
+        result = value;
+        charsRead = source.Length - span.Length;
         return true;
     }
 
     public int GetStringLength() => this.Owner.GetStringLength() + this.Credit.GetStringLength();
 
-    public bool TryFormat(Span<char> destination, out int written, IConversionOptions? conversionOptions = default)
+    public bool TryFormat(Span<char> destination, out int charsWritten, IConversionOptions? conversionOptions = default)
     {
-        written = 0;
+        charsWritten = 0;
         if (destination.Length < this.GetStringLength())
         {
             return false;
@@ -138,7 +138,7 @@ public sealed partial record class CryptoOwnership : IValidatable, IEquatable<Cr
             return false;
         }
 
-        written = ownerWritten + creditWritten;
+        charsWritten = ownerWritten + creditWritten;
         return true;
     }
 

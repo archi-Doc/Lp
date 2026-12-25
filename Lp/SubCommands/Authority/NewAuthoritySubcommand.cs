@@ -15,30 +15,30 @@ public class NewAuthoritySubcommand : ISimpleCommand<AuthoritySubcommandNewOptio
         this.authorityControl = authorityControl;
     }
 
-    public async Task Execute(AuthoritySubcommandNewOptions option, string[] args, CancellationToken cancellationToken)
+    public async Task Execute(AuthoritySubcommandNewOptions options, string[] args, CancellationToken cancellationToken)
     {
         byte[]? seed = default;
-        if (option.Seedphrase is not null)
+        if (options.Seedphrase is not null)
         {
-            seed = Seedphrase.TryGetSeed(option.Seedphrase);
+            seed = Seedphrase.TryGetSeed(options.Seedphrase);
             if (seed is null)
             {// Write to the console only; the logger also writes to the log file, and the phrase may be almost valid.
-                this.userInterfaceService.WriteLine(Hashed.Seedphrase.Invalid, option.Seedphrase);
+                this.userInterfaceService.WriteLine(Hashed.Seedphrase.Invalid, options.Seedphrase);
                 return;
             }
         }
 
-        var seconds = option.LifetimeInSeconds < 0 ? 0 : option.LifetimeInSeconds;
-        var authority = new Authority(seed, option.Lifetime, Mics.FromSeconds(seconds));
-        var result = this.authorityControl.NewAuthority(option.Name, option.Passphrase ?? string.Empty, authority);
+        var seconds = options.LifetimeInSeconds < 0 ? 0 : options.LifetimeInSeconds;
+        var authority = new Authority(seed, options.Lifetime, Mics.FromSeconds(seconds));
+        var result = this.authorityControl.NewAuthority(options.Name, options.Passphrase ?? string.Empty, authority);
 
         if (result)
         {// Success
-            this.logger.GetWriter()?.Write(Hashed.Authority.Created, option.Name);
+            this.logger.GetWriter()?.Write(Hashed.Authority.Created, options.Name);
         }
         else
         {// Failed
-            this.logger.GetWriter()?.Write(Hashed.Authority.AlreadyExists, option.Name);
+            this.logger.GetWriter()?.Write(Hashed.Authority.AlreadyExists, options.Name);
         }
     }
 

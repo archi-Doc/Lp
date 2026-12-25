@@ -62,66 +62,6 @@ public partial class Linkage
     public static bool TryCreate(ContractableEvidence evidence1, ContractableEvidence evidence2, [MaybeNullWhen(false)] out Linkage linkage)
         => TryCreate(() => new Linkage(), evidence1, evidence2, out linkage);
 
-    protected static bool TryCreate<TLinkage>(Func<TLinkage> constructor, ContractableEvidence evidence1, ContractableEvidence evidence2, [MaybeNullWhen(false)] out TLinkage linkage)
-        where TLinkage : Linkage
-    {
-        linkage = default;
-        if (evidence1.IsPrimary)
-        {
-            if (evidence2.IsPrimary)
-            {
-                return false;
-            }
-        }
-        else
-        {
-            if (evidence2.IsPrimary)
-            {
-                (evidence1, evidence2) = (evidence2, evidence1);
-            }
-            else
-            {
-                return false;
-            }
-        }
-
-        if (!evidence1.Contract1.Equals(evidence2.Contract1) ||
-            !evidence1.Contract2.Equals(evidence2.Contract2))
-        {
-            return false;
-        }
-
-        if (evidence1.LinkedMicsId != evidence2.LinkedMicsId)
-        {
-            return false;
-        }
-
-        if (evidence1.ExpirationMics != evidence2.ExpirationMics)
-        {
-            return false;
-        }
-
-        if (!evidence1.ValidateAndVerify(ValidationOption.Default) ||
-            !evidence2.ValidateAndVerify(ValidationOption.Default))
-        {
-            return false;
-        }
-
-        linkage = constructor();
-        linkage.Contract1 = evidence1.Contract1;
-        linkage.Contract2 = evidence1.Contract2;
-        linkage.LinkedMics = evidence1.LinkedMicsId;
-        linkage.ExpirationMics = evidence1.ExpirationMics;
-        linkage.MergerSignature10 = evidence1.MergerSignature0;
-        linkage.MergerSignature11 = evidence1.MergerSignature1;
-        linkage.MergerSignature12 = evidence1.MergerSignature2;
-        linkage.MergerSignature20 = evidence2.MergerSignature0;
-        linkage.MergerSignature21 = evidence2.MergerSignature1;
-        linkage.MergerSignature22 = evidence2.MergerSignature2;
-
-        return true;
-    }
-
     protected Linkage()
     {
         this.Contract1 = default!;
@@ -192,6 +132,66 @@ public partial class Linkage
     internal void SetSignInternal(byte[] sign)
     {
         this.linkerSignature = sign;
+    }
+
+    protected static bool TryCreate<TLinkage>(Func<TLinkage> constructor, ContractableEvidence evidence1, ContractableEvidence evidence2, [MaybeNullWhen(false)] out TLinkage linkage)
+        where TLinkage : Linkage
+    {
+        linkage = default;
+        if (evidence1.IsPrimary)
+        {
+            if (evidence2.IsPrimary)
+            {
+                return false;
+            }
+        }
+        else
+        {
+            if (evidence2.IsPrimary)
+            {
+                (evidence1, evidence2) = (evidence2, evidence1);
+            }
+            else
+            {
+                return false;
+            }
+        }
+
+        if (!evidence1.Contract1.Equals(evidence2.Contract1) ||
+            !evidence1.Contract2.Equals(evidence2.Contract2))
+        {
+            return false;
+        }
+
+        if (evidence1.LinkedMicsId != evidence2.LinkedMicsId)
+        {
+            return false;
+        }
+
+        if (evidence1.ExpirationMics != evidence2.ExpirationMics)
+        {
+            return false;
+        }
+
+        if (!evidence1.ValidateAndVerify(ValidationOption.Default) ||
+            !evidence2.ValidateAndVerify(ValidationOption.Default))
+        {
+            return false;
+        }
+
+        linkage = constructor();
+        linkage.Contract1 = evidence1.Contract1;
+        linkage.Contract2 = evidence1.Contract2;
+        linkage.LinkedMics = evidence1.LinkedMicsId;
+        linkage.ExpirationMics = evidence1.ExpirationMics;
+        linkage.MergerSignature10 = evidence1.MergerSignature0;
+        linkage.MergerSignature11 = evidence1.MergerSignature1;
+        linkage.MergerSignature12 = evidence1.MergerSignature2;
+        linkage.MergerSignature20 = evidence2.MergerSignature0;
+        linkage.MergerSignature21 = evidence2.MergerSignature1;
+        linkage.MergerSignature22 = evidence2.MergerSignature2;
+
+        return true;
     }
 
     private bool Validate(ValidationOption validationOptions, out SignaturePublicKey linkerPublicKey)

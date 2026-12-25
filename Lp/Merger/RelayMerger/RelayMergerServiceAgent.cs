@@ -5,7 +5,7 @@ using Netsphere.Crypto;
 namespace Lp.T3cs;
 
 [NetObject]
-internal class RelayMergerServiceAgent : MergerServiceAgent, IRelayMergerService
+internal class RelayMergerServiceAgent : MergerServiceAgentBase, IRelayMergerService
 {
     public RelayMergerServiceAgent(RelayMerger merger)
         : base(merger)

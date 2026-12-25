@@ -16,12 +16,12 @@ public partial class Batch
             this.vaultControl = vaultControl;
         }
 
-        public async Task Execute(ExecuteOptions option, string[] args, CancellationToken cancellationToken)
+        public async Task Execute(ExecuteOptions options, string[] args, CancellationToken cancellationToken)
         {
-            var name = GetName(option.Name);
+            var name = GetName(options.Name);
             if (!this.vaultControl.Root.TryGet<string[]>(name, out var commands, out _))
             {
-                this.logger.GetWriter(LogLevel.Warning)?.Write(Hashed.CommandGroup.NotFound, option.Name);
+                this.logger.GetWriter(LogLevel.Warning)?.Write(Hashed.CommandGroup.NotFound, options.Name);
                 return;
             }
 

@@ -222,7 +222,6 @@ public class LpUnit
                 context.SetOptions(context.GetOrCreateOptions<CrystalOptions>() with
                 {
                     DefaultSaveFormat = SaveFormat.Utf8,
-                    SaveInterval = TimeSpan.FromMinutes(10),
                     GlobalDirectory = new LocalDirectoryConfiguration(context.DataDirectory),
                     EnableFilerLogger = false,
                 });

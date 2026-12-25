@@ -29,9 +29,9 @@ internal sealed class ScriptedUserInterfaceService : IUserInterfaceService
     public Task<InputResult> ReadPassword(bool cancelOnEscape, string? description, CancellationToken cancellationToken = default)
     {
         this.PasswordRequests++;
-        return Task.FromResult(this.passwords.TryDequeue(out var password) && password is not null ?
-            new InputResult(password) :
-            new InputResult(InputResultKind.Terminated));
+        return Task.FromResult(this.passwords.TryDequeue(out var password) && password is not null
+            ? new InputResult(password)
+            : new InputResult(InputResultKind.Terminated));
     }
 
     public Task<InputResult> ReadLine(bool cancelOnEscape, string? description, CancellationToken cancellationToken = default)

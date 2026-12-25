@@ -25,13 +25,13 @@ public sealed partial class CodeAndCredit : IValidatable, IEquatable<CodeAndCred
 
     #region IStringConvertible
 
-    public static bool TryParse(ReadOnlySpan<char> source, [MaybeNullWhen(false)] out CodeAndCredit instance, out int read, IConversionOptions? conversionOptions = default)
+    public static bool TryParse(ReadOnlySpan<char> source, [MaybeNullWhen(false)] out CodeAndCredit result, out int charsRead, IConversionOptions? conversionOptions = default)
     {// Code@Credit
         var idx = source.IndexOf(LpConstants.CreditSymbol);
         if (idx < 0)
         {
-            instance = default;
-            read = 0;
+            result = default;
+            charsRead = 0;
             return false;
         }
 
@@ -39,14 +39,14 @@ public sealed partial class CodeAndCredit : IValidatable, IEquatable<CodeAndCred
         source = source.Slice(idx);
         if (Credit.TryParse(source, out var credit, out var r, conversionOptions))
         {
-            instance = new CodeAndCredit(codeSpan.ToString(), credit);
-            read = idx + r;
+            result = new CodeAndCredit(codeSpan.ToString(), credit);
+            charsRead = idx + r;
             return true;
         }
         else
         {
-            instance = default;
-            read = 0;
+            result = default;
+            charsRead = 0;
             return false;
         }
     }
@@ -58,10 +58,10 @@ public sealed partial class CodeAndCredit : IValidatable, IEquatable<CodeAndCred
         return this.Code.Length + this.Credit.GetStringLength();
     }
 
-    public bool TryFormat(Span<char> destination, out int written, IConversionOptions? conversionOptions = default)
+    public bool TryFormat(Span<char> destination, out int charsWritten, IConversionOptions? conversionOptions = default)
     {
         var span = destination;
-        written = 0;
+        charsWritten = 0;
         var length = this.GetStringLength();
         if (span.Length < length)
         {
@@ -73,11 +73,11 @@ public sealed partial class CodeAndCredit : IValidatable, IEquatable<CodeAndCred
 
         if (!this.Credit.TryFormat(span, out var w, conversionOptions))
         {
-            written = 0;
+            charsWritten = 0;
             return false;
         }
 
-        written = this.Code.Length + w;
+        charsWritten = this.Code.Length + w;
         return true;
     }
 

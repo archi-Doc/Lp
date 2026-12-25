@@ -28,13 +28,25 @@ public partial interface IMergerService : INetServiceWithOwner
 }
 
 [NetObject]
-internal class MergerServiceAgent : IMergerService
+internal class MergerServiceAgent : MergerServiceAgentBase, IMergerService
+{
+    public MergerServiceAgent(Merger merger)
+        : base(merger)
+    {
+    }
+}
+
+/// <summary>
+/// Implements the methods of <see cref="IMergerService"/> without declaring the interface,<br/>
+/// because only one [NetObject] (including its base classes) can implement a service interface.
+/// </summary>
+internal abstract class MergerServiceAgentBase
 {
     private readonly Merger merger;
     private OwnerToken? ownerToken;
     private OwnerData? ownerData;
 
-    public MergerServiceAgent(Merger merger)
+    protected MergerServiceAgentBase(Merger merger)
     {
         this.merger = merger;
     }

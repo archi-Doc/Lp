@@ -9,14 +9,14 @@ internal class MachineLogFilter : ILogFilter
         this.lpBase = lpBase;
     }
 
-    public LogWriter? Filter(LogFilterContext param)
+    public LogWriter? Filter(LogFilterContext context)
     {
-        /*if (param.LogSourceType == typeof(Netsphere.Machines.EssentialNetMachine))
+        /*if (context.LogSourceType == typeof(Netsphere.Machines.EssentialNetMachine))
         {
-            return this.lpBase.Settings.Flags.LogEssentialNetMachine ? param.OriginalLogger : null;
+            return this.lpBase.Settings.Flags.LogEssentialNetMachine ? context.OriginalLogger : null;
         }*/
 
-        return param.OriginalWriter;
+        return context.OriginalWriter;
     }
 
     private LpBase lpBase;

@@ -26,6 +26,97 @@ public sealed partial record class CryptoKey : IEquatable<CryptoKey>, IStringCon
 
     public static int MaxStringLength => 3 + BaseHelper.UInt32MaxDecimalChars + EncryptedStringLength; // (id:encrypted)
 
+    public static bool TryParse(ReadOnlySpan<char> source, [MaybeNullWhen(false)] out CryptoKey result, out int charsRead, IConversionOptions? conversionOptions = null)
+    {// (:encrypted), (!raw), (id:encrypted), (id!raw)
+        uint subKey = 0;
+        result = null;
+        if (source.Length < 3)
+        {
+            goto Failure;
+        }
+
+        if (source[0] != SeedKeyHelper.PublicKeyOpenBracket)
+        {
+            goto Failure;
+        }
+
+        var last = source.IndexOf(SeedKeyHelper.PublicKeyCloseBracket);
+        if (last < 2 || last >= MaxStringLength)
+        {
+            goto Failure;
+        }
+
+        source = source.Slice(1, last - 1);
+        charsRead = last + 1;
+
+        // :encrypted, !raw, id:encrypted, id!raw
+        if (source[0] == SeedKeyHelper.PublicKeySeparator)
+        {// :encrypted
+            return TryParseEncrypted(subKey, source.Slice(1), out result, conversionOptions);
+        }
+        else if (source[0] == SeedKeyHelper.PublicKeySeparator2)
+        {// !raw
+            return TryParseRaw(subKey, source.Slice(1), out result, conversionOptions);
+        }
+
+        var encryptedIndex = source.IndexOf(SeedKeyHelper.PublicKeySeparator);
+        if (encryptedIndex > 0)
+        {// id:encrypted
+            if (!uint.TryParse(source.Slice(0, encryptedIndex), out subKey) ||
+                !ValidateSubKey(subKey))
+            {
+                return false;
+            }
+
+            source = source.Slice(encryptedIndex + 1);
+            return TryParseEncrypted(subKey, source, out result, conversionOptions);
+        }
+
+        var rawIndex = source.IndexOf(SeedKeyHelper.PublicKeySeparator2);
+        if (rawIndex > 0)
+        {// id:raw
+            if (!uint.TryParse(source.Slice(0, rawIndex), out subKey) ||
+                !ValidateSubKey(subKey))
+            {
+                return false;
+            }
+
+            source = source.Slice(rawIndex + 1);
+            return TryParseRaw(subKey, source, out result, conversionOptions);
+        }
+
+Failure:
+        charsRead = 0;
+        return false;
+
+        bool TryParseEncrypted(uint subKey, ReadOnlySpan<char> source, [MaybeNullWhen(false)] out CryptoKey? result, IConversionOptions? conversionOptions)
+        {
+            Span<byte> destination = stackalloc byte[EncryptedDataSize];
+            if (!FastBase64Url.TryDecode(source, destination, out var w) ||
+                w != EncryptedDataSize)
+            {
+                result = null;
+                return false;
+            }
+
+            result = new CryptoKey(subKey, destination);
+            return true;
+        }
+
+        bool TryParseRaw(uint subKey, ReadOnlySpan<char> source, [MaybeNullWhen(false)] out CryptoKey? result, IConversionOptions? conversionOptions)
+        {
+            if (!SignaturePublicKey.TryParse(source, out var publicKey, out _, conversionOptions))
+            {
+                result = null;
+                return false;
+            }
+
+            result = new CryptoKey(ref publicKey, false);
+            result.subKey = subKey;
+            return true;
+        }
+    }
+
     public int GetStringLength()
     {
         var length = 3;
@@ -46,102 +137,11 @@ public sealed partial record class CryptoKey : IEquatable<CryptoKey>, IStringCon
         return length;
     }
 
-    public static bool TryParse(ReadOnlySpan<char> source, [MaybeNullWhen(false)] out CryptoKey @object, out int read, IConversionOptions? conversionOptions = null)
-    {// (:encrypted), (!raw), (id:encrypted), (id!raw)
-        uint subKey = 0;
-        @object = null;
-        if (source.Length < 3)
-        {
-            goto Failure;
-        }
-
-        if (source[0] != SeedKeyHelper.PublicKeyOpenBracket)
-        {
-            goto Failure;
-        }
-
-        var last = source.IndexOf(SeedKeyHelper.PublicKeyCloseBracket);
-        if (last < 2 || last >= MaxStringLength)
-        {
-            goto Failure;
-        }
-
-        source = source.Slice(1, last - 1);
-        read = last + 1;
-
-        // :encrypted, !raw, id:encrypted, id!raw
-        if (source[0] == SeedKeyHelper.PublicKeySeparator)
-        {// :encrypted
-            return TryParseEncrypted(subKey, source.Slice(1), out @object, conversionOptions);
-        }
-        else if (source[0] == SeedKeyHelper.PublicKeySeparator2)
-        {// !raw
-            return TryParseRaw(subKey, source.Slice(1), out @object, conversionOptions);
-        }
-
-        var encryptedIndex = source.IndexOf(SeedKeyHelper.PublicKeySeparator);
-        if (encryptedIndex > 0)
-        {// id:encrypted
-            if (!uint.TryParse(source.Slice(0, encryptedIndex), out subKey) ||
-                !ValidateSubKey(subKey))
-            {
-                return false;
-            }
-
-            source = source.Slice(encryptedIndex + 1);
-            return TryParseEncrypted(subKey, source, out @object, conversionOptions);
-        }
-
-        var rawIndex = source.IndexOf(SeedKeyHelper.PublicKeySeparator2);
-        if (rawIndex > 0)
-        {// id:raw
-            if (!uint.TryParse(source.Slice(0, rawIndex), out subKey) ||
-                !ValidateSubKey(subKey))
-            {
-                return false;
-            }
-
-            source = source.Slice(rawIndex + 1);
-            return TryParseRaw(subKey, source, out @object, conversionOptions);
-        }
-
-Failure:
-        read = 0;
-        return false;
-
-        bool TryParseEncrypted(uint subKey, ReadOnlySpan<char> source, [MaybeNullWhen(false)] out CryptoKey? @object, IConversionOptions? conversionOptions)
-        {
-            Span<byte> destination = stackalloc byte[EncryptedDataSize];
-            if (!FastBase64Url.TryDecode(source, destination, out var w) ||
-                w != EncryptedDataSize)
-            {
-                @object = null;
-                return false;
-            }
-
-            @object = new CryptoKey(subKey, destination);
-            return true;
-        }
-
-        bool TryParseRaw(uint subKey, ReadOnlySpan<char> source, [MaybeNullWhen(false)] out CryptoKey? @object, IConversionOptions? conversionOptions)
-        {
-            if (!SignaturePublicKey.TryParse(source, out var publicKey, out _, conversionOptions))
-            {
-                @object = null;
-                return false;
-            }
-
-            @object = new CryptoKey(ref publicKey, false);
-            @object.subKey = subKey;
-            return true;
-        }
-    }
-
-    public bool TryFormat(Span<char> destination, out int written, IConversionOptions? conversionOptions = null)
+    public bool TryFormat(Span<char> destination, out int charsWritten, IConversionOptions? conversionOptions = null)
     {
         if (destination.Length < this.GetStringLength())
         {
-            written = 0;
+            charsWritten = 0;
             return false;
         }
 
@@ -154,7 +154,7 @@ Failure:
         {// (id:encrypted), (id!raw)
             if (!this.subKey.TryFormat(span, out w))
             {
-                written = 0;
+                charsWritten = 0;
                 return false;
             }
 
@@ -179,7 +179,7 @@ Failure:
             var publicKey = new SignaturePublicKey(this.x0, this.x1, this.x2, this.x3);
             if (!publicKey.TryFormatWithoutBracket(span, out w, conversionOptions))
             {
-                written = 0;
+                charsWritten = 0;
                 return false;
             }
 
@@ -189,28 +189,11 @@ Failure:
         span[0] = SeedKeyHelper.PublicKeyCloseBracket;
         span = span.Slice(1);
 
-        written = destination.Length - span.Length;
+        charsWritten = destination.Length - span.Length;
         return true;
     }
 
     #endregion
-
-    [MethodImpl(MethodImplOptions.AggressiveInlining)]
-    private static unsafe uint GenerateSubKey()
-    {
-        var id = RandomVault.Default.NextUInt32() & SubKey_IdMask;
-        ReadOnlySpan<byte> bytes = new ReadOnlySpan<byte>(&id, sizeof(uint));
-        return id | ((uint)XxHash3Slim.Hash64(bytes) & SubKey_HashMask);
-    }
-
-    [MethodImpl(MethodImplOptions.AggressiveInlining)]
-    private static unsafe bool ValidateSubKey(uint subId)
-    {
-        var id = subId & SubKey_IdMask;
-        ReadOnlySpan<byte> bytes = new ReadOnlySpan<byte>(&id, sizeof(uint));
-        var hash = (uint)XxHash3Slim.Hash64(bytes);
-        return (subId & SubKey_HashMask) == (hash & SubKey_HashMask);
-    }
 
     #region FieldAndProperty
 
@@ -468,6 +451,23 @@ Failure:
     public override string ToString() => this.ConvertToString();
 
     public string ToString(IConversionOptions? conversionOptions) => this.ConvertToString(conversionOptions);
+
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    private static unsafe uint GenerateSubKey()
+    {
+        var id = RandomVault.Default.NextUInt32() & SubKey_IdMask;
+        ReadOnlySpan<byte> bytes = new ReadOnlySpan<byte>(&id, sizeof(uint));
+        return id | ((uint)XxHash3Slim.Hash64(bytes) & SubKey_HashMask);
+    }
+
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    private static unsafe bool ValidateSubKey(uint subId)
+    {
+        var id = subId & SubKey_IdMask;
+        ReadOnlySpan<byte> bytes = new ReadOnlySpan<byte>(&id, sizeof(uint));
+        var hash = (uint)XxHash3Slim.Hash64(bytes);
+        return (subId & SubKey_HashMask) == (hash & SubKey_HashMask);
+    }
 
     private void WriteEncryptedSpan(Span<byte> span)
     {

@@ -27,7 +27,7 @@ public class RelayMerger : Merger
 
     #endregion
 
-    public override void Initialize(CrystalControl crystalControl, SeedKey mergerSeedKey)
+    public override void Initialize(CrystalControl crystalControl, SeedKey seedKey)
     {
         var mergerStorage = new SimpleStorageConfiguration(new GlobalDirectoryConfiguration("RelayMerger/Storage"));
 
@@ -71,7 +71,7 @@ public class RelayMerger : Merger
 
         this.relayStatusData = this.relayStatusCrystal.Data;
 
-        this.seedKey = mergerSeedKey;
+        this.seedKey = seedKey;
         this.PublicKey = this.seedKey.GetSignaturePublicKey();
 
         this.Initialized = true;

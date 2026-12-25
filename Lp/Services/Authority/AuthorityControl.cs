@@ -12,9 +12,6 @@ public class AuthorityControl
 {
     public const string VaultPrefix = "Authority\\";
 
-    [MethodImpl(MethodImplOptions.AggressiveInlining)]
-    private static string GetVaultName(string name) => VaultPrefix + name;
-
     #region FieldAndProperty
 
     private readonly IUserInterfaceService userInterfaceService;
@@ -169,4 +166,7 @@ public class AuthorityControl
             return false;
         }
     }
+
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    private static string GetVaultName(string name) => VaultPrefix + name;
 }

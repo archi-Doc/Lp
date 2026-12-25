@@ -54,10 +54,10 @@ public sealed partial class Value : IValidatable, IEquatable<Value>, IStringConv
 
     public static int MaxStringLength => 1 + SignaturePublicKey.MaxStringLength + LpConstants.MaxPointLength + Credit.MaxStringLength; // Owner#Point + Credit
 
-    public static bool TryParse(ReadOnlySpan<char> source, [MaybeNullWhen(false)] out Value? instance, out int read, IConversionOptions? conversionOptions = default)
+    public static bool TryParse(ReadOnlySpan<char> source, [MaybeNullWhen(false)] out Value? result, out int charsRead, IConversionOptions? conversionOptions = default)
     {// Owner#Point@Originator/Mergers
-        instance = default;
-        read = 0;
+        result = default;
+        charsRead = 0;
         var span = source.Trim();
 
         var pointIndex = span.IndexOf(LpConstants.PointSymbol);
@@ -100,16 +100,16 @@ public sealed partial class Value : IValidatable, IEquatable<Value>, IStringConv
             return false;
         }
 
-        instance = value;
-        read = initialLength - span.Length;
+        result = value;
+        charsRead = initialLength - span.Length;
         return true;
     }
 
     public int GetStringLength() => -1;
 
-    public bool TryFormat(Span<char> destination, out int written, IConversionOptions? conversionOptions = default)
+    public bool TryFormat(Span<char> destination, out int charsWritten, IConversionOptions? conversionOptions = default)
     {
-        written = 0;
+        charsWritten = 0;
         var span = destination;
         if (!this.Owner.TryFormat(span, out var ownerWritten, conversionOptions) || span.Length <= ownerWritten)
         {
@@ -131,7 +131,7 @@ public sealed partial class Value : IValidatable, IEquatable<Value>, IStringConv
             return false;
         }
 
-        written = ownerWritten + 1 + pointWritten + creditWritten;
+        charsWritten = ownerWritten + 1 + pointWritten + creditWritten;
         return true;
     }
 

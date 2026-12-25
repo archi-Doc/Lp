@@ -18,72 +18,6 @@ public partial class NodeAddress : IEquatable<NodeAddress>
     public static bool TryParse(string text, [NotNullWhen(true)] out NodeAddress? node)
         => TryParse(text, out node, out _);
 
-    internal static bool TryParse(string text, [NotNullWhen(true)] out NodeAddress? node, out ReadOnlySpan<char> publicKeySpan)
-    {// 127.0.0.1:100(public)
-        int index;
-        ReadOnlySpan<char> address;
-        ReadOnlySpan<char> port;
-
-        node = null;
-        publicKeySpan = default;
-
-        text = text.Trim();
-        var span = text.AsSpan();
-        if (span.StartsWith("["))
-        {
-            index = span.IndexOf(']');
-            if (index < 0 || index >= span.Length)
-            {
-                return false;
-            }
-
-            address = span.Slice(1, index - 1);
-            span = span.Slice(index + 1);
-        }
-        else
-        {
-            index = span.LastIndexOf(':');
-            if (index < 0)
-            {
-                return false;
-            }
-
-            address = span.Slice(0, index);
-            span = span.Slice(index + 1);
-        }
-
-        index = span.IndexOf('(');
-        if (index >= 0)
-        {
-            port = span.Slice(0, index);
-            span = span.Slice(index + 1);
-            index = span.IndexOf(')');
-            if (index >= 0)
-            {
-                publicKeySpan = span.Slice(0, index);
-            }
-            else
-            {
-                publicKeySpan = span;
-            }
-        }
-        else
-        {
-            port = span;
-        }
-
-        if (!IPAddress.TryParse(address, out var ipAddress))
-        {
-            return false;
-        }
-
-        ushort.TryParse(port, out var nodePort);
-        // byte.TryParse(relayId, out var relayId);
-
-        node = new NodeAddress(ipAddress, nodePort, 0);
-        return true;
-    }
-
     public NodeAddress()
     {
     }
@@ -151,6 +85,72 @@ public partial class NodeAddress : IEquatable<NodeAddress>
         {
             return $"{this.Address}:{this.Port}";
         }
+    }
+
+    internal static bool TryParse(string text, [NotNullWhen(true)] out NodeAddress? node, out ReadOnlySpan<char> publicKeySpan)
+    {// 127.0.0.1:100(public)
+        int index;
+        ReadOnlySpan<char> address;
+        ReadOnlySpan<char> port;
+
+        node = null;
+        publicKeySpan = default;
+
+        text = text.Trim();
+        var span = text.AsSpan();
+        if (span.StartsWith("["))
+        {
+            index = span.IndexOf(']');
+            if (index < 0 || index >= span.Length)
+            {
+                return false;
+            }
+
+            address = span.Slice(1, index - 1);
+            span = span.Slice(index + 1);
+        }
+        else
+        {
+            index = span.LastIndexOf(':');
+            if (index < 0)
+            {
+                return false;
+            }
+
+            address = span.Slice(0, index);
+            span = span.Slice(index + 1);
+        }
+
+        index = span.IndexOf('(');
+        if (index >= 0)
+        {
+            port = span.Slice(0, index);
+            span = span.Slice(index + 1);
+            index = span.IndexOf(')');
+            if (index >= 0)
+            {
+                publicKeySpan = span.Slice(0, index);
+            }
+            else
+            {
+                publicKeySpan = span;
+            }
+        }
+        else
+        {
+            port = span;
+        }
+
+        if (!IPAddress.TryParse(address, out var ipAddress))
+        {
+            return false;
+        }
+
+        ushort.TryParse(port, out var nodePort);
+        // byte.TryParse(relayId, out var relayId);
+
+        node = new NodeAddress(ipAddress, nodePort, 0);
+        return true;
     }
 
     internal void SetIPEndPoint(IPEndPoint endpoint)

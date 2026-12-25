@@ -30,7 +30,7 @@ public partial class DomainMachine : Machine<ulong>
         this.DefaultInterval = TimeSpan.FromSeconds(1);
     }
 
-    protected override void OnCreate(object? createParam)
+    protected override void OnCreate(object? createParameter)
     {
     }
 

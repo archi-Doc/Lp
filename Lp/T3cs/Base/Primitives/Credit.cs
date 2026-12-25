@@ -66,10 +66,10 @@ public sealed partial class Credit : IValidatable, IEquatable<Credit>, IStringCo
 
     #region IStringConvertible
 
-    public static bool TryParse(ReadOnlySpan<char> source, [MaybeNullWhen(false)] out Credit instance, out int read, IConversionOptions? conversionOptions = default)
+    public static bool TryParse(ReadOnlySpan<char> source, [MaybeNullWhen(false)] out Credit result, out int charsRead, IConversionOptions? conversionOptions = default)
     {// @Originator/Merger1+Merger2
-        instance = default;
-        read = 0;
+        result = default;
+        charsRead = 0;
         var span = source.Trim();
 
         if (span.Length < 1 || span[0] != LpConstants.CreditSymbol)
@@ -92,17 +92,17 @@ public sealed partial class Credit : IValidatable, IEquatable<Credit>, IStringCo
         }
 
         span = span.Slice(1);
-        if (!SignaturePublicKey.TryParse(span, out var merger1, out read, conversionOptions))
+        if (!SignaturePublicKey.TryParse(span, out var merger1, out charsRead, conversionOptions))
         {
             return false;
         }
 
         // MaxMergersCode
-        span = span.Slice(read);
+        span = span.Slice(charsRead);
         if (span.Length == 0)
         {// Single merger
-            instance = new Credit(identifier, [merger1,]);
-            read = initialLength - span.Length;
+            result = new Credit(identifier, [merger1,]);
+            charsRead = initialLength - span.Length;
             return true;
         }
 
@@ -112,16 +112,16 @@ public sealed partial class Credit : IValidatable, IEquatable<Credit>, IStringCo
         }
 
         span = span.Slice(1);
-        if (!SignaturePublicKey.TryParse(span, out var merger2, out read, conversionOptions))
+        if (!SignaturePublicKey.TryParse(span, out var merger2, out charsRead, conversionOptions))
         {
             return false;
         }
 
-        span = span.Slice(read);
+        span = span.Slice(charsRead);
         if (span.Length == 0)
         {// Two merger2
-            instance = new Credit(identifier, [merger1, merger2,]);
-            read = initialLength - span.Length;
+            result = new Credit(identifier, [merger1, merger2,]);
+            charsRead = initialLength - span.Length;
             return true;
         }
 
@@ -131,16 +131,16 @@ public sealed partial class Credit : IValidatable, IEquatable<Credit>, IStringCo
         }
 
         span = span.Slice(1);
-        if (!SignaturePublicKey.TryParse(span, out var merger3, out read, conversionOptions))
+        if (!SignaturePublicKey.TryParse(span, out var merger3, out charsRead, conversionOptions))
         {
             return false;
         }
 
-        span = span.Slice(read);
+        span = span.Slice(charsRead);
         if (span.Length == 0)
         {// Three Mergers
-            instance = new Credit(identifier, [merger1, merger2, merger3,]);
-            read = initialLength - span.Length;
+            result = new Credit(identifier, [merger1, merger2, merger3,]);
+            charsRead = initialLength - span.Length;
             return true;
         }
 
@@ -160,9 +160,9 @@ public sealed partial class Credit : IValidatable, IEquatable<Credit>, IStringCo
         return length;
     }
 
-    public bool TryFormat(Span<char> destination, out int written, IConversionOptions? conversionOptions = default)
+    public bool TryFormat(Span<char> destination, out int charsWritten, IConversionOptions? conversionOptions = default)
     {
-        written = 0;
+        charsWritten = 0;
         if (destination.IsEmpty)
         {
             return false;
@@ -171,7 +171,7 @@ public sealed partial class Credit : IValidatable, IEquatable<Credit>, IStringCo
         var span = destination;
         span[0] = LpConstants.CreditSymbol;
         span = span.Slice(1);
-        written += 1;
+        charsWritten += 1;
 
         if (!this.Identifier.TryFormat(span, out var w, conversionOptions))
         {
@@ -179,7 +179,7 @@ public sealed partial class Credit : IValidatable, IEquatable<Credit>, IStringCo
         }
 
         span = span.Slice(w);
-        written += w;
+        charsWritten += w;
 
         /*span[0] = StandardSymbol;
         span = span.Slice(1);
@@ -195,7 +195,7 @@ public sealed partial class Credit : IValidatable, IEquatable<Credit>, IStringCo
         {
             if (span.IsEmpty)
             {
-                written = 0;
+                charsWritten = 0;
                 return false;
             }
 
@@ -204,13 +204,13 @@ public sealed partial class Credit : IValidatable, IEquatable<Credit>, IStringCo
                 isFirst = false;
                 span[0] = LpConstants.MergerSymbol;
                 span = span.Slice(1);
-                written += 1;
+                charsWritten += 1;
             }
             else
             {
                 span[0] = LpConstants.MergerSeparatorSymbol;
                 span = span.Slice(1);
-                written += 1;
+                charsWritten += 1;
             }
 
             if (!x.TryFormat(span, out w, conversionOptions))
@@ -219,7 +219,7 @@ public sealed partial class Credit : IValidatable, IEquatable<Credit>, IStringCo
             }
 
             span = span.Slice(w);
-            written += w;
+            charsWritten += w;
         }
 
         return true;

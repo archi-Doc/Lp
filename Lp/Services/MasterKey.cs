@@ -31,12 +31,12 @@ public sealed partial class MasterKey : IStringConvertible<MasterKey>
 
     public static int MaxStringLength { get; }
 
-    public static bool TryParse(ReadOnlySpan<char> source, [MaybeNullWhen(false)] out MasterKey masterKey, out int read, IConversionOptions? conversionOptions = default)
+    public static bool TryParse(ReadOnlySpan<char> source, [MaybeNullWhen(false)] out MasterKey result, out int charsRead, IConversionOptions? conversionOptions = default)
     {
         if (source.Length < MaxStringLength)
         {
-            masterKey = null;
-            read = 0;
+            result = null;
+            charsRead = 0;
             return false;
         }
 
@@ -45,13 +45,13 @@ public sealed partial class MasterKey : IStringConvertible<MasterKey>
         {
             if (!FastBase64Url.TryDecode(source.Slice(0, MaxStringLength), seed, out var decoded) || decoded != Size)
             {
-                masterKey = null;
-                read = 0;
+                result = null;
+                charsRead = 0;
                 return false;
             }
 
-            masterKey = new MasterKey(seed.ToArray());
-            read = MaxStringLength;
+            result = new MasterKey(seed.ToArray());
+            charsRead = MaxStringLength;
             return true;
         }
         finally
@@ -63,15 +63,15 @@ public sealed partial class MasterKey : IStringConvertible<MasterKey>
     public int GetStringLength()
         => MaxStringLength;
 
-    public bool TryFormat(Span<char> destination, out int written, IConversionOptions? conversionOptions = default)
+    public bool TryFormat(Span<char> destination, out int charsWritten, IConversionOptions? conversionOptions = default)
     {
         if (destination.Length < MaxStringLength)
         {
-            written = 0;
+            charsWritten = 0;
             return false;
         }
 
-        written = FastBase64Url.Encode(this.seed, destination);
+        charsWritten = FastBase64Url.Encode(this.seed, destination);
         return true;
     }
 

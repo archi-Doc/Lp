@@ -28,11 +28,6 @@ public class ConsoleUserInterfaceService : IUserInterfaceService
         this.lpSettings = new();
     }
 
-    internal void Load(CrystalControl crystalControl)
-    {
-        this.lpSettings = crystalControl.GetCrystal<LpSettings>().Data;
-    }
-
     public bool EnableColor { get; set; } = true;
 
     public void Write(ReadOnlySpan<char> message = default, ConsoleColor color = ConsoleHelper.DefaultColor)
@@ -154,5 +149,10 @@ public class ConsoleUserInterfaceService : IUserInterfaceService
                 return InputResultKind.No;
             }
         }
+    }
+
+    internal void Load(CrystalControl crystalControl)
+    {
+        this.lpSettings = crystalControl.GetCrystal<LpSettings>().Data;
     }
 }

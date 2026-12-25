@@ -10,7 +10,7 @@ public partial interface IRelayMergerAdministration : IMergerAdministration
 {
 }
 
-[NetObject]
+// Not a [NetObject]: it does not implement IRelayMergerAdministration, and IMergerAdministration is served by MergerAdministrationAgent.
 internal class RelayMergerAdministrationAgent : MergerAdministrationAgent
 {
     public RelayMergerAdministrationAgent(LpBase lpBase, RelayMerger merger)
