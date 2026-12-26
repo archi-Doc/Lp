@@ -23,12 +23,11 @@
 
 # Agents
 
-- Assign each new review to a new, independent agent.
-- Where possible, give the later fixes, reimplementation and re-reviews to the agents that did the original work.
-- Work only on the difference; do not start over. Avoid duplicate and unnecessary work.
-- After a reviewer rejects the work twice, do not patch the symptom again: consider whether the root cause can be fixed one level up. After a third rejection, fix the issue if it is minor; if it is blocking, contact the owner and ask for a decision.
-- When asking the owner for a decision, do not offer a list of options (A, B, C). Work out the best approach yourself and ask whether you may proceed with it.
-- You may change SPEC without asking the owner when the change resolves an ambiguity, or is required to implement a feature that has already been decided.
+- Assign each unit’s first review to a new agent who took no part in its design or implementation. Where possible, return fixes and re-reviews to the original implementers and reviewers.
+- After the first round, work only on the difference. Never start over or repeat a check on unchanged inputs. Check the whole unit once, before landing.
+- After a second rejection, stop patching the symptom and look for the cause one level up. After a third rejection, put the unit on hold, ask the owner for a decision and continue with other work.
+- Present one proposal to the owner. Choose the best approach, show what changes with a short program, explain the cost and ask whether you may proceed. Do not offer a list of options.
+- You may change SPEC without prior approval to resolve an ambiguity or implement an approved feature. Always ask first if the change would reject a currently accepted, valid program. Independent review remains mandatory.
 
 # Documents
 
