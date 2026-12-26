@@ -26,6 +26,8 @@
 - Assign each new review to a new, independent agent.
 - Where possible, give the later fixes, reimplementation and re-reviews to the agents that did the original work.
 - Work only on the difference; do not start over. Avoid duplicate and unnecessary work.
+- After a reviewer rejects the work twice, do not patch the symptom again: consider whether the root cause can be fixed one level up. After a third rejection, fix the issue if it is minor; if it is blocking, contact the owner and ask for a decision.
+- When asking the owner for a decision, do not offer a list of options (A, B, C). Work out the best approach yourself and ask whether you may proceed with it.
 
 # Documents
 
