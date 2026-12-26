@@ -391,10 +391,19 @@ public class LpUnit
             TinyhandSerializer.ServiceProvider = context.ServiceProvider;
         }
 
+        /// <summary>
+        /// Gets the <see cref="Lp.LpUnit"/> instance, or <see langword="null"/> until the vault and CrystalData have been loaded.<br/>
+        /// Use this instead of resolving <see cref="Lp.LpUnit"/> from the service provider, which throws an exception while CrystalData is not prepared.
+        /// </summary>
+        public LpUnit? LpUnit { get; private set; }
+
         public async Task Run(LpOptions options)
         {
             try
             {
+                // Set this before the first input (vault password), so that a termination request also ends the pending input.
+                this.Context.ServiceProvider.GetRequiredService<SimpleConsole>().ExecutionGroup = this.Context.ExecutionRoot;
+
                 // This part is a bit complicated: VaultControl, ConsoleUserInterfaceService, and CrystalData end up with a circular dependency, so loading of LpSettings is deferred.
 
                 // CrystalControl
@@ -415,12 +424,15 @@ public class LpUnit
                 this.Context.ServiceProvider.GetRequiredService<ConsoleUserInterfaceService>().Load(crystalControl);
             }
             catch
-            {
+            {// Canceled or failed: LpUnit and CrystalData are not available, so terminate without saving.
                 this.Context.ExecutionRoot.RequestTermination();
+                await this.Context.ServiceProvider.GetRequiredService<LogUnit>().FlushAndTerminateAsync();
+                this.Context.ExecutionRoot.RequestTermination(TerminationOptions.IncludeIndependent); // Otherwise, waiting for the independent cores (e.g., CrystalData) never completes.
                 return;
             }
 
             var lpUnit = this.Context.ServiceProvider.GetRequiredService<LpUnit>();
+            this.LpUnit = lpUnit;
             try
             {
                 LpConstants.Initialize();

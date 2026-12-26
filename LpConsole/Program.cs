@@ -44,19 +44,18 @@ public class Program
         {// Ctrl+C pressed
             e.Cancel = true;
 
-            if (unit?.Context.ServiceProvider.GetService<LpUnit>()?.ExecutionStack is { } executionStack)
+            if (unit?.Context.ServiceProvider.GetService<ExecutionStack>() is { } executionStack)
             {
                 if (executionStack.IsEmpty)
                 {
                     try
                     {
-                        var lpUnit = unit?.Context.ServiceProvider.GetService<LpUnit>();
-                        if (lpUnit != null)
+                        if (unit?.LpUnit is { } lpUnit)
                         {
                             lpUnit.TryTerminate().Wait();
                         }
                         else
-                        {
+                        {// Still loading (e.g., entering the vault password)
                             unit?.Context.ExecutionRoot.RequestTermination(); // Send a termination signal to the root.
                         }
                     }
