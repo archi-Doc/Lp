@@ -20,7 +20,7 @@ using xUnitTest.Lp;
 namespace xUnitTest;
 
 /// <summary>
-/// Tests various commands that fail: the reason is reported, and an unknown command is not replaced by an environment variable. <see cref="RemoteCommandFailureTest"/> tests the remote commands.
+/// Tests various commands that fail, are canceled or ask for a confirmation: the reason of a failure is reported, and an unknown command is not replaced by an environment variable. <see cref="RemoteCommandFailureTest"/> tests the remote commands.
 /// </summary>
 [Collection(LpFixtureCollection.Name)]
 public class SubcommandFailureTest : IClassFixture<LpFixture>

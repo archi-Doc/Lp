@@ -15,7 +15,7 @@ using xUnitTest.Lp;
 namespace xUnitTest;
 
 /// <summary>
-/// Tests the commands that create a key from a seedphrase (<see cref="NewSignatureKeySubcommand"/>, <see cref="NewEncryptionKeySubcommand"/> and <see cref="NewVaultSubcommand"/>), and that <see cref="TemplateSubcommand"/> does not log its key.
+/// Tests the commands that create keys or a seedphrase (<see cref="NewSignatureKeySubcommand"/>, <see cref="NewEncryptionKeySubcommand"/>, <see cref="NewMasterKeySubcommand"/>, <see cref="NewSeedphraseSubcommand"/> and <see cref="NewVaultSubcommand"/>), and that <see cref="TemplateSubcommand"/> does not log its key.
 /// </summary>
 [Collection(LpFixtureCollection.Name)]
 public class KeySubcommandTest : IClassFixture<LpFixture>

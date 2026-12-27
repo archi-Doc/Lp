@@ -10,7 +10,7 @@ using xUnitTest.Lp;
 namespace xUnitTest;
 
 /// <summary>
-/// Tests <see cref="StorageKeyVault"/>: a new key of a bucket replaces the previous one.
+/// Tests <see cref="StorageKeyVault"/>: a new key of a bucket replaces the previous one, and a missing vault or a damaged key is reported.
 /// </summary>
 [Collection(LpFixtureCollection.Name)]
 public sealed class StorageKeyVaultTest : IClassFixture<LpFixture>

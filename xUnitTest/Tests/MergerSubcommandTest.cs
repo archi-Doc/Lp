@@ -21,7 +21,7 @@ using MergerClient = Lp.Subcommands.MergerClient;
 namespace xUnitTest;
 
 /// <summary>
-/// Tests <see cref="ShowMergerKeySubcommand"/> and the network services of a merger: they require an authentication, and a failure is reported with its reason.
+/// Tests <see cref="ShowMergerKeySubcommand"/>, the network services of a merger, and the sessions of its administrator (<see cref="Command"/>) and of a client (<see cref="MergerClient.Command"/>): they require an authentication, and a failure is reported with its reason.
 /// </summary>
 [Collection(LpFixtureCollection.Name)]
 public sealed class MergerSubcommandTest : IClassFixture<LpNetworkFixture>, IDisposable

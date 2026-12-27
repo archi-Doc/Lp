@@ -15,7 +15,8 @@ using xUnitTest.Lp;
 namespace xUnitTest;
 
 /// <summary>
-/// Tests <see cref="LpDogmaMachine"/> on a node without a merger: the missing Lp credit is reported at most once an hour, not in every run.
+/// Tests <see cref="LpDogmaMachine"/> on a node without a merger: an invalid evol is skipped, and the missing Lp credit is reported at most once an hour, not in every run.<br/>
+/// It also tests that <see cref="global::Lp.Subcommands.LpDogmaGetInformationSubcommand"/> requires the Lp key.
 /// </summary>
 [Collection(LpFixtureCollection.Name)]
 public sealed class LpDogmaMachineTest : IClassFixture<LpFixture>, IDisposable

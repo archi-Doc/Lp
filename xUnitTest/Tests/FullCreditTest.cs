@@ -8,7 +8,7 @@ using Xunit;
 namespace xUnitTest;
 
 /// <summary>
-/// Tests <see cref="FullCredit.ContainsAsync"/>: a proof of an unknown owner is not found, whether or not there is owner data.
+/// Tests <see cref="FullCredit.ContainsAsync"/>: a stored evol is found by its content, and a proof of an unknown owner is not found, whether or not there is owner data.
 /// </summary>
 public class FullCreditTest
 {

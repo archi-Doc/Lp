@@ -18,7 +18,7 @@ using xUnitTest.Lp;
 namespace xUnitTest;
 
 /// <summary>
-/// Tests <see cref="AddCertificateRelaySubcommand"/>: relays are added to the outgoing and the incoming circuit until the circuit is full.
+/// Tests <see cref="AddCertificateRelaySubcommand"/> and the commands that show the relays: relays are added to the outgoing and the incoming circuit until the circuit is full, and a relay that is not added is reported.
 /// </summary>
 [Collection(LpFixtureCollection.Name)]
 public sealed class AddCertificateRelayTest : IClassFixture<LpFixture>, IAsyncLifetime

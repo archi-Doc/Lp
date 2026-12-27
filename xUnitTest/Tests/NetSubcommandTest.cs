@@ -20,7 +20,7 @@ using xUnitTest.Lp;
 namespace xUnitTest;
 
 /// <summary>
-/// Tests <see cref="PingSubcommand"/>, <see cref="PunchSubcommand"/>, <see cref="GetNodeInformationSubcommand"/>, <see cref="InfoCommand"/> and the connection to a merger: cancellation, failures, and the removal of control characters from a received name.
+/// Tests <see cref="PingSubcommand"/>, <see cref="PunchSubcommand"/>, <see cref="GetNodeInformationSubcommand"/>, <see cref="GetNetNodeSubcommand"/>, <see cref="ShowOwnNetNodeSubcommand"/>, <see cref="InfoCommand"/> and the connection to a merger: cancellation, failures, and the removal of control characters from a received name.
 /// </summary>
 [Collection(LpFixtureCollection.Name)]
 public sealed class NetSubcommandTest : IClassFixture<LpNetworkFixture>, IDisposable

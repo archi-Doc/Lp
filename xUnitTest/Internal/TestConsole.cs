@@ -8,7 +8,7 @@ namespace xUnitTest;
 
 /// <summary>
 /// A console that is independent of the terminal and of <see cref="SimpleConsole.Instance"/>, whose input ends for good with the first unit of the process.<br/>
-/// The input comes from <see cref="EnterLine"/> and <see cref="Press"/>, and the output is collected.
+/// The input comes from <see cref="EnterLine"/>, <see cref="Type"/> and <see cref="Press"/>, and the output is collected.
 /// </summary>
 internal sealed partial class TestConsole : IAsyncDisposable
 {

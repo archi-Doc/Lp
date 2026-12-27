@@ -20,7 +20,8 @@ using xUnitTest.Lp;
 namespace xUnitTest;
 
 /// <summary>
-/// Tests <see cref="RemoteBenchControl"/>: the records of the runners are aggregated, also if a runner fails, is disconnected or reports too late, and the log is only sent to the specified node.
+/// Tests <see cref="RemoteBenchControl"/>: the records of the runners are aggregated, also if a runner fails, is disconnected or reports too late, and the log is only sent to the specified node.<br/>
+/// It also tests <see cref="IRemoteBenchHost"/>: a runner and a higher limit need a token of the connection, and the received data is returned or hashed.
 /// </summary>
 [Collection(LpFixtureCollection.Name)]
 public class RemoteBenchControlTest : IClassFixture<LpNetworkFixture>

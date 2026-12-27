@@ -256,7 +256,7 @@ public class LifespanTest : IClassFixture<LifespanTest.Fixture>
     }
 
     /// <summary>
-    /// An <see cref="LpFixture"/> with a lifespan of 2 seconds.
+    /// An <see cref="LpFixture"/> whose lifespan is longer than the 10 seconds at which the end is announced.
     /// </summary>
     public sealed class Fixture : LpFixture
     {
