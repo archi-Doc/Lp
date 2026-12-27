@@ -91,9 +91,15 @@ public sealed class NetSubcommandTest : IClassFixture<LpNetworkFixture>, IDispos
         {
             var options = new PunchOptions() { DestinationNode = this.clientNode.ToString(), RelayNode = relay.Client.LocalEndPoint!.ToString()!, };
             var task = x.Execute(options, [], source.Token);
-            await relay.ReceiveAsync(TestContext.Current.CancellationToken).AsTask().WaitAsync(TimeSpan.FromSeconds(20), TestContext.Current.CancellationToken); // Forwarded by the destination
+            var datagram = await relay.ReceiveAsync(TestContext.Current.CancellationToken).AsTask().WaitAsync(TimeSpan.FromSeconds(20), TestContext.Current.CancellationToken);
             source.Cancel();
             await task;
+
+            // The destination forwards the request, and the relay is to answer to the own address.
+            const int HeaderLength = 18; // PacketHeader.Length
+            Assert.True(TinyhandSerializer.TryDeserialize<PunchPacket>(datagram.Buffer.AsSpan(HeaderLength), out var packet));
+            Assert.False(packet.RelayEndpoint.IsValid);
+            Assert.Equal(netUnit.NetTerminal.Port, packet.DestinationEndpoint.EndPoint?.Port);
         });
         netUnit.NetStats.Reset();
     }
