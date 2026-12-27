@@ -50,12 +50,6 @@ public class MicsBenchmark
     }
 
     [Benchmark]
-    public long ConvertDoubleLong()
-    {
-        return (long)(this.TimestampDouble * 1000);
-    }
-
-    [Benchmark]
     public long ConvertDoubleDouble()
     {
         return (long)(this.TimestampDouble * 1000d);
