@@ -215,12 +215,14 @@ public sealed class VaultControlTest : IClassFixture<LpFixture>, IDisposable
         Assert.Equal(otherData, await File.ReadAllBytesAsync(otherFile, TestContext.Current.CancellationToken));
     }
 
-    [Fact]
-    public async Task AVaultWhoseLinkHasNoTargetIsNotReplacedByANewOne()
-    {// For example, the volume of the target is not mounted.
+    [Theory]
+    [InlineData("Target/Keys.th")] // For example, the volume of the target is not mounted.
+    [InlineData("Vault.th")] // The link refers to itself.
+    public async Task AVaultWhoseLinkHasNoTargetIsNotReplacedByANewOne(string target)
+    {
         var targetDirectory = Directory.CreateDirectory(Path.Combine(this.directory, "Target")).FullName;
         var vaultPath = Path.Combine(this.directory, "Vault.th");
-        CreateLink(vaultPath, Path.Combine(targetDirectory, "Keys.th"));
+        CreateLink(vaultPath, target.Replace('/', Path.DirectorySeparatorChar));
 
         var ui = new ScriptedUserInterfaceService();
         var control = this.CreateVaultControl(ui, vaultPath, "Data", "pass");

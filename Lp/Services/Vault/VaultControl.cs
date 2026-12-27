@@ -241,20 +241,27 @@ public partial class VaultControl
 
     /// <summary>
     /// Gets the file that a symbolic link refers to. A save replaces the vault, so it would replace the link by a file, or fail on Windows.<br/>
-    /// A link without a target is kept, so that loading fails. A new vault would hide the missing one (e.g. its volume is not mounted).
+    /// A link whose target is missing or cannot be found is kept, so that loading fails. A new vault would hide the missing one (e.g. its volume is not mounted).
     /// </summary>
     /// <param name="path">The path of the vault, which may be missing.</param>
     /// <returns>The path of the target, or <paramref name="path"/> itself if it is not a link.</returns>
     private static string ResolveLink(string path)
     {
         var fullPath = Path.GetFullPath(path);
-        if (new FileInfo(fullPath).LinkTarget is null)
-        {// Not a link, or missing.
+        try
+        {
+            if (new FileInfo(fullPath).LinkTarget is null)
+            {// Not a link, or missing.
+                return path;
+            }
+
+            var target = OperatingSystem.IsWindows() ? File.ResolveLinkTarget(fullPath, true)?.FullName : GetRealPath(fullPath);
+            return File.Exists(target) ? target : path;
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+        {// Only on Windows, e.g. if the link refers to itself or to a directory. Loading reports that the vault cannot be read.
             return path;
         }
-
-        var target = OperatingSystem.IsWindows() ? File.ResolveLinkTarget(fullPath, true)?.FullName : GetRealPath(fullPath);
-        return File.Exists(target) ? target : path;
     }
 
     /// <summary>
