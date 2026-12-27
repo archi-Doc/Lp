@@ -34,6 +34,7 @@
 - リモートの利用者の入れ子のコマンドが、サーバーのコンソールの Ctrl+C と Ctrl+Q を奪っていた。
 - `add-certificate-relay` が、2つ目のリレーを追加できなかった。
 - 接続中に取り消した `restart-remote-container` が、それでもコンテナを再起動していた。ほかのコマンドも、取り消しのあとに処理を続けていた。
+- 終了の要求で実行中のコマンドが止まった直後に、コンソールが次の行を実行することがあった。
 - マシンの例外がコンソールにしか出ず、マシンはそのまま止まっていた。ログに残し、ストレージの一時的な失敗では止めない。
 - `-Node` や鍵を打ち間違えた `remotedata` と `remotebench` が、何も表示せずに環境変数のノードや鍵で送信していた。
 
@@ -69,7 +70,7 @@
 
 - 読まれないフィールド、注入されるだけのサービス、結果に影響しない代入や条件、到達しない分岐、基底クラスと同じ override、呼び出し元のないメンバー。
 - 空の公開クラス `AuthorityHelper` と `PointExtensions`。
-- 使われていない公開メンバーのうち、設計の途中に見えるものは残した（下の「未使用の公開メンバー」）。
+- 使われていない公開メンバーのうち、設計の途中に見えるものは残した（下の「未使用、または効果のない公開メンバー」）。
 
 ## XMLドキュメントコメント
 
@@ -79,8 +80,8 @@
 
 | | 修正前 | 修正後 |
 | --- | ---: | ---: |
-| テスト | 272件 | 988件 |
-| Lp の手書きコードの行カバレッジ | 3,738 / 6,523 = 57.30% | 6,206 / 6,801 = 91.25% |
+| テスト | 272件 | 995件 |
+| Lp の手書きコードの行カバレッジ | 3,738 / 6,523 = 57.30% | 6,224 / 6,819 = 91.27% |
 
 残りは、Lp の実際の鍵が必要な処理、開発者用のコマンド（`test`、`benchmark`、`mics` など）、判断待ちのコード、呼び出し元のないコード、単純なプロパティ。
 
@@ -100,7 +101,7 @@
 - `sign-evolproof` は、証明を複数行ではなく1行で出力する。
 - `restart-remote-container` は、指定した鍵が無効なら中断する（従来は環境変数の鍵を使った）。オーソリティと Vault の名前も指定できる。
 - `IMergerAdministration.AssignDomain` は未実装なので、`Success` ではなく `NotSupported` を返す。
-- `CreateEquityCredit`、`PingSubcommand.Ping`、`NetsphereHelper.Get` に省略可能な引数が増えたため、呼び出し側の再ビルドが必要。約30のコマンドとマシンは、公開コンストラクタの引数が変わった（依存性の注入で作る場合は影響しない）。
+- `CreateEquityCredit`、`PingSubcommand.Ping`、`NetsphereHelper.Get`、`RobustConnection.Get` に省略可能な引数が増えたため、呼び出し側の再ビルドが必要。`RobustConnection.AuthenticationDelegate` は、2つ目の引数で取り消しのトークンを受け取る（呼び出し側の修正が必要）。約30のコマンドとマシンは、公開コンストラクタの引数が変わった（依存性の注入で作る場合は影響しない）。
 
 ## 判断が必要な点
 
@@ -137,9 +138,9 @@
 - `Builder.Build(string[])` は、要素を空白でつないで解析し直す。`LpConsole` は影響を受けない。
 - CrystalData のファイル操作の制限時間は既定の 3秒で、極端に遅いディスクでは起動や保存に失敗する。
 
-### 未使用の公開メンバー
+### 未使用、または効果のない公開メンバー
 
-`LpBase` の `IsFirstRun`、`IsConsole`、`TryLoadUtf8Async`、`SaveUtf8Async`、`ModestLogger.SetLogger`、`StringHelper.UnwrapQuote`、`LpConstants.SeparatorSymbol`、`Merger.GetEquityCreditPoint`、`LpDogmaMachine.Count`、`MergerRemote.NestedCommand.RemoteKey`、`RemoteUserInterfaceReceiverAgent.CancellationToken`、`BenchmarkSubcommand.CurveName`、`GCSubcommand` と `MicsSubcommand` の `LpUnit`、`operate-credit` の `NestedCommand` の `SeedKey` と `CreditIdentity`、`CryptoKey.SubIdMaxLength`、`NodeProof.DefaultValidMics`、`TruncateExpirationSeconds`、`DomainControl.Prepare` の `unitContext`、空のクラス `LinkagePoint`、`Product.Run(LpOptions)`、`LpBase.Initialize` の `defaultMode`、`LpBoardService.CreateBoard`、`MergerBase.lpBase`、`Proof.Account`、`TruncateExpirationMics`、`Credit.MaxBinarySize`、`OrderFeeType`（`OrderFee.Type` は `OwnerFeeType` を使う）、`test -count`、`show-domain-machine`、`InfoSubcommandLp`（登録されていない）、`TestOnlyFilter`、`MergerOrTestFilter`、`TemporaryMemoryLogFilter`、クリスタル `Mono`（毎回読み書きするが使わない）、`NodeControlMachine` のコマンド `ShowStatus`、`Batch.ShowCommands(string[], ILogger)`（コマンドをログファイルにも書く。今は使われない）、`strings-*.tinyhand` の 13 の文字列（`Success.Deserialized`、`Success.NodeAdded`、`Error.KeyVault`、`Error.Authorization`、`Vault.NotAvailable`、`Vault.AddSuccess`、`Subcommands.NodeKey.Changed`、`Subcommands.NodeKey.InvalidKey`、`Peer.ParseFailure`、`Peer.CodeFailure`、`Peer.Confirmation`、`Dogma.NoLpKey`、`Domain.ServiceEnabled`）。
+`LpBase` の `IsFirstRun`、`IsConsole`、`TryLoadUtf8Async`、`SaveUtf8Async`、`ModestLogger.SetLogger`、`StringHelper.UnwrapQuote`、`LpConstants.SeparatorSymbol`、`Merger.GetEquityCreditPoint`、`LpDogmaMachine.Count`、`MergerRemote.NestedCommand.RemoteKey`、`RemoteUserInterfaceReceiverAgent.CancellationToken`、`BenchmarkSubcommand.CurveName`、`GCSubcommand` と `MicsSubcommand` の `LpUnit`、`operate-credit` の `NestedCommand` の `SeedKey` と `CreditIdentity`、`CryptoKey.SubIdMaxLength`、`NodeProof.DefaultValidMics`、`TruncateExpirationSeconds`、`DomainControl.Prepare` の `unitContext`、空のクラス `LinkagePoint`、`Product.Run` の引数 `options`（無視される）、`LpBase.Initialize` の `defaultMode`、`LpBoardService.CreateBoard`（`test` から呼ばれるが、まだ何も作らない）、`MergerBase.lpBase`、`Proof.Account`、`TruncateExpirationMics`、`Credit.MaxBinarySize`、`OrderFeeType`（`OrderFee.Type` は `OwnerFeeType` を使う）、`test -count`、`show-domain-machine`（登録済みだが、何も表示しない）、`InfoSubcommandLp`（登録されていない）、`TestOnlyFilter`、`MergerOrTestFilter`、`TemporaryMemoryLogFilter`、クリスタル `Mono`（毎回読み書きするが使わない）、`NodeControlMachine` のコマンド `ShowStatus`、`Batch.ShowCommands(string[], ILogger)`（コマンドをログファイルにも書く。今は使われない）、`strings-*.tinyhand` の 13 の文字列（`Success.Deserialized`、`Success.NodeAdded`、`Error.KeyVault`、`Error.Authorization`、`Vault.NotAvailable`、`Vault.AddSuccess`、`Subcommands.NodeKey.Changed`、`Subcommands.NodeKey.InvalidKey`、`Peer.ParseFailure`、`Peer.CodeFailure`、`Peer.Confirmation`、`Dogma.NoLpKey`、`Domain.ServiceEnabled`）。
 
 `Benchmark` と `Playground` の `NodeAddress`、`ByteArrayPoolObsolete`、`FixedArrayPoolObsolete`、`NullFilter`、`Program.DebugRun` などは、コメントアウトされたコードから使われるか、まったく使われない。使う場合は、先に `DualAddress.TryParse`（不正な文字列でも `true` を返す）と `NodeAddress.TryParse`（IPv6 のポートが 0 になる）を直す。
 
