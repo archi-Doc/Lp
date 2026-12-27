@@ -120,7 +120,7 @@ public class RemoteSubcommand : ISimpleCommand<RemoteSubcommand.Options>
             }
 
             this.logger.GetWriter()?.Write(Hashed.Success.Connect, node.ToString());
-            var nodeName = resultAndValue.Value;
+            var nodeName = resultAndValue.Value.CleanupInput(); // The server is not trusted, and control characters could change the console.
             if (nodeName.Length > Alias.MaxAliasLength)
             {
                 nodeName = nodeName.Substring(0, Alias.MaxAliasLength);

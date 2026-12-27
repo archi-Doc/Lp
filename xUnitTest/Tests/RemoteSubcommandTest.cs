@@ -7,6 +7,7 @@ using Lp.Services;
 using Lp.Subcommands;
 using Microsoft.Extensions.DependencyInjection;
 using Netsphere;
+using Netsphere.Crypto;
 using Tinyhand;
 using Xunit;
 using xUnitTest.Lp;
@@ -92,6 +93,25 @@ public sealed class RemoteSubcommandTest : IClassFixture<LpNetworkFixture>, IDis
         Assert.Contains(HashedString.Get(Hashed.Dialog.Canceled), this.ui.Lines);
     }
 
+    [Fact]
+    public async Task TheNameOfTheServerCannotControlTheConsole()
+    {// The name comes from the server, and precedes every line and prompt.
+        var lpBase = this.fixture.ServiceProvider.GetRequiredService<LpBase>();
+        var options = lpBase.Options;
+        lpBase.Initialize(lpBase.DataDirectory, options with { NodeName = "\u001b[2JSer\r\nver" + new string('x', 1_000), }, true, string.Empty);
+        try
+        {
+            this.Enter("freeze 0", "exit");
+            await this.Execute(this.fixture.ServerNode);
+            Assert.Contains($"[{"[2JServer".PadRight(Alias.MaxAliasLength, 'x')}] Freeze completed", this.ui.Lines);
+            Assert.DoesNotContain(this.ui.Lines, x => x.Any(char.IsControl));
+        }
+        finally
+        {
+            lpBase.Initialize(lpBase.DataDirectory, options, true, string.Empty);
+        }
+    }
+
     private void Enter(params string[] lines)
         => this.Enter(lines.Select(x => (Func<string>)(() => x)).ToArray());
 
@@ -101,11 +121,11 @@ public sealed class RemoteSubcommandTest : IClassFixture<LpNetworkFixture>, IDis
         this.ui.LineSource = () => queue.TryDequeue(out var line) ? line() : null;
     }
 
-    private async Task Execute(NetNode node)
+    private async Task Execute(NetNode node, SeedKey? seedKey = null)
     {
         using var group = new ExecutionGroup(this.fixture.ClientContext.ExecutionRoot);
         var command = ActivatorUtilities.CreateInstance<RemoteSubcommand>(this.fixture.ServiceProvider, this.ui, this.fixture.Client, this.stack);
-        await command.Execute(new() { Node = node.ToString(), Code = this.fixture.RemoteSeedKey.UnsafeToString(), }, [], group.CancellationToken).WaitAsync(Timeout, TestContext.Current.CancellationToken);
+        await command.Execute(new() { Node = node.ToString(), Code = (seedKey ?? this.fixture.RemoteSeedKey).UnsafeToString(), }, [], group.CancellationToken).WaitAsync(Timeout, TestContext.Current.CancellationToken);
     }
 
     private async Task WaitFor(Func<bool> condition)
