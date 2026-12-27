@@ -3,6 +3,7 @@
 using System.Net;
 using Arc.Unit;
 using Lp;
+using Lp.Data;
 using Lp.Services;
 using Lp.Subcommands;
 using Lp.Subcommands.T3cs;
@@ -53,6 +54,37 @@ public class SubcommandFailureTest : IClassFixture<LpFixture>
         var output = Path.Combine(this.fixture.DataDirectory, "Canceled.tinyhand");
         await Assert.ThrowsAnyAsync<OperationCanceledException>(() => command.Execute(new() { Output = output, }, [], new CancellationToken(true))); // Handled by the caller of the commands.
         Assert.DoesNotContain(output, await this.fixture.ReadLog());
+    }
+
+    [Fact]
+    public async Task AnExistingFileIsOverwrittenOnlyAfterAConfirmation()
+    {
+        var token = TestContext.Current.CancellationToken;
+        var path = Path.Combine(this.fixture.DataDirectory, "Existing.tinyhand");
+        await File.WriteAllTextAsync(path, "text", token);
+        var ui = new ScriptedUserInterfaceService(); // Cancels the prompt.
+        var command = ActivatorUtilities.CreateInstance<ExportSubcommandOptions>(this.fixture.ServiceProvider, ui);
+        await command.Execute(new() { Output = path, }, [], token);
+        Assert.Single(ui.InputTokens);
+        Assert.Equal("text", await File.ReadAllTextAsync(path, token));
+
+        ui.AnswersYes = true;
+        await command.Execute(new() { Output = path, }, [], token);
+        Assert.NotNull(TinyhandSerializer.DeserializeFromUtf8<LpOptions>(await File.ReadAllBytesAsync(path, token)));
+        Assert.NotEqual("text", await File.ReadAllTextAsync(path, token));
+    }
+
+    [Theory]
+    [InlineData(0, 1)]
+    [InlineData(1_000, 100)]
+    public async Task ABenchmarkIsLimitedAndCanBeCanceled(int repetition, int expected)
+    {
+        var ui = new ScriptedUserInterfaceService();
+        var command = ActivatorUtilities.CreateInstance<BenchmarkSubcommand>(this.fixture.ServiceProvider, ui);
+        var options = new BenchmarkOptions() { Repetition = repetition, };
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => command.Execute(options, [], new CancellationToken(true))); // Handled by the caller of the commands.
+        Assert.Equal(expected, options.Repetition);
+        Assert.Single(ui.Lines); // The key, but no result
     }
 
     [Theory]
