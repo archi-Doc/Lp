@@ -7,6 +7,9 @@ using Xunit;
 
 namespace xUnitTest;
 
+/// <summary>
+/// Tests the cache of <see cref="Authority"/>: equal credits share one seed key. <see cref="AuthorityLifecycleTest"/> tests the rest of the class.
+/// </summary>
 public class AuthorityTest
 {
     [Fact]

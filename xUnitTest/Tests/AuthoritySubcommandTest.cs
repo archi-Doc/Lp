@@ -11,6 +11,9 @@ using xUnitTest.Lp;
 
 namespace xUnitTest;
 
+/// <summary>
+/// Tests <see cref="NewAuthoritySubcommand"/> and <see cref="ChangeAuthorityPasswordSubcommand"/>: invalid input is reported, and a wrong password is requested again only if another one can be correct.
+/// </summary>
 [Collection(LpFixtureCollection.Name)]
 public class AuthoritySubcommandTest : IClassFixture<LpFixture>
 {

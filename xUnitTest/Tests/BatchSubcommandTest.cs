@@ -11,6 +11,9 @@ using xUnitTest.Lp;
 
 namespace xUnitTest;
 
+/// <summary>
+/// Tests the commands of <see cref="Batch"/>: each line of a batch is stored as a command, which is shown to the user but not logged.
+/// </summary>
 [Collection(LpFixtureCollection.Name)]
 public class BatchSubcommandTest : IClassFixture<LpFixture>
 {

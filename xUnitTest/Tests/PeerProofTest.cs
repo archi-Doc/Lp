@@ -6,6 +6,9 @@ using Xunit;
 
 namespace xUnitTest;
 
+/// <summary>
+/// Tests the random selection from a collection of <see cref="PeerProof"/>: it returns one of the peers, or <see langword="null"/> if there is none.
+/// </summary>
 public class PeerProofTest
 {
     [Theory]

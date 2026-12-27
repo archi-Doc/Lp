@@ -14,6 +14,9 @@ using xUnitTest.Lp;
 
 namespace xUnitTest;
 
+/// <summary>
+/// Tests <see cref="IDomainService"/> over the network: only the root of a domain creates a proof, and only for an owner that proves its key.
+/// </summary>
 [Collection(LpFixtureCollection.Name)]
 public class DomainServiceTest : IClassFixture<LpNetworkFixture>
 {// Calls DomainServiceAgent from another node.

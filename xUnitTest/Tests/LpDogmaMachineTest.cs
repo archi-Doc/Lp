@@ -14,6 +14,9 @@ using xUnitTest.Lp;
 
 namespace xUnitTest;
 
+/// <summary>
+/// Tests <see cref="LpDogmaMachine"/> on a node without a merger, which is reported only once.
+/// </summary>
 [Collection(LpFixtureCollection.Name)]
 public class LpDogmaMachineTest : IClassFixture<LpFixture>
 {
@@ -42,7 +45,7 @@ public class LpDogmaMachineTest : IClassFixture<LpFixture>
     }
 
     /// <summary>
-    /// Creates the machine in the state in which it has the Lp key.
+    /// Gets or creates the machine, and puts it in the state in which it has the Lp key.
     /// </summary>
     /// <param name="fixture">The fixture.</param>
     /// <param name="userInterfaceService">Receives the output of the machine.</param>
@@ -73,6 +76,10 @@ public class LpDogmaMachineTest : IClassFixture<LpFixture>
     private static extern ref IUserInterfaceService UserInterfaceServiceField(LpDogmaMachine machine);
 }
 
+/// <summary>
+/// Tests <see cref="LpDogmaMachine"/> on a node with a merger: a storage that cannot be read is tried again.<br/>
+/// It is separate from <see cref="LpDogmaMachineTest"/>, because it initializes the merger of its fixture.
+/// </summary>
 [Collection(LpFixtureCollection.Name)]
 public class LpDogmaMachineStorageTest : IClassFixture<LpFixture>
 {

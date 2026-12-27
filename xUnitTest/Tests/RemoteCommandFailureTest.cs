@@ -14,6 +14,9 @@ using xUnitTest.Lp;
 
 namespace xUnitTest;
 
+/// <summary>
+/// Tests <see cref="RemoteSubcommand"/> and <see cref="RestartRemoteContainerSubcommand"/> without a network: a failed connection is an error, and an unknown key name is not replaced by the key of the environment.
+/// </summary>
 [Collection(LpFixtureCollection.Name)]
 public class RemoteCommandFailureTest : IClassFixture<LpFixture>
 {// The network is inactive, so every connection fails at once.

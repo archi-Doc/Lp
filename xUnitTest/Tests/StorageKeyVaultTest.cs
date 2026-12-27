@@ -9,6 +9,9 @@ using xUnitTest.Lp;
 
 namespace xUnitTest;
 
+/// <summary>
+/// Tests <see cref="StorageKeyVault"/>: a new key of a bucket replaces the previous one.
+/// </summary>
 [Collection(LpFixtureCollection.Name)]
 public sealed class StorageKeyVaultTest : IClassFixture<LpFixture>
 {

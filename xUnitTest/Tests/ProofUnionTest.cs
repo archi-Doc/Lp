@@ -12,6 +12,9 @@ using Xunit;
 
 namespace xUnitTest;
 
+/// <summary>
+/// Tests the union of <see cref="Proof"/>: every type is registered, so that its signature covers its content, and a proof without its members is rejected.
+/// </summary>
 public class ProofUnionTest
 {
     public static TheoryData<ProofKey> ValidatedProofs { get; } = new(Enum.GetValues<ProofKey>().Where(x => x != ProofKey.TestLinkageProof)); // TestLinkageProof is always valid.

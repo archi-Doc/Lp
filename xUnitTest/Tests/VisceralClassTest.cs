@@ -5,6 +5,9 @@ using Xunit;
 
 namespace xUnitTest;
 
+/// <summary>
+/// Tests <see cref="VisceralClass"/>: public members are read and written by their name or short name.
+/// </summary>
 public class VisceralClassTest
 {
     [Fact]

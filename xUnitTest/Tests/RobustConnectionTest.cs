@@ -14,6 +14,9 @@ using xUnitTest.Lp;
 
 namespace xUnitTest;
 
+/// <summary>
+/// Tests <see cref="RobustConnection"/>: the callers share one authenticated connection, and do not connect again too early.
+/// </summary>
 [Collection(LpFixtureCollection.Name)]
 public class RobustConnectionTest : IClassFixture<LpNetworkFixture>
 {

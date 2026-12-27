@@ -7,6 +7,9 @@ using Xunit;
 
 namespace xUnitTest;
 
+/// <summary>
+/// Tests <see cref="OwnerData"/>: it can be serialized, and its collection tracks changes.
+/// </summary>
 public class OwnerDataTest
 {
     [Fact]

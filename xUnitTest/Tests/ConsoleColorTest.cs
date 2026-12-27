@@ -12,6 +12,9 @@ using xUnitTest.Lp;
 
 namespace xUnitTest;
 
+/// <summary>
+/// Tests the colors of <see cref="ConsoleUserInterfaceService"/> and <see cref="RemoteUserInterfaceService"/>: they can be disabled, and the option <c>ColorConsole</c> applies before the unit starts.
+/// </summary>
 [Collection(LpFixtureCollection.Name)]
 public sealed class ConsoleColorTest : IDisposable
 {
@@ -71,7 +74,7 @@ public sealed class ConsoleColorTest : IDisposable
     private sealed class ColorReceiver : IRemoteUserInterfaceReceiver
     {
         /// <summary>
-        /// Gets the color or the log level of each line.
+        /// Gets the color or the log level of each received text.
         /// </summary>
         public List<object> Colors { get; } = [];
 

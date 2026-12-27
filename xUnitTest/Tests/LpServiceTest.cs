@@ -14,6 +14,9 @@ using xUnitTest.Lp;
 
 namespace xUnitTest;
 
+/// <summary>
+/// Tests <see cref="LpService"/>: an authority with a point and a credit is parsed from text, and a failure of the parser or of a connection is reported with its reason.
+/// </summary>
 [Collection(LpFixtureCollection.Name)]
 public class LpServiceTest : IClassFixture<LpFixture>
 {

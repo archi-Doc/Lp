@@ -5,6 +5,9 @@ using Xunit;
 
 namespace xUnitTest;
 
+/// <summary>
+/// Tests <see cref="CreditColor"/> and its fees: equal colors have equal hash codes.
+/// </summary>
 public class CreditColorTest
 {
     [Fact]

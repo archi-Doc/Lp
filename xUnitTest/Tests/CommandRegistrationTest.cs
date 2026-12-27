@@ -9,6 +9,9 @@ using xUnitTest.Lp;
 
 namespace xUnitTest;
 
+/// <summary>
+/// Tests the registration of the commands in <see cref="LpUnit"/>: the service provider can create each one.
+/// </summary>
 [Collection(LpFixtureCollection.Name)]
 public class CommandRegistrationTest : IClassFixture<LpFixture>
 {

@@ -13,6 +13,9 @@ using xUnitTest.Lp;
 
 namespace xUnitTest;
 
+/// <summary>
+/// Tests <see cref="RemoteSubcommand"/>: the commands are executed on the server, a cancellation returns to the prompt, and a lost connection ends the session.
+/// </summary>
 [Collection(LpFixtureCollection.Name)]
 public sealed class RemoteSubcommandTest : IClassFixture<LpNetworkFixture>, IDisposable
 {// The client executes the command, and the unit is the server.

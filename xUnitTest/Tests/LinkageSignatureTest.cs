@@ -13,6 +13,9 @@ using Xunit;
 
 namespace xUnitTest;
 
+/// <summary>
+/// Tests <see cref="Linkage"/>, <see cref="AccountableLinkage"/> and <see cref="LinkLinkage"/>: which evidences form a linkage, the signature of the linker, and linkages with a hidden proof.
+/// </summary>
 public class LinkageSignatureTest
 {
     private static readonly FieldInfo LinkerSignatureField = typeof(Linkage).GetField("linkerSignature", BindingFlags.Instance | BindingFlags.NonPublic)!;

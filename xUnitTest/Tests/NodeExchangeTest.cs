@@ -10,6 +10,9 @@ using xUnitTest.Lp;
 
 namespace xUnitTest;
 
+/// <summary>
+/// Tests the exchange of nodes over the network: <see cref="global::Lp.Machines.NodeControlMachine"/> gets the nodes that an active node knows.
+/// </summary>
 [Collection(LpFixtureCollection.Name)]
 public class NodeExchangeTest : IClassFixture<LpNetworkFixture>
 {

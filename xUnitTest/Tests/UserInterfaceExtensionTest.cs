@@ -5,6 +5,9 @@ using Xunit;
 
 namespace xUnitTest;
 
+/// <summary>
+/// Tests <see cref="IUserInterfaceServiceExtention.ReadPasswordAndConfirm"/>: a mismatch starts over, and a terminated prompt is returned.
+/// </summary>
 public class UserInterfaceExtensionTest
 {
     [Fact]

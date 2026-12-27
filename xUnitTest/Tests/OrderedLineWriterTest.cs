@@ -5,6 +5,9 @@ using Xunit;
 
 namespace xUnitTest;
 
+/// <summary>
+/// Tests <see cref="OrderedLineWriter"/>: lines that arrive out of order are written in order, and a missing line does not stop the output forever.
+/// </summary>
 public class OrderedLineWriterTest
 {
     [Fact]

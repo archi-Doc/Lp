@@ -8,6 +8,9 @@ using xUnitTest.Lp;
 
 namespace xUnitTest;
 
+/// <summary>
+/// Tests the registration of the machines in <see cref="LpUnit"/>: each machine can be created repeatedly, and there is only one <see cref="BigMachine"/>.
+/// </summary>
 [Collection(LpFixtureCollection.Name)]
 public class MachineRegistrationTest : IClassFixture<LpFixture>
 {

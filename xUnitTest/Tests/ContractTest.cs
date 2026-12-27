@@ -9,6 +9,9 @@ using Xunit;
 
 namespace xUnitTest;
 
+/// <summary>
+/// Tests <see cref="Contract"/>, which is empty or has a proof or its identifier: hash, equality, serialization, copies, and the rejection of invalid data.
+/// </summary>
 public class ContractTest
 {
     [Fact]

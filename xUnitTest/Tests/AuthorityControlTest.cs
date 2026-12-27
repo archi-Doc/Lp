@@ -8,6 +8,9 @@ using xUnitTest.Lp;
 
 namespace xUnitTest;
 
+/// <summary>
+/// Tests <see cref="AuthorityControl"/>: authorities are stored in the vault, and the password of an expired one is requested until it is correct or the prompt ends.
+/// </summary>
 [Collection(LpFixtureCollection.Name)]
 public class AuthorityControlTest : IClassFixture<LpFixture>
 {

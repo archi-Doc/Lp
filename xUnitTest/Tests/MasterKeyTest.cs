@@ -10,6 +10,9 @@ using Xunit;
 
 namespace xUnitTest;
 
+/// <summary>
+/// Tests <see cref="MasterKey"/>: its text, the key and the seedphrase of each <see cref="MasterKey.Kind"/>, and the option <see cref="LpOptions.MasterKey"/>.
+/// </summary>
 public class MasterKeyTest
 {
     [Fact]

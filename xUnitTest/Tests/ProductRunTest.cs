@@ -19,6 +19,9 @@ using xUnitTest.Lp;
 
 namespace xUnitTest;
 
+/// <summary>
+/// Tests <see cref="LpUnit.Product"/> by running the whole startup and shutdown: the keys in the vault, the order of the steps, and the end of the process after a failure.
+/// </summary>
 [Collection(LpFixtureCollection.Name)]
 public sealed class ProductRunTest : IDisposable
 {// Runs the whole startup and shutdown of the application.
@@ -550,6 +553,9 @@ public sealed class ProductRunTest : IDisposable
     }
 }
 
+/// <summary>
+/// Terminates the application, and needs one more second to finish its own work. Used by <see cref="ProductRunTest"/>.
+/// </summary>
 [MachineObject(UseServiceProvider = true)]
 public partial class SlowMachine : Machine
 {// Terminates the application, but needs some time to finish its own work.

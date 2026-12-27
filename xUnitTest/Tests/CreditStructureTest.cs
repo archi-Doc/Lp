@@ -10,6 +10,9 @@ using Xunit;
 
 namespace xUnitTest;
 
+/// <summary>
+/// Tests <see cref="Credit"/> and <see cref="CreditIdentity"/>: the list of mergers, equality, the text and the maximum size. <see cref="CreditTest"/> tests the text of the types that contain a credit.
+/// </summary>
 public class CreditStructureTest
 {
     [Fact]

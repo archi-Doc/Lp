@@ -6,6 +6,9 @@ using Xunit;
 
 namespace xUnitTest;
 
+/// <summary>
+/// Tests <see cref="MergerConfiguration.MaxCredits"/>: a missing or invalid limit becomes the default, and a single merger has one credit.
+/// </summary>
 public class MergerConfigurationTest
 {
     [Fact]

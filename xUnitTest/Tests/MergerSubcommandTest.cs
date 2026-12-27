@@ -15,6 +15,9 @@ using xUnitTest.Lp;
 
 namespace xUnitTest;
 
+/// <summary>
+/// Tests <see cref="ShowMergerKeySubcommand"/> and the network services of a merger: they require an authentication, and a failure is reported with its reason.
+/// </summary>
 [Collection(LpFixtureCollection.Name)]
 public class MergerSubcommandTest : IClassFixture<LpNetworkFixture>
 {

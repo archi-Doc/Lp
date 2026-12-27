@@ -44,6 +44,9 @@ public class RemoteDataStub : IRemoteData
     }
 }
 
+/// <summary>
+/// Tests <see cref="RemoteDataSubcommand"/>: the data and the network log are sent, and a canceled upload is not an error.
+/// </summary>
 [Collection(LpFixtureCollection.Name)]
 public sealed class RemoteDataSubcommandTest : IClassFixture<LpNetworkFixture>, IDisposable
 {

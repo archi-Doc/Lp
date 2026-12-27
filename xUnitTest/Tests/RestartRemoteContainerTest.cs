@@ -30,6 +30,9 @@ public class RemoteControlStub : IRemoteControl
     }
 }
 
+/// <summary>
+/// Tests <see cref="RestartRemoteContainerSubcommand"/>: it restarts the container and waits until the container answers a ping.
+/// </summary>
 [Collection(LpFixtureCollection.Name)]
 public sealed class RestartRemoteContainerTest : IClassFixture<LpNetworkFixture>, IDisposable
 {// The unit is the runner, and a proxy to it is the container.

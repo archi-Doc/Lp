@@ -9,6 +9,9 @@ using Xunit;
 
 namespace xUnitTest;
 
+/// <summary>
+/// Tests the equality of <see cref="Proof"/> and <see cref="OwnerToken"/>, which includes the content of the signature, and the text of <see cref="OwnerToken"/> and <see cref="Evidence"/>.
+/// </summary>
 public class ProofEqualityTest
 {
     [Fact]

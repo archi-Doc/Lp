@@ -8,6 +8,9 @@ using xUnitTest.Lp;
 
 namespace xUnitTest;
 
+/// <summary>
+/// Tests the exception handler of the machines that <see cref="LpUnit"/> sets: an exception is logged, unless it was caused by stopping the machines.
+/// </summary>
 [Collection(LpFixtureCollection.Name)]
 public class MachineExceptionTest : IClassFixture<LpFixture>
 {
@@ -36,6 +39,9 @@ public class MachineExceptionTest : IClassFixture<LpFixture>
     }
 }
 
+/// <summary>
+/// Throws an exception in its first run.
+/// </summary>
 [MachineObject]
 public partial class FailingMachine : Machine
 {
@@ -44,6 +50,9 @@ public partial class FailingMachine : Machine
         => throw new InvalidOperationException("The reason of the failure");
 }
 
+/// <summary>
+/// Runs until the machines are stopped, and then throws the exception of the cancellation. <see cref="Started"/> is completed only once in the process.
+/// </summary>
 [MachineObject]
 public partial class WaitingMachine : Machine
 {// Waits until the machines are stopped.

@@ -5,6 +5,9 @@ using Xunit;
 
 namespace xUnitTest;
 
+/// <summary>
+/// Tests <see cref="DataDirectoryLock"/>: a directory has only one lock at a time, however its path is written.
+/// </summary>
 public sealed class DataDirectoryLockTest : IDisposable
 {
     private readonly string directory = TestUnit.NewDataDirectory();

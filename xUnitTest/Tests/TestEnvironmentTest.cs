@@ -14,6 +14,9 @@ using xUnitTest.Lp;
 
 namespace xUnitTest;
 
+/// <summary>
+/// Tests the environment of the tests, <see cref="LpFixture"/> and <see cref="FastClockFixture"/>: a separate vault and data directory, a current clock, and loaded strings.
+/// </summary>
 [Collection(LpFixtureCollection.Name)]
 public class TestEnvironmentTest : IClassFixture<LpFixture>
 {

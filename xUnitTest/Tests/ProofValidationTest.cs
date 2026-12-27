@@ -10,6 +10,9 @@ using Xunit;
 
 namespace xUnitTest;
 
+/// <summary>
+/// Tests the validation of proofs, evidences and linkages: the validity period, the permitted signers, and the values and members that a proof requires.
+/// </summary>
 public class ProofValidationTest
 {
     [Theory]
