@@ -28,6 +28,22 @@ public class ProofValidationTest
         Assert.False(probe.Validate(ValidationOption.IgnoreSignatureBeforeSigning | ValidationOption.IgnoreExpiration));
     }
 
+    [Fact]
+    public void SigningAssignsAUniqueIdOnlyIfThereIsNone()
+    {
+        SignaturePublicKey publicKey = default;
+        var proof = new ProofProbe(60);
+        Assert.True(proof.PrepareForSigning(ref publicKey, 60));
+        Assert.False(proof.SignId is 0 or Proof.ReusableSignId);
+
+        foreach (var x in new[] { proof.SignId, Proof.ReusableSignId, 1, })
+        {
+            proof = new(60, x);
+            Assert.True(proof.PrepareForSigning(ref publicKey, 60));
+            Assert.Equal(x, proof.SignId);
+        }
+    }
+
     [Theory]
     [InlineData(-1d, true)]
     [InlineData(0d, true)]
@@ -235,7 +251,11 @@ public class ProofValidationTest
 
     private sealed class ProofProbe : Proof
     {
-        public ProofProbe(int validity) => this.ValiditySeconds = validity;
+        public ProofProbe(int validity, int signId = 0)
+        {
+            this.ValiditySeconds = validity;
+            this.SignId = signId;
+        }
 
         public override SignaturePublicKey GetSignatureKey() => default;
     }

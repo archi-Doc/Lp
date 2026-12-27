@@ -221,12 +221,13 @@ public abstract partial class Proof : IEquatable<Proof>, ISignable
 
     public virtual bool PrepareForSigning(ref SignaturePublicKey publicKey, int validitySeconds)
     {
-        if (this.SignId != Proof.ReusableSignId)
+        if (this.SignId == 0)
         {
-            while (this.SignId == 0)
+            do
             {
                 this.SignId = RandomVault.Default.NextInt32();
             }
+            while (this.SignId is 0 or Proof.ReusableSignId);
         }
 
         this.SignedMics = Mics.GetCorrected();
