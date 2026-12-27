@@ -1,9 +1,11 @@
 // Copyright (c) All contributors. All rights reserved. Licensed under the MIT license.
 
+using System.Reflection;
 using Arc.Threading;
 using Lp;
 using Lp.Data;
 using Microsoft.Extensions.DependencyInjection;
+using SimpleCommandLine;
 using Xunit;
 using xUnitTest.Lp;
 
@@ -13,9 +15,29 @@ namespace xUnitTest;
 public sealed class LpOptionsTest : IDisposable
 {// Builds the unit in the same way as the application: from the command line.
     private readonly string dataDirectory = TestUnit.NewDataDirectory();
+    private readonly Dictionary<string, string?> environmentVariables = new(); // Of the developer
+
+    public LpOptionsTest()
+    {// The omitted options are read from the environment variables.
+        foreach (var x in typeof(LpOptions).GetProperties())
+        {
+            if (x.GetCustomAttribute<SimpleOptionAttribute>() is { ReadFromEnvironment: true } option)
+            {
+                this.environmentVariables.Add(option.LongName, Environment.GetEnvironmentVariable(option.LongName));
+                Environment.SetEnvironmentVariable(option.LongName, null);
+            }
+        }
+    }
 
     public void Dispose()
-        => Directory.Delete(this.dataDirectory, true);
+    {
+        foreach (var x in this.environmentVariables)
+        {
+            Environment.SetEnvironmentVariable(x.Key, x.Value);
+        }
+
+        Directory.Delete(this.dataDirectory, true);
+    }
 
     [Theory]
     [InlineData("-Port 5000o", "(-Port 5000o)")]
@@ -35,18 +57,11 @@ public sealed class LpOptionsTest : IDisposable
     [Fact]
     public async Task AnInvalidEnvironmentVariableIsReportedWithoutItsValue()
     {
-        Environment.SetEnvironmentVariable("Port", "5000o");
-        try
-        {
-            var (options, output) = await this.Build(string.Empty);
-            Assert.Contains("option 'Port'", output);
-            Assert.DoesNotContain("5000o", output);
-            Assert.Equal(0, options.Port);
-        }
-        finally
-        {
-            Environment.SetEnvironmentVariable("Port", null);
-        }
+        Environment.SetEnvironmentVariable("Port", "5000o"); // Dispose() restores it.
+        var (options, output) = await this.Build(string.Empty);
+        Assert.Contains("option 'Port'", output);
+        Assert.DoesNotContain("5000o", output);
+        Assert.Equal(0, options.Port);
     }
 
     [Fact]
