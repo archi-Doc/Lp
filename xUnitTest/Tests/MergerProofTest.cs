@@ -46,23 +46,8 @@ public class MergerProofTest
     public void TheSignatureCoversTheValidity()
     {
         var merger = SeedKey.NewSignature().GetSignaturePublicKey();
-        Assert.Equal(GetSignedData(new(merger, true)), GetSignedData(new(merger, true)));
-        Assert.NotEqual(GetSignedData(new(merger, true)), GetSignedData(new(merger, false)));
-
-        static byte[] GetSignedData(MergerProof proof)
-        {// As in SeedKeyExtensions.TrySign(). The secret key of the LpKey is not available.
-            var writer = TinyhandWriter.CreateFromBytePool();
-            writer.Level = TinyhandWriter.DefaultSignatureLevel;
-            try
-            {
-                TinyhandSerializer.SerializeObject<Proof>(ref writer, proof, TinyhandSerializerOptions.Signature);
-                return writer.FlushAndGetArray();
-            }
-            finally
-            {
-                writer.Dispose();
-            }
-        }
+        Assert.Equal(GetSignedData(new MergerProof(merger, true)), GetSignedData(new MergerProof(merger, true)));
+        Assert.NotEqual(GetSignedData(new MergerProof(merger, true)), GetSignedData(new MergerProof(merger, false))); // The secret key of the LpKey is not available.
     }
 
     [Fact]
@@ -70,5 +55,20 @@ public class MergerProofTest
     {
         var goshujin = new MergerProof.GoshujinClass();
         CredentialProofTest.CheckReplacement(MergerProof.Integrality.Default, goshujin, goshujin.GetArray, publicKey => new MergerProof(publicKey));
+    }
+
+    internal static byte[] GetSignedData(Proof proof)
+    {// As in SeedKeyExtensions.TrySign()
+        var writer = TinyhandWriter.CreateFromBytePool();
+        writer.Level = TinyhandWriter.DefaultSignatureLevel;
+        try
+        {
+            TinyhandSerializer.SerializeObject<Proof>(ref writer, proof, TinyhandSerializerOptions.Signature);
+            return writer.FlushAndGetArray();
+        }
+        finally
+        {
+            writer.Dispose();
+        }
     }
 }
