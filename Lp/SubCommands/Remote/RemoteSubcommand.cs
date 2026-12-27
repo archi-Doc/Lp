@@ -21,20 +21,16 @@ public class RemoteSubcommand : ISimpleCommand<RemoteSubcommand.Options>
         public string Code { get; init; } = string.Empty;
     }
 
-    private readonly UnitContext unitContext;
     private readonly ILogger logger;
     private readonly IUserInterfaceService userInterfaceService;
-    private readonly LpUnit lpUnit;
     private readonly LpService lpService;
     private readonly NetTerminal netTerminal;
     // private readonly RobustConnection.Factory robustConnectionFactory;
     // private readonly SimpleConsole simpleConsole;
     private readonly ExecutionStack executionStack;
 
-    public RemoteSubcommand(UnitContext unitContext, LpUnit lpUnit, ILogger<RemoteSubcommand> logger, IUserInterfaceService userInterfaceService, LpService lpService, NetTerminal netTerminal, ExecutionStack executionStack)
+    public RemoteSubcommand(ILogger<RemoteSubcommand> logger, IUserInterfaceService userInterfaceService, LpService lpService, NetTerminal netTerminal, ExecutionStack executionStack)
     {
-        this.unitContext = unitContext;
-        this.lpUnit = lpUnit;
         this.logger = logger;
         this.userInterfaceService = userInterfaceService;
         this.lpService = lpService;
