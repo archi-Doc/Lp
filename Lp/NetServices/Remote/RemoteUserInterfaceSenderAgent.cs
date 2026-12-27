@@ -1,6 +1,5 @@
 ﻿// Copyright (c) All contributors. All rights reserved. Licensed under the MIT license.
 
-using System.Diagnostics.CodeAnalysis;
 using Lp.Services;
 using Microsoft.Extensions.DependencyInjection;
 using Netsphere.Crypto;
@@ -15,7 +14,6 @@ public partial class RemoteUserInterfaceSenderAgent : IRemoteUserInterfaceSender
     private readonly IServiceProvider serviceProvider;
     private readonly LpBase lpBase;
     private readonly ILogger logger;
-    private SimpleParser? simpleParser;
 
     private ExecutionRoot root;
     private ExecutionGroup? remoteGroup;
@@ -77,7 +75,7 @@ public partial class RemoteUserInterfaceSenderAgent : IRemoteUserInterfaceSender
         this.logger.GetWriter(LogLevel.Warning)?.Write($"Remote >> {message}");
 
         var receiver = clientConnection.GetService<IRemoteUserInterfaceReceiver>();
-        this.Prepare(receiver);
+        var simpleParser = this.CreateParser(receiver);
         var userInterfaceService = this.serviceProvider.GetRequiredService<IUserInterfaceService>(); // The scope may have been disposed when the command ends.
 
         // Each command has its own group, so that finishing or canceling one command does not affect a newer one.
@@ -88,7 +86,7 @@ public partial class RemoteUserInterfaceSenderAgent : IRemoteUserInterfaceSender
         {
             try
             {
-                await this.simpleParser.ParseAndExecute(message, group.CancellationToken).WaitAsync(clientConnection.Agreement.TransmissionTimeout).ConfigureAwait(false);
+                await simpleParser.ParseAndExecute(message, group.CancellationToken).WaitAsync(clientConnection.Agreement.TransmissionTimeout).ConfigureAwait(false);
             }
             catch (TimeoutException)
             {
@@ -155,14 +153,8 @@ public partial class RemoteUserInterfaceSenderAgent : IRemoteUserInterfaceSender
         return Task.FromResult(NetResult.Success);
     }
 
-    [MemberNotNull(nameof(simpleParser))]
-    private void Prepare(IRemoteUserInterfaceReceiver receiver)
-    {
-        if (this.simpleParser is not null)
-        {
-            return;
-        }
-
+    private SimpleParser CreateParser(IRemoteUserInterfaceReceiver receiver)
+    {// A parser holds the state of one command line, and commands can overlap after a cancellation. So each command has its own parser.
         var subcommandOptions = SimpleParserOptions.Standard with
         {
             ServiceProvider = this.serviceProvider,
@@ -174,6 +166,6 @@ public partial class RemoteUserInterfaceSenderAgent : IRemoteUserInterfaceSender
         };
 
         this.serviceProvider.GetRequiredService<UserInterfaceServiceContext>().InitializeRemote(receiver);
-        this.simpleParser = new SimpleParser(LpUnit.RemoteSubcommands, subcommandOptions);
+        return new SimpleParser(LpUnit.RemoteSubcommands, subcommandOptions);
     }
 }

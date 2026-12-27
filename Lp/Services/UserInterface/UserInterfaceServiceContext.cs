@@ -31,7 +31,7 @@ public class UserInterfaceServiceContext
             return;
         }
 
+        this.Receiver = receiver; // First, because another command of the connection may already see that it is initialized.
         this.Initialized = true;
-        this.Receiver = receiver;
     }
 }

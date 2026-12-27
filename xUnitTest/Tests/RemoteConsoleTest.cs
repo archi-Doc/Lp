@@ -90,6 +90,22 @@ public class RemoteConsoleTest : IClassFixture<LpNetworkFixture>
     }
 
     [Fact]
+    public async Task OverlappingCommandsAreIndependent()
+    {// A user who cancels a command can enter the next one before the server has received the first one.
+        var lines = this.fixture.ClientUserInterface.Lines;
+        var (connection, sender, receiver, _) = await this.Connect(this.fixture.RemoteSeedKey, CommandTimeout);
+        using (connection)
+        {
+            for (var i = 0; i < 50; i++)
+            {
+                var count = lines.Count;
+                await Task.WhenAll(this.Run(sender, receiver, "freeze 0"), this.Run(sender, receiver, "unknown"));
+                Assert.Single(lines.Skip(count), x => x == "[Server] Freeze completed");
+            }
+        }
+    }
+
+    [Fact]
     public async Task ACanceledPromptIsNotAnAnswer()
     {// The prompts of this command are ReadLine and ReadYesNo.
         var ui = this.fixture.ClientUserInterface;
