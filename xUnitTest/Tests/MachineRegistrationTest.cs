@@ -9,7 +9,7 @@ using xUnitTest.Lp;
 namespace xUnitTest;
 
 [Collection(LpFixtureCollection.Name)]
-public class MachineRegistrationTest
+public class MachineRegistrationTest : IClassFixture<LpFixture>
 {
     private readonly IServiceProvider serviceProvider;
     private readonly BigMachine bigMachine;

@@ -3,6 +3,7 @@
 using System.Reflection;
 using CrystalData;
 using Lp;
+using Lp.Services;
 using Lp.Subcommands;
 using Microsoft.Extensions.DependencyInjection;
 using Netsphere;
@@ -14,7 +15,7 @@ using xUnitTest.Lp;
 namespace xUnitTest;
 
 [Collection(LpFixtureCollection.Name)]
-public class TestEnvironmentTest
+public class TestEnvironmentTest : IClassFixture<LpFixture>
 {
     private readonly LpFixture fixture;
 
@@ -40,6 +41,10 @@ public class TestEnvironmentTest
         await Task.Delay(1_500, TestContext.Current.CancellationToken);
         Assert.True(Mics.FastCorrected - start >= Mics.FromSeconds(1));
     }
+
+    [Fact]
+    public void TheVaultIsNotSharedWithOtherClasses()
+        => Assert.Empty(this.fixture.ServiceProvider.GetRequiredService<VaultControl>().Root.GetNames());
 
     [Fact]
     public void TheStringsAreLoadedAndFormatted()

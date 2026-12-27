@@ -12,7 +12,7 @@ namespace xUnitTest.Lp;
 public partial record VaultTestRecord(int Id, string Name);
 
 [Collection(LpFixtureCollection.Name)]
-public class VaultTest
+public class VaultTest : IClassFixture<LpFixture>
 {
     private readonly LpFixture fixture;
     private readonly IServiceProvider serviceProvider;
@@ -34,6 +34,8 @@ public class VaultTest
         var vaultControl = this.serviceProvider.GetRequiredService<VaultControl>();
         var root = vaultControl.Root;
         VaultResult result;
+
+        Assert.Empty(root.GetNames()); // The vault is not shared with the other test classes.
 
         // Add values
         root.AddByteArray(this.byteArrayKey, this.byteArrayValue);

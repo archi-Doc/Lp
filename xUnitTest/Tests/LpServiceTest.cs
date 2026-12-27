@@ -13,7 +13,7 @@ using xUnitTest.Lp;
 namespace xUnitTest;
 
 [Collection(LpFixtureCollection.Name)]
-public class LpServiceTest
+public class LpServiceTest : IClassFixture<LpFixture>
 {
     private readonly string testAuthorityName = Guid.NewGuid().ToString("N");
     private readonly IServiceProvider serviceProvider;

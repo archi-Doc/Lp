@@ -9,7 +9,7 @@ using xUnitTest.Lp;
 namespace xUnitTest;
 
 [Collection(LpFixtureCollection.Name)]
-public class ModestLoggerTest
+public class ModestLoggerTest : IClassFixture<LpFixture>
 {
     private readonly ILogger logger;
 

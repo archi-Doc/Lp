@@ -14,7 +14,7 @@ using xUnitTest.Lp;
 namespace xUnitTest;
 
 [Collection(LpFixtureCollection.Name)]
-public sealed class VaultControlTest : IDisposable
+public sealed class VaultControlTest : IClassFixture<LpFixture>, IDisposable
 {
     private readonly ILogger<VaultControl> logger;
     private readonly string directory = Path.Combine(Path.GetTempPath(), "LpVaultControlTest", Guid.NewGuid().ToString("N"));

@@ -10,8 +10,12 @@ using Xunit;
 
 namespace xUnitTest.Lp;
 
+/// <summary>
+/// The collection of the test classes that build a unit. They run one after another, because a unit sets process-wide states such as <c>TinyhandSerializer.ServiceProvider</c>.<br/>
+/// The fixture itself is a class fixture (<c>IClassFixture&lt;LpFixture&gt;</c>), so the classes do not share the vault and the persistent data.
+/// </summary>
 [CollectionDefinition(Name)]
-public class LpFixtureCollection : ICollectionFixture<LpFixture>
+public class LpFixtureCollection
 {
     public const string Name = "LpFixture";
 }

@@ -12,7 +12,7 @@ using xUnitTest.Lp;
 namespace xUnitTest;
 
 [Collection(LpFixtureCollection.Name)]
-public class DomainControlTest
+public class DomainControlTest : IClassFixture<LpFixture>
 {
     private readonly DomainControl domainControl;
     private readonly BigMachine bigMachine;

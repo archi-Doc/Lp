@@ -11,7 +11,7 @@ using xUnitTest.Lp;
 namespace xUnitTest;
 
 [Collection(LpFixtureCollection.Name)]
-public class AuthorityControlTest
+public class AuthorityControlTest : IClassFixture<LpFixture>
 {
     private readonly VaultControl vaultControl;
 

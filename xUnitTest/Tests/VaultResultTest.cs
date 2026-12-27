@@ -10,7 +10,7 @@ using xUnitTest.Lp;
 namespace xUnitTest;
 
 [Collection(LpFixtureCollection.Name)]
-public class VaultResultTest
+public class VaultResultTest : IClassFixture<LpFixture>
 {
     private readonly Vault root;
     private readonly string prefix = Guid.NewGuid().ToString("N") + "\\";
