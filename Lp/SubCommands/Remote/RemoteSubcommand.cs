@@ -88,6 +88,11 @@ public class RemoteSubcommand : ISimpleCommand<RemoteSubcommand.Options>
 
         using (var connection = await this.netTerminal.Connect(node, Connection.ConnectMode.NoReuse).ConfigureAwait(false))
         {
+            if (cancellationToken.IsCancellationRequested)
+            {// Canceled while connecting. Do not send a token of the remote key.
+                return;
+            }
+
             if (connection is null)
             {// Failed to connect
                 this.logger.GetWriter(LogLevel.Error)?.Write(Hashed.Error.Connect, node.ToString());

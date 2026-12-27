@@ -20,6 +20,11 @@ internal sealed class UdpProxy : IDisposable
     /// </summary>
     public int Port => ((IPEndPoint)this.clientSide.Client.LocalEndPoint!).Port;
 
+    /// <summary>
+    /// Gets or sets the action that is called before each packet is forwarded.
+    /// </summary>
+    public Action? OnForward { get; set; }
+
     public UdpProxy(int serverPort)
     {
         var serverEndPoint = new IPEndPoint(IPAddress.Loopback, serverPort);
@@ -53,6 +58,7 @@ internal sealed class UdpProxy : IDisposable
                 var endPoint = getDestination(result.RemoteEndPoint);
                 if (!this.isCut)
                 {
+                    this.OnForward?.Invoke();
                     await destination.SendAsync(result.Buffer, endPoint).ConfigureAwait(false);
                 }
             }

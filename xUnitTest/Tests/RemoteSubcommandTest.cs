@@ -92,6 +92,18 @@ public sealed class RemoteSubcommandTest : IClassFixture<LpNetworkFixture>, IDis
     }
 
     [Fact]
+    public async Task ACommandThatIsCanceledWhileItConnectsDoesNotOpenASession()
+    {
+        using var proxy = new UdpProxy(this.fixture.ServerNode.Address.Port);
+        using var group = new ExecutionGroup(this.fixture.ClientContext.ExecutionRoot);
+        proxy.OnForward = () => group.RequestTermination();
+        var log = await this.fixture.ReadLog(() => this.Execute(new(new NetAddress(IPAddress.Loopback, (ushort)proxy.Port), this.fixture.ServerNode.PublicKey), group: group));
+        Assert.True(group.IsTerminated);
+        Assert.Empty(log); // The server has not received the token of the remote key either.
+        Assert.DoesNotContain(HashedString.Get(Hashed.Dialog.Exit), this.ui.Lines);
+    }
+
+    [Fact]
     public async Task ARefusedConnectionIsAnError()
     {
         this.Enter("freeze 0");
@@ -128,10 +140,10 @@ public sealed class RemoteSubcommandTest : IClassFixture<LpNetworkFixture>, IDis
         this.ui.LineSource = () => queue.TryDequeue(out var line) ? line() : null;
     }
 
-    private async Task Execute(NetNode node, SeedKey? seedKey = null)
+    private async Task Execute(NetNode node, SeedKey? seedKey = null, ExecutionGroup? group = null)
     {
-        using var group = new ExecutionGroup(this.fixture.ClientContext.ExecutionRoot);
+        using var newGroup = group is null ? new ExecutionGroup(this.fixture.ClientContext.ExecutionRoot) : null;
         var command = ActivatorUtilities.CreateInstance<RemoteSubcommand>(this.fixture.ServiceProvider, this.ui, this.fixture.Client, this.stack);
-        await command.Execute(new() { Node = node.ToString(), Code = (seedKey ?? this.fixture.RemoteSeedKey).UnsafeToString(), }, [], group.CancellationToken).WaitAsync(Timeout, TestContext.Current.CancellationToken);
+        await command.Execute(new() { Node = node.ToString(), Code = (seedKey ?? this.fixture.RemoteSeedKey).UnsafeToString(), }, [], (group ?? newGroup)!.CancellationToken).WaitAsync(Timeout, TestContext.Current.CancellationToken);
     }
 }

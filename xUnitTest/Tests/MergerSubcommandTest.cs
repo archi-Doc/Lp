@@ -48,10 +48,30 @@ public class MergerSubcommandTest : IClassFixture<LpNetworkFixture>
             Assert.Contains($"[ERR {nameof(ShowMergerKeySubcommand)}] {HashedString.Get(Hashed.Error.Connect, this.fixture.ServerNode.ToString())}", log);
         }
 
-        using (nestedCommand.RobustConnection = this.fixture.CreateRobustConnection(async x => (await x.GetService<IMergerAdministration>().Authenticate(AuthenticationToken.CreateAndSign(this.fixture.RemoteSeedKey, x))).IsSuccess))
+        using (nestedCommand.RobustConnection = this.fixture.CreateRobustConnection(this.Authenticate))
         {
             await command.Execute([], TestContext.Current.CancellationToken);
             Assert.Contains($"[INF {nameof(ShowMergerKeySubcommand)}] {this.merger.PublicKey}", await this.fixture.ReadLog());
+        }
+    }
+
+    [Fact]
+    public async Task ACommandThatIsCanceledWhileItConnectsDoesNotCreateTheCredit()
+    {
+        using var source = new CancellationTokenSource();
+        var identity = this.NewCreditIdentity();
+        await this.CreateCredit(identity, CancelAndAuthenticate, source.Token);
+        Assert.True(source.IsCancellationRequested);
+        Assert.Null(await this.merger.GetEquityCredit(identity.ToCredit()!));
+
+        var log = await this.CreateCredit(identity, this.Authenticate, TestContext.Current.CancellationToken);
+        Assert.EndsWith($"[INF {nameof(CreateCreditSubcommand)}] {T3csResult.Success}", log);
+        Assert.NotNull(await this.merger.GetEquityCredit(identity.ToCredit()!));
+
+        Task<bool> CancelAndAuthenticate(ClientConnection connection)
+        {
+            source.Cancel();
+            return this.Authenticate(connection);
         }
     }
 
@@ -114,4 +134,19 @@ public class MergerSubcommandTest : IClassFixture<LpNetworkFixture>
     [Fact]
     public void EveryNetResultHasAText()
         => Assert.All(Enum.GetValues<NetResult>(), x => Assert.NotEqual(HashedString.NotFoundMessage, HashedString.FromEnum(x)));
+
+    private CreditIdentity NewCreditIdentity()
+        => new(default, SeedKey.NewSignature().GetSignaturePublicKey(), [this.merger.PublicKey]);
+
+    private async Task<bool> Authenticate(ClientConnection connection)
+        => (await connection.GetService<IMergerAdministration>().Authenticate(AuthenticationToken.CreateAndSign(this.fixture.RemoteSeedKey, connection))).IsSuccess;
+
+    private async Task<string> CreateCredit(CreditIdentity creditIdentity, RobustConnection.AuthenticationDelegate authenticate, CancellationToken cancellationToken)
+    {// Returns the log of the command.
+        await using var scope = this.fixture.ServiceProvider.CreateAsyncScope();
+        var command = scope.ServiceProvider.GetRequiredService<CreateCreditSubcommand>();
+        using var robustConnection = this.fixture.CreateRobustConnection(authenticate);
+        scope.ServiceProvider.GetRequiredService<NestedCommand>().RobustConnection = robustConnection;
+        return await this.fixture.ReadLog(() => command.Execute([StringHelper.SerializeToString(creditIdentity)], cancellationToken));
+    }
 }

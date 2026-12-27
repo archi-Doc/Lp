@@ -22,7 +22,7 @@ public class CreateCreditSubcommand : ISimpleCommand
 
     public async Task Execute(string[] args, CancellationToken cancellationToken)
     {
-        if (await this.nestedcommand.RobustConnection.Get(this.logger) is not { } connection)
+        if (await this.nestedcommand.RobustConnection.Get(this.logger, cancellationToken) is not { } connection)
         {
             return;
         }

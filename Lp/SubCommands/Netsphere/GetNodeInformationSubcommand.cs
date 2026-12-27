@@ -30,6 +30,11 @@ public class GetNodeInformationSubcommand : ISimpleCommand
 
         using (var connection = await this.netTerminal.Connect(node))
         {
+            if (cancellationToken.IsCancellationRequested)
+            {// Canceled while connecting
+                return;
+            }
+
             if (connection == null)
             {
                 this.logger.GetWriter(LogLevel.Error)?.Write(Hashed.Error.Connect, node.ToString());

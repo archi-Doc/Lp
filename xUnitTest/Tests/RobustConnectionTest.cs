@@ -115,7 +115,7 @@ public class RobustConnectionTest : IClassFixture<LpNetworkFixture>
     {
         var logger = this.fixture.ServiceProvider.GetRequiredService<ILogger<RobustConnectionTest>>();
         using var robustConnection = this.fixture.CreateRobustConnection(async x => false);
-        Assert.Null(await robustConnection.Get(logger));
+        Assert.Null(await robustConnection.Get(logger, TestContext.Current.CancellationToken));
 
         var message = HashedString.Get(Hashed.Error.Connect, this.fixture.ServerNode.ToString());
         Assert.Contains($"[ERR {nameof(RobustConnectionTest)}] {message}", await this.fixture.ReadLog());
