@@ -47,37 +47,22 @@ public class NewVaultSubcommand : ISimpleCommand<NewVaultOptions>
             return;
         }
 
-        var phrase = options.Seedphrase?.Trim();
-        byte[]? seed;
-        if (string.IsNullOrEmpty(phrase))
+        var seed = KeyCommand.Subcommand.GetOrCreateSeed(this.userInterfaceService, options.Seedphrase);
+        if (seed is null)
         {
-            phrase = Seedphrase.Create();
-            seed = Seedphrase.TryGetSeed(phrase);
-            if (seed is not null)
-            {
-                this.userInterfaceService.WriteLine($"Seedphrase: {phrase}");
-            }
-        }
-        else
-        {
-            seed = Seedphrase.TryGetSeed(phrase);
-            if (seed == null)
-            {
-                this.userInterfaceService.WriteLine(Hashed.Seedphrase.Invalid, phrase);
-                return;
-            }
+            return;
         }
 
         if (options.Kind == VaultKind.EncryptionKey)
         {
-            var key = seed is null ? SeedKey.NewEncryption() : SeedKey.NewEncryption(seed);
+            var key = SeedKey.NewEncryption(seed);
             this.userInterfaceService.WriteLine(key.UnsafeToString());
             this.logger.GetWriter()?.Write(key.GetEncryptionPublicKey().ToString());
             this.AddObject(options.Name, key);
         }
         else if (options.Kind == VaultKind.SignatureKey)
         {
-            var key = seed is null ? SeedKey.NewSignature() : SeedKey.NewSignature(seed);
+            var key = SeedKey.NewSignature(seed);
             this.userInterfaceService.WriteLine(key.UnsafeToString());
             this.logger.GetWriter()?.Write(key.GetSignaturePublicKey().ToString());
             this.AddObject(options.Name, key);
