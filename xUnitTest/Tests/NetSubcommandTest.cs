@@ -57,6 +57,56 @@ public sealed class NetSubcommandTest : IClassFixture<LpNetworkFixture>, IDispos
         Assert.DoesNotContain(HashedString.Get(Hashed.Error.NoOwnAddress), log); // Ends before it needs its own address.
     }
 
+    [Theory]
+    [InlineData("ping typo")]
+    [InlineData("get-netnode typo")]
+    [InlineData("punch typo")]
+    public async Task ATextThatIsNotANodeIsReported(string command)
+        => Assert.EndsWith("Could not parse: typo", await this.fixture.ReadLog(() => this.fixture.Subcommand(command)));
+
+    [Fact]
+    public async Task APunchNeedsTheOwnAddress()
+    {
+        var netUnit = this.fixture.ServiceProvider.GetRequiredService<LpUnit>().NetUnit;
+        netUnit.NetStats.Reset();
+        var log = await this.Punch(this.clientNode);
+        Assert.EndsWith($"[ERR {nameof(PunchSubcommand)}] {HashedString.Get(Hashed.Error.NoOwnAddress)}", log);
+
+        var ownAddress = new NetAddress(IPAddress.Parse("8.8.8.8"), (ushort)netUnit.NetTerminal.Port);
+        netUnit.NetStats.ReportEndpoint(new(IPAddress.Parse("8.8.8.8"), ownAddress.Port));
+        netUnit.NetStats.SetOwnNetNodeForTest(ownAddress, netUnit.NetTerminal.NodePublicKey); // The packets to this address are sent to the loopback address.
+        log = await this.Punch(this.clientNode); // The client answers to the own address.
+        netUnit.NetStats.Reset();
+        Assert.Contains($"[INF {nameof(PunchSubcommand)}] (Success,", log);
+    }
+
+    [Fact]
+    public async Task TheNodeOfAnAddressIsRequested()
+    {
+        var clientBase = this.fixture.ClientContext.ServiceProvider.GetRequiredService<NetBase>();
+        clientBase.AllowUnsafeConnection = true; // A node does not reveal its public key by default.
+        var log = await this.fixture.ReadLog(() => this.fixture.Subcommand($"get-netnode {this.clientNode.Address}"));
+        clientBase.AllowUnsafeConnection = false;
+        Assert.EndsWith($"[INF {nameof(GetNetNodeSubcommand)}] {this.clientNode}", log);
+
+        this.packetTerminal.RetransmissionTimeoutMics = Mics.FromMilliseconds(10);
+        log = await this.fixture.ReadLog(() => this.fixture.Subcommand($"get-netnode {this.silentNode.Address}"));
+        Assert.EndsWith($"[ERR {nameof(GetNetNodeSubcommand)}] {HashedString.Get(Hashed.Error.Connect, this.silentNode.Address.ToString())}", log);
+    }
+
+    [Fact]
+    public async Task TheOwnNodeIsShown()
+    {
+        var netUnit = this.fixture.ServiceProvider.GetRequiredService<LpUnit>().NetUnit;
+        var address = IPAddress.Parse("1.1.1.1");
+        netUnit.NetStats.ReportEndpoint(new(address, netUnit.NetTerminal.Port));
+        var node = new NetNode(new NetAddress(address, (ushort)netUnit.NetTerminal.Port), netUnit.NetTerminal.NodePublicKey);
+        var ui = new ScriptedUserInterfaceService();
+        await this.Execute<ShowOwnNetNodeSubcommand>(x => x.Execute([], TestContext.Current.CancellationToken), ui);
+        netUnit.NetStats.Reset();
+        Assert.EndsWith($": {node}", Assert.Single(ui.Lines));
+    }
+
     [Fact]
     public async Task ACanceledPingEndsWithoutWaitingForTheResponse()
     {
@@ -155,6 +205,9 @@ public sealed class NetSubcommandTest : IClassFixture<LpNetworkFixture>, IDispos
         source.Cancel();
         return task;
     }
+
+    private Task<string> Punch(NetNode node)
+        => this.Execute<PunchSubcommand>(x => x.Execute(new() { DestinationNode = node.ToString(), }, [], TestContext.Current.CancellationToken));
 
     private Task<string> GetNodeInformation(NetNode node, params object[] parameters)
         => this.Execute<GetNodeInformationSubcommand>(x => x.Execute([node.ToString()], TestContext.Current.CancellationToken), parameters);
