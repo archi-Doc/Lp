@@ -1003,13 +1003,27 @@ public class LpUnit
     {
         this.LogUnit.RootLogService.GetWriter<DefaultLogSource>()?.Write("Termination process initiated");
 
-        try
+        await LogFailure(this.StopMachines); // The machines use the units and change the data, so stop them before both are finished.
+        await LogFailure(() => context.SendTerminateAsync());
+
+        async Task LogFailure(Func<Task> function)
         {
-            await context.SendTerminateAsync();
+            try
+            {
+                await function();
+            }
+            catch (Exception e)
+            {// Continue, because the data must be saved.
+                this.LogUnit.RootLogService.GetWriter<DefaultLogSource>(LogLevel.Error)?.Write(Hashed.Error.Unexpected, e);
+            }
         }
-        catch (Exception e)
-        {// Continue, because the data must be saved.
-            this.LogUnit.RootLogService.GetWriter<DefaultLogSource>(LogLevel.Error)?.Write(Hashed.Error.Unexpected, e);
+    }
+
+    private async Task StopMachines()
+    {
+        if (!await this.BigMachine.StopAsync(LpParameters.MachineStopTimeout))
+        {
+            this.LogUnit.RootLogService.GetWriter<DefaultLogSource>(LogLevel.Warning)?.Write(Hashed.Error.MachineNotStopped);
         }
     }
 

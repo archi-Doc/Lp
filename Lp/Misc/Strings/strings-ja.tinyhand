@@ -24,6 +24,7 @@ Error=
   Unexpected="予期しないエラーが発生しました: {0}"
   Load="Could not load '{0}'"
   LoadData="永続データを読み込めませんでした: {0}"
+  MachineNotStopped="一部のマシンが停止していないため、保存中のデータが変更される可能性があります"
   Save="Could not save '{0}': {1}"
   Deserialize="Could not deserialize '{0}'"
   KeyVault="Could not deserialize '{0}'"

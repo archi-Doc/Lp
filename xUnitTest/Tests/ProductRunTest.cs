@@ -2,10 +2,14 @@
 
 using Arc.Threading;
 using Arc.Unit;
+using BigMachines;
 using Lp;
 using Lp.Data;
 using Lp.Services;
 using Microsoft.Extensions.DependencyInjection;
+using Netsphere;
+using Netsphere.Misc;
+using Tinyhand;
 using Xunit;
 using xUnitTest.Lp;
 
@@ -37,6 +41,21 @@ public sealed class ProductRunTest : IDisposable
     {
         await this.Run(context => context.Services.AddSingleton<LpUnit>(x => throw new InvalidOperationException("The reason of the failure")));
         Assert.Contains("The reason of the failure", this.ReadLog());
+    }
+
+    [Fact]
+    public async Task TheMachinesHaveStoppedWhenTheDataIsSaved()
+    {
+        await this.Run(context =>
+        {
+            context.AddTransient<SlowMachine>();
+            AddUnit<SlowMachineUnit>(context);
+        });
+
+        Assert.Equal(1, SlowMachineUnit.CompletedRunsWhenSaving);
+        var log = this.ReadLog();
+        Assert.Contains("Terminated", log);
+        Assert.DoesNotContain(HashedString.Get(Hashed.Error.MachineNotStopped), log);
     }
 
     [Fact]
@@ -73,5 +92,68 @@ public sealed class ProductRunTest : IDisposable
 
         async Task IUnitPreparable.PrepareAsync(UnitContext unitContext, CancellationToken cancellationToken)
             => throw new InvalidOperationException("The reason of the failure");
+    }
+
+    private class SlowMachineUnit : UnitBase, IUnitExecutable, IUnitPersistable
+    {
+        private readonly BigMachine bigMachine;
+
+        public SlowMachineUnit(UnitContext context, BigMachine bigMachine, NtpCorrection ntpCorrection)
+            : base(context)
+        {
+            this.bigMachine = bigMachine;
+            ntpCorrection.LastCorrectedMics = Mics.GetUtcNow(); // NtpMachine does not access the NTP servers.
+        }
+
+        public static int CompletedRunsWhenSaving { get; private set; } = -1;
+
+        async Task IUnitExecutable.StartAsync(UnitContext unitContext, CancellationToken cancellationToken)
+        {
+            _ = this.bigMachine.ManualControl.GetOrCreate<SlowMachine>().RunAsync();
+            await SlowMachine.Started.WaitAsync(Timeout, cancellationToken);
+        }
+
+        async Task IUnitExecutable.StopAsync(UnitContext unitContext, CancellationToken cancellationToken)
+        {
+        }
+
+        async Task IUnitExecutable.TerminateAsync(UnitContext unitContext, CancellationToken cancellationToken)
+        {
+        }
+
+        async Task IUnitPersistable.LoadAsync(UnitContext unitContext, CancellationToken cancellationToken)
+        {
+        }
+
+        async Task IUnitPersistable.SaveAsync(UnitContext unitContext, CancellationToken cancellationToken)
+            => CompletedRunsWhenSaving = SlowMachine.CompletedRuns;
+    }
+}
+
+[MachineObject(UseServiceProvider = true)]
+public partial class SlowMachine : Machine
+{// Terminates the application, but needs some time to finish its own work.
+    private static readonly TaskCompletionSource StartedSource = new(TaskCreationOptions.RunContinuationsAsynchronously);
+
+    private readonly ExecutionRoot root;
+
+    public SlowMachine(ExecutionRoot root)
+    {
+        this.root = root;
+    }
+
+    public static Task Started => StartedSource.Task;
+
+    public static int CompletedRuns { get; private set; }
+
+    [StateMethod(0)]
+    protected async Task<StateResult> Initial(StateParameter parameter)
+    {
+        StartedSource.TrySetResult();
+        await Task.Delay(500, CancellationToken.None); // The application is starting.
+        this.root.RequestTermination();
+        await Task.Delay(1_000, CancellationToken.None);
+        CompletedRuns++;
+        return StateResult.Terminate;
     }
 }
