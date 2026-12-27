@@ -109,7 +109,8 @@ public class Program
 
         try
         {
-            await SimpleParser.ParseAndExecute(unit.Context.CommandTypes, SimpleParserHelper.GetCommandLineArguments(), parserOptions, root.CancellationToken); // Main process
+            // Some network calls accept no token and might never complete after the termination, so the wait itself is also canceled.
+            await SimpleParser.ParseAndExecute(unit.Context.CommandTypes, SimpleParserHelper.GetCommandLineArguments(), parserOptions, root.CancellationToken).WaitAsync(root.CancellationToken); // Main process
         }
         catch (OperationCanceledException) when (root.IsTerminated)
         {// Ctrl+C
