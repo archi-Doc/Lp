@@ -17,6 +17,6 @@ public class OpenDataDirectorySubcommand : ISimpleCommand
 
     public async Task Execute(string[] args, CancellationToken cancellationToken)
     {
-        Process.Start("explorer.exe", this.lpBase.DataDirectory);
+        Process.Start(new ProcessStartInfo(Path.GetFullPath(this.lpBase.DataDirectory)) { UseShellExecute = true, })?.Dispose(); // The path may contain '/', and Explorer exists only on Windows.
     }
 }
