@@ -25,11 +25,6 @@ public sealed partial class Credentials
         this.Links.Validate();
     }
 
-    [TinyhandOnSerialized]
-    private void OnSerialized()
-    {
-    }
-
     [TinyhandOnDeserialized]
     private void OnDeserialized()
     {
