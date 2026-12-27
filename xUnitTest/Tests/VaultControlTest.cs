@@ -17,6 +17,7 @@ namespace xUnitTest;
 [Collection(LpFixtureCollection.Name)]
 public sealed class VaultControlTest : IClassFixture<LpFixture>, IDisposable
 {
+    private const int PrivilegeNotHeld = unchecked((int)0x80070522);
     private static readonly TimeSpan ShortInterval = TimeSpan.FromMilliseconds(1); // For a file that remains in use, so every retry fails.
 
     private readonly LpFixture fixture;
@@ -164,6 +165,44 @@ public sealed class VaultControlTest : IClassFixture<LpFixture>, IDisposable
         }
 
         Assert.False(File.Exists(vaultPath + ".tmp"));
+    }
+
+    [Fact]
+    public async Task AVaultThatIsALinkIsSavedToItsTarget()
+    {
+        var targetPath = Path.Combine(this.directory, "Target", "Keys.th");
+        await this.CreateVault(targetPath, "Key1");
+        var vaultPath = Path.Combine(this.directory, "Vault.th");
+        CreateLink(Path.Combine(this.directory, "Link.th"), Path.Combine("Target", "Keys.th"));
+        CreateLink(vaultPath, "Link.th"); // A link to a link
+
+        var control = this.CreateVaultControl(new ScriptedUserInterfaceService(), vaultPath, "Data", "pass");
+        await control.LoadAsync();
+        Assert.Equal(["Key1"], control.Root.GetNames());
+        control.Root.AddByteArray("Key2", [2]);
+        await control.SaveAsync();
+
+        Assert.Equal("Link.th", new FileInfo(vaultPath).LinkTarget);
+        Assert.Equal(["Key1", "Key2"], await this.ReadNames(targetPath));
+        Assert.Equal([targetPath], Directory.GetFiles(Path.GetDirectoryName(targetPath)!));
+        Assert.Equal(2, Directory.GetFiles(this.directory).Length); // Only the links
+    }
+
+    [Fact]
+    public async Task AVaultWhoseLinkHasNoTargetIsNotReplacedByANewOne()
+    {// For example, the volume of the target is not mounted.
+        var targetDirectory = Directory.CreateDirectory(Path.Combine(this.directory, "Target")).FullName;
+        var vaultPath = Path.Combine(this.directory, "Vault.th");
+        CreateLink(vaultPath, Path.Combine(targetDirectory, "Keys.th"));
+
+        var ui = new ScriptedUserInterfaceService();
+        var control = this.CreateVaultControl(ui, vaultPath, "Data", "pass");
+        control.RetryInterval = ShortInterval;
+        await Assert.ThrowsAsync<PanicException>(control.LoadAsync);
+        Assert.False(control.NewlyCreated);
+        Assert.Empty(ui.Lines);
+        Assert.NotNull(new FileInfo(vaultPath).LinkTarget);
+        Assert.Empty(Directory.GetFiles(targetDirectory));
     }
 
     [Fact]
@@ -566,6 +605,18 @@ public sealed class VaultControlTest : IClassFixture<LpFixture>, IDisposable
         await Assert.ThrowsAsync<PanicException>(control.LoadAsync);
         Assert.False(control.NewlyCreated);
         Assert.False(File.Exists(vaultPath));
+    }
+
+    private static void CreateLink(string path, string target)
+    {
+        try
+        {
+            File.CreateSymbolicLink(path, target);
+        }
+        catch (IOException e) when (e.HResult == PrivilegeNotHeld)
+        {// Windows without the developer mode
+            Assert.Skip(e.Message);
+        }
     }
 
     private async Task<VaultControl> CreateVault(string path, string name)

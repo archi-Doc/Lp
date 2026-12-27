@@ -28,6 +28,7 @@ public partial class VaultControl
             this.path = PathHelper.GetRootedFile(this.lpBase.DataDirectory, options.GlobalDirectory.CombineFile(Filename).Path);
         }
 
+        this.path = ResolveLink(this.path);
         this.Root = new(this);
     }
 
@@ -235,6 +236,18 @@ public partial class VaultControl
 
         this.NewlyCreated = true;
         this.Root.SetPassword(password);
+    }
+
+    /// <summary>
+    /// Gets the file that a symbolic link refers to. A save replaces the vault, so it would replace the link by a file, or fail on Windows.<br/>
+    /// A link without a target is kept, so that loading fails. A new vault would hide the missing one (e.g. its volume is not mounted).
+    /// </summary>
+    /// <param name="path">The path of the vault, which may be missing.</param>
+    /// <returns>The path of the target, or <paramref name="path"/> itself if it is not a link.</returns>
+    private static string ResolveLink(string path)
+    {
+        var fullPath = Path.GetFullPath(path); // On Unix, ResolveLinkTarget() returns a wrong path for a filename without a directory.
+        return File.Exists(fullPath) && File.ResolveLinkTarget(fullPath, true) is { Exists: true, } target ? target.FullName : path;
     }
 
     /// <summary>
