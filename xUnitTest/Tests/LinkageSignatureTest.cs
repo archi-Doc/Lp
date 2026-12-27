@@ -83,7 +83,83 @@ public class LinkageSignatureTest
         Assert.True(clone.ValidateAndVerify());
     }
 
+    [Theory]
+    [InlineData(8)] // LinkedMics except for its last byte.
+    [InlineData(16)] // LinkedMics, and ExpirationMics except for its last byte.
+    public void AnIdentifierCannotTakeTheBytesOfTheTimes(int extraLength)
+    {
+        const long Mics1 = 0x00E3_0000_0000_0005; // 0xCF and 8 bytes. The last byte alone is a valid integer.
+        const long Mics2 = 0x00E3_0000_0000_0106;
+        var (evidence1, evidence2, linker) = CreateEvidences(Mics1, Mics2);
+        Assert.True(AccountableLinkage.TryCreate(evidence1, evidence2, out var linkage));
+        Assert.True(linker.TrySign(linkage));
+
+        var stripped = TinyhandSerializer.Deserialize<AccountableLinkage>(ReplaceContract2(linkage, 0));
+        Assert.NotNull(stripped);
+        Assert.True(stripped.Contract2.IsIdentifier);
+        Assert.Equal(Mics1, stripped.LinkedMics);
+        Assert.Equal(Mics2, stripped.ExpirationMics);
+        Assert.True(stripped.ValidateAndVerify());
+
+        // The signed bytes are the same, but not the times.
+        Assert.Throws<TinyhandException>(() => TinyhandSerializer.Deserialize<AccountableLinkage>(ReplaceContract2(linkage, extraLength)));
+    }
+
+    private static byte[] ReplaceContract2(AccountableLinkage linkage, int extraLength)
+    {// Replace the second contract by its identifier and the following bytes.
+        byte[] times = [.. TinyhandSerializer.Serialize(linkage.LinkedMics), .. TinyhandSerializer.Serialize(linkage.ExpirationMics)];
+        Assert.Equal(18, times.Length);
+        var identifier = new byte[32 + extraLength];
+        linkage.Contract2.GetHash(identifier.AsSpan(0, 32));
+        times.AsSpan(0, extraLength).CopyTo(identifier.AsSpan(32));
+
+        var writer = TinyhandWriter.CreateFromBytePool();
+        try
+        {
+            var source = TinyhandSerializer.Serialize(linkage);
+            var reader = new TinyhandReader(source);
+            var count = reader.ReadArrayHeader();
+            writer.WriteArrayHeader(count);
+            for (var i = 0; i < count; i++)
+            {
+                var start = reader.Consumed;
+                reader.Skip();
+                if (i == 1)
+                {
+                    writer.WriteArrayHeader(3);
+                    writer.Write(identifier.AsSpan());
+                    writer.Write(linkage.Contract2.Partial);
+                    writer.Write(linkage.Contract2.Total);
+                }
+                else if (i == 2 && extraLength > 0)
+                {
+                    writer.Write((long)times[extraLength]);
+                }
+                else if (i == 3 && extraLength > 9)
+                {
+                    writer.Write((long)times[extraLength + 1]);
+                }
+                else
+                {
+                    writer.WriteRaw(source.AsSpan(start, reader.Consumed - start));
+                }
+            }
+
+            return writer.FlushAndGetArray();
+        }
+        finally
+        {
+            writer.Dispose();
+        }
+    }
+
     private static (ContractableEvidence Evidence1, ContractableEvidence Evidence2, SeedKey Linker) CreateEvidences()
+    {
+        var now = Mics.GetCorrected();
+        return CreateEvidences(now, now + Mics.FromSeconds(60));
+    }
+
+    private static (ContractableEvidence Evidence1, ContractableEvidence Evidence2, SeedKey Linker) CreateEvidences(long linkedMics, long expirationMics)
     {
         var owner = SeedKey.NewSignature();
         var merger = SeedKey.NewSignature();
@@ -96,10 +172,8 @@ public class LinkageSignatureTest
         Assert.True(owner.TrySign(proof1, 60));
         Assert.True(owner.TrySign(proof2, 60));
 
-        var now = Mics.GetCorrected();
-        var expiration = now + Mics.FromSeconds(60);
-        var evidence1 = new ContractableEvidence(true, proof1, proof2, now, expiration);
-        var evidence2 = new ContractableEvidence(false, proof1, proof2, now, expiration);
+        var evidence1 = new ContractableEvidence(true, proof1, proof2, linkedMics, expirationMics);
+        var evidence2 = new ContractableEvidence(false, proof1, proof2, linkedMics, expirationMics);
         Assert.True(merger.TrySign(evidence1));
         Assert.True(merger.TrySign(evidence2));
         return (evidence1, evidence2, linker);

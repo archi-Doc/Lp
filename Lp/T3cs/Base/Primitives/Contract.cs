@@ -107,11 +107,21 @@ public readonly partial struct Contract : IEquatable<Contract>, ITinyhandSeriali
                 if (c == (byte)MessagePackCode.Bin8 || c == (byte)MessagePackCode.Bin16 || c == (byte)MessagePackCode.Bin32)
                 {// byte[] Identifier
                     var identifier = reader.ReadBytesToArray();
+                    if (identifier.Length != Identifier.Length)
+                    {// The identifier is signed without its length, so another length would change the members that follow it.
+                        throw new TinyhandException("The length of the contract identifier is invalid.");
+                    }
+
                     Unsafe.AsRef(in value.proofOrIdentifier) = identifier;
                 }
                 else
                 {// Proof
                     var proof = TinyhandSerializer.DeserializeAndReconstructObject<Proof>(ref reader, options);
+                    if (proof is not ContractableProof)
+                    {// Any other proof would not be signed.
+                        throw new TinyhandException("The proof of the contract is not contractable.");
+                    }
+
                     Unsafe.AsRef(in value.proofOrIdentifier) = proof;
                 }
             }

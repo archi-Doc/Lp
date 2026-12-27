@@ -3,6 +3,7 @@
 using Lp.T3cs;
 using Netsphere.Crypto;
 using Tinyhand;
+using Tinyhand.IO;
 using Xunit;
 
 namespace xUnitTest;
@@ -92,6 +93,39 @@ public class ContractTest
         Assert.True(restoredEmpty.IsEmpty);
     }
 
+    [Theory]
+    [InlineData(0)]
+    [InlineData(31)]
+    [InlineData(33)]
+    [InlineData(40)]
+    [InlineData(48)]
+    public void AnIdentifierOfAnotherLengthIsRejected(int length)
+    {
+        var restored = TinyhandSerializer.Deserialize<Contract>(Serialize(new byte[32], null));
+        Assert.True(restored.IsIdentifier);
+        Assert.Equal(5, restored.Partial);
+        Assert.Equal(6, restored.Total);
+
+        Assert.Throws<TinyhandException>(() => TinyhandSerializer.Deserialize<Contract>(Serialize(new byte[length], null)));
+    }
+
+    [Fact]
+    public void AProofThatIsNotContractableIsRejected()
+    {
+        var restored = TinyhandSerializer.Deserialize<Contract>(Serialize(null, CreateProof()));
+        Assert.True(restored.IsProof);
+        Assert.Equal(5, restored.Partial);
+        Assert.Equal(6, restored.Total);
+
+        var key = SeedKey.NewSignature();
+        var publicKey = key.GetSignaturePublicKey();
+        foreach (var proof in new Proof[] { new ValueProof(new Value(publicKey, 1, new Credit(default, [publicKey]))), new PeerProof(publicKey), })
+        {
+            Assert.True(key.TrySign(proof, 60));
+            Assert.Throws<TinyhandException>(() => TinyhandSerializer.Deserialize<Contract>(Serialize(null, proof)));
+        }
+    }
+
     [Fact]
     public void CloningKeepsTheProofOrIdentifierAndTheAmounts()
     {
@@ -109,6 +143,31 @@ public class ContractTest
         Assert.True(strippedClone.Equals(stripped));
 
         Assert.True(TinyhandSerializer.CloneObject(default(Contract)).IsEmpty);
+    }
+
+    private static byte[] Serialize(byte[]? identifier, Proof? proof)
+    {// The constructors of Contract accept neither an identifier nor a proof that is not contractable.
+        var writer = TinyhandWriter.CreateFromBytePool();
+        try
+        {
+            writer.WriteArrayHeader(3);
+            if (identifier is not null)
+            {
+                writer.Write(identifier.AsSpan());
+            }
+            else
+            {
+                TinyhandSerializer.SerializeObject(ref writer, proof, TinyhandSerializerOptions.Standard);
+            }
+
+            writer.Write(5L);
+            writer.Write(6L);
+            return writer.FlushAndGetArray();
+        }
+        finally
+        {
+            writer.Dispose();
+        }
     }
 
     private static TestLinkageProof CreateProof()
