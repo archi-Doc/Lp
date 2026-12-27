@@ -90,7 +90,6 @@ public class Program
         var unit = builder.Build();
         root = unit.Context.ExecutionRoot;
         var options = unit.Context.ServiceProvider.GetRequiredService<NetOptions>();
-        await Console.Out.WriteLineAsync($"Port: {options.Port.ToString()}");
 
         var netBase = unit.Context.ServiceProvider.GetRequiredService<NetBase>();
         if (BaseHelper.TryParseFromEnvironmentVariable<SeedKey>("nodesecretkey", out var seedKey))
@@ -99,6 +98,7 @@ public class Program
         }
 
         await unit.Run(options, true);
+        await Console.Out.WriteLineAsync($"Port: {options.Port.ToString()}"); // The port is assigned while the unit starts.
 
         var parserOptions = SimpleParserOptions.Standard with
         {
