@@ -6,6 +6,10 @@ using Netsphere.Crypto;
 
 namespace Lp.Services;
 
+/// <summary>
+/// Creates the Lp credit with the Lp key, and checks which evols of <see cref="LpDogma"/> it does not contain. Adding them is not implemented yet.<br/>
+/// It waits until there is an authority for the Lp key, asks for its password, and ends if the input is canceled.
+/// </summary>
 [MachineObject(UseServiceProvider = true)]
 public partial class LpDogmaMachine : Machine
 {// Control: context.AddTransient<Services.LpDogmaMachine>();

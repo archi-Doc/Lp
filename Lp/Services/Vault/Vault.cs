@@ -6,6 +6,10 @@ using Arc.Collections;
 
 namespace Lp.Services;
 
+/// <summary>
+/// Holds secrets by name: byte arrays, objects, and other vaults with their own passwords. The names are not case-sensitive.<br/>
+/// Changes remain in memory until <see cref="VaultControl"/> saves them. The class is thread-safe.
+/// </summary>
 [TinyhandObject(UseServiceProvider = true, LockMemberName = nameof(lockObject))]
 public sealed partial class Vault
 {
@@ -344,12 +348,11 @@ public sealed partial class Vault
     /// Tries to get a vault by name and password.
     /// </summary>
     /// <param name="name">The name of the vault.</param>
-    /// <param name="password">The password for the vault.
-    /// <br/>null; it returns true if decryption has been performed and false if not (it does not check the password).<br/>
-    /// not null; it returns true only if decryption with the provided password succeeds or the password matches.</param>
-    /// <param name="vault">The retrieved vault if successful.</param>
-    /// <param name="result">The result of the operation.</param>
-    /// <returns>True if the vault is found and the password matches; otherwise, false.</returns>
+    /// <param name="password">The password of the vault. The vault is returned only if the password is correct.<br/>
+    /// If it is <see langword="null"/>, a vault that has already been decrypted is returned without a check. Otherwise, an empty password is tried.</param>
+    /// <param name="vault">The vault if successful.</param>
+    /// <param name="result">The result of the operation. <see cref="VaultResult.PasswordMismatch"/> if another password is necessary.</param>
+    /// <returns><see langword="true"/> if the vault is found and could be decrypted, or was already decrypted.</returns>
     public bool TryGetVault(string name, string? password, [MaybeNullWhen(false)] out Vault vault, out VaultResult result)
     {
         using (this.lockObject.EnterScope())

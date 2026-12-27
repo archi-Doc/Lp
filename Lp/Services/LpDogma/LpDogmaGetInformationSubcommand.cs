@@ -5,6 +5,9 @@ using SimpleCommandLine;
 
 namespace Lp.Subcommands;
 
+/// <summary>
+/// <c>lp-dogma-get-information</c>: shows the public keys of a node and its roles. Only the holder of the Lp key can execute it.
+/// </summary>
 [SimpleCommand("lp-dogma-get-information")]
 public class LpDogmaGetInformationSubcommand : ISimpleCommand<ConnectNetNodeOptions>
 {
@@ -60,6 +63,9 @@ public class LpDogmaGetInformationSubcommand : ISimpleCommand<ConnectNetNodeOpti
     private readonly NetTerminal netTerminal;
 }
 
+/// <summary>
+/// The node to which a command connects.
+/// </summary>
 public record ConnectNetNodeOptions
 {
     [SimpleOption("NetNode", Description = "Net node", IsRequired = true)]

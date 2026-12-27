@@ -2,6 +2,9 @@
 
 namespace Lp;
 
+/// <summary>
+/// Overloads that take an identifier of <see cref="Hashed"/> instead of a text, and one that reads a new password twice.
+/// </summary>
 public static class IUserInterfaceServiceExtention
 {
     public static void WriteLineDebug(this IUserInterfaceService service, string? message)

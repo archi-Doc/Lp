@@ -4,6 +4,10 @@ using Lp.NetServices;
 
 namespace Lp.Services;
 
+/// <summary>
+/// Selects the console of a service scope. After <see cref="InitializeRemote"/>, <see cref="IUserInterfaceService"/> is the console of the remote user, otherwise the local console.<br/>
+/// The first initialization is final, and it must take place before the service is resolved.
+/// </summary>
 public class UserInterfaceServiceContext
 {
     public bool Initialized { get; private set; }

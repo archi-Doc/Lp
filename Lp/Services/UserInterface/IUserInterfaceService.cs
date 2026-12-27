@@ -3,7 +3,8 @@
 namespace Lp;
 
 /// <summary>
-/// Provides methods for user interaction via the console or GUI, including input and notifications.
+/// Writes to and reads from the console of the user who executes a command: the local console, or that of the remote user if the command was sent with <c>remote</c>.<br/>
+/// Use it instead of the console itself in every command that can be executed remotely.
 /// </summary>
 public interface IUserInterfaceService : IConsoleService
 {
@@ -19,7 +20,7 @@ public interface IUserInterfaceService : IConsoleService
     /// <param name="cancelOnEscape">If true, allows the user to cancel input with the Escape key.</param>
     /// <param name="description">An optional description to display to the user.</param>
     /// <param name="cancellationToken">A cancellation token to cancel the read operation.</param>
-    /// <returns>A task that represents the asynchronous read operation. The result contains the input and its status.</returns>
+    /// <returns>The input, or the reason why there is none (canceled or terminated).</returns>
     Task<InputResult> ReadLine(bool cancelOnEscape, string? description, CancellationToken cancellationToken = default);
 
     /// <summary>
@@ -28,16 +29,16 @@ public interface IUserInterfaceService : IConsoleService
     /// <param name="cancelOnEscape">If true, allows the user to cancel input with the Escape key.</param>
     /// <param name="description">An optional description to display to the user.</param>
     /// <param name="cancellationToken">A cancellation token to cancel the read operation.</param>
-    /// <returns>A task that represents the asynchronous read operation. The result indicates the user's choice.</returns>
+    /// <returns><see cref="InputResultKind.Success"/> for yes, <see cref="InputResultKind.No"/> for no, or the reason why there is no answer (canceled or terminated).</returns>
     Task<InputResultKind> ReadYesNo(bool cancelOnEscape, string? description, CancellationToken cancellationToken = default);
 
     /// <summary>
-    /// Reads a password input from the user, masking the input.
+    /// Reads a password from the user. The input is masked.
     /// </summary>
     /// <param name="cancelOnEscape">If true, allows the user to cancel input with the Escape key.</param>
     /// <param name="description">An optional description to display to the user.</param>
     /// <param name="cancellationToken">A cancellation token to cancel the read operation.</param>
-    /// <returns>A task that represents the asynchronous read operation. The result contains the password and its status.</returns>
+    /// <returns>The password, which can be empty, or the reason why there is none (canceled or terminated).</returns>
     Task<InputResult> ReadPassword(bool cancelOnEscape, string? description, CancellationToken cancellationToken = default);
 
     /*/// <summary>
@@ -50,9 +51,9 @@ public interface IUserInterfaceService : IConsoleService
     Task Notify(ILogger? logger, LogLevel level, string message);*/
 
     /// <summary>
-    /// Writes a line immediately to the user interface at the specified log level.
+    /// Writes a line in the color of a log level. Nothing is written to the log.
     /// </summary>
-    /// <param name="logLevel">The log level associated with the message.</param>
+    /// <param name="logLevel">The log level that selects the color.</param>
     /// <param name="message">The message to display. If null, an empty line is written.</param>
     void WriteLine(LogLevel logLevel, string? message);
 }

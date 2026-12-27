@@ -7,7 +7,7 @@ using Netsphere.Crypto;
 namespace Lp.Services;
 
 /// <summary>
-/// Class used to create/delete authority, and get AuthorityInterface using Vault.
+/// Creates, removes and gets the instances of <see cref="Authority"/> in the vault. If a password is necessary, the user is asked for it.
 /// </summary>
 public class AuthorityControl
 {
@@ -68,19 +68,16 @@ public class AuthorityControl
         => logger?.GetWriter(LogLevel.Error)?.Write(this.Exists(name) ? Hashed.Authority.NotAvailable : Hashed.Authority.NotFound, name);
 
     /// <summary>
-    /// Retrieves an <see cref="Authority"/> instance by name, optionally using a password.
+    /// Gets an authority by name, and asks the user for its password if necessary.
     /// </summary>
-    /// <param name="name">The name of the authority to retrieve.</param>
+    /// <param name="name">The name of the authority.</param>
     /// <param name="password">
-    /// If a password is non-null, the Authority is returned only if the password is correct.<br/>
-    /// If null is specified for the password, the method will return the Authority directly if it is available.<br/>
-    /// If the Authority is encrypted, it will attempt to decrypt it using an empty string as the password.<br/>
-    /// If decryption fails, the user will be prompted to enter a password.
+    /// If it is not <see langword="null"/>, the authority is returned only if the password is correct, and the user is never asked.<br/>
+    /// If it is <see langword="null"/>, an authority that has already been decrypted and has not expired is returned directly. For an encrypted authority, an empty password is tried first.<br/>
+    /// If that fails, or if the authority has expired, the user is asked until the password is correct or the input is canceled.
     /// </param>
-    /// <param name="cancellationToken">The token to end the prompt. In that case, the method returns <c>null</c>.</param>
-    /// <returns>
-    /// A <see cref="Task{TResult}"/> representing the asynchronous operation. The result contains the <see cref="Authority"/> if found and accessible; otherwise, <c>null</c>.
-    /// </returns>
+    /// <param name="cancellationToken">The token to end the prompt. In that case, the method returns <see langword="null"/>.</param>
+    /// <returns>The authority, or <see langword="null"/> if it does not exist or its password was not entered.</returns>
     public async Task<Authority?> GetAuthority(string name, string? password = null, CancellationToken cancellationToken = default)
     {
         var vaultName = GetVaultName(name);

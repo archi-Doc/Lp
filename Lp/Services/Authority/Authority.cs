@@ -7,6 +7,10 @@ using Tinyhand.IO;
 
 namespace Lp.Services;
 
+/// <summary>
+/// A secret seed from which the keys of an owner are derived: one key for the authority itself, and a different key for each credit.<br/>
+/// It is stored in a vault with its own password. With <see cref="AuthorityLifecycle.Duration"/>, the password has to be entered again when the duration has elapsed.
+/// </summary>
 [TinyhandObject]
 public sealed partial class Authority
 {
