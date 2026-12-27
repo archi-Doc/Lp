@@ -63,7 +63,8 @@ internal abstract class MergerServiceAgentBase
 
     public Task<T3csResultAndValue<Credit>> CreateCredit(Merger.CreateCreditParams param)
     {
-        if (!TransmissionContext.Current.AuthenticationTokenEquals(param.Proof.PublicKey))
+        if (param.Proof is null ||
+            !TransmissionContext.Current.AuthenticationTokenEquals(param.Proof.PublicKey))
         {
             return Task.FromResult(new T3csResultAndValue<Credit>(T3csResult.NotAuthenticated));
         }

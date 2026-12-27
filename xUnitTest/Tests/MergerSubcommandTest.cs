@@ -102,6 +102,16 @@ public class MergerSubcommandTest : IClassFixture<LpNetworkFixture>
     }
 
     [Fact]
+    public async Task ARequestForACreditWithoutAProofIsRejected()
+    {
+        this.fixture.ServiceProvider.GetRequiredService<NetUnit>().Services.EnableNetService<IMergerService>();
+        using var connection = await this.fixture.Client.Connect(this.fixture.ServerNode, Connection.ConnectMode.NoReuse);
+        Assert.NotNull(connection);
+        var r = await connection.GetService<IMergerService>().CreateCredit(new(default!));
+        Assert.Equal(T3csResult.NotAuthenticated, r.Result);
+    }
+
+    [Fact]
     public void EveryNetResultHasAText()
         => Assert.All(Enum.GetValues<NetResult>(), x => Assert.NotEqual(HashedString.NotFoundMessage, HashedString.FromEnum(x)));
 
