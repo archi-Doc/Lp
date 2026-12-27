@@ -189,6 +189,27 @@ public class CreditStructureTest
         Assert.Null(new CreditIdentity(default, key, []).ToCredit());
     }
 
+    [Theory]
+    [InlineData(LpConstants.MaxMergers, true)]
+    [InlineData(LpConstants.MaxMergers + 1, false)]
+    public void AReceivedIdentityWithTooManyMergersIsInvalid(int mergerCount, bool expected)
+    {// Deserialization does not apply the limit.
+        var key = SeedKey.NewSignature().GetSignaturePublicKey();
+        byte[] data =
+        [
+            0x94, // [SourceIdentifier, Originator, nil, Mergers]
+            .. TinyhandSerializer.Serialize(LpConstants.LpIdentifier),
+            .. TinyhandSerializer.Serialize(key),
+            0xc0,
+            .. TinyhandSerializer.Serialize(Enumerable.Repeat(key, mergerCount).ToArray()),
+        ];
+
+        var identity = TinyhandSerializer.Deserialize<CreditIdentity>(data)!;
+        Assert.Equal(mergerCount, identity.Mergers.Length);
+        Assert.Equal(expected, identity.Validate());
+        Assert.Equal(expected, identity.ToCredit() is not null);
+    }
+
     [Fact]
     public void CreditIdentitiesAreComparedByContent()
     {
