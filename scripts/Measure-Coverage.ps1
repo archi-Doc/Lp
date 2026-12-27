@@ -21,7 +21,9 @@ try {
 
     $output = Join-Path $projectRoot 'artifacts/coverage.cobertura.xml'
     New-Item -ItemType Directory -Force (Split-Path $output -Parent) | Out-Null
-    dotnet $CoverageTool collect -f cobertura -o $output dotnet "xUnitTest/bin/$Configuration/net10.0/xUnitTest.dll"
+    $testAssembly = dotnet msbuild xUnitTest/xUnitTest.csproj -getProperty:TargetPath -p:Configuration=$Configuration
+    if ($LASTEXITCODE -ne 0) { throw 'Could not get the path of the test assembly.' }
+    dotnet $CoverageTool collect -f cobertura -o $output dotnet $testAssembly
     if ($LASTEXITCODE -ne 0) { throw 'Coverage collection or tests failed.' }
 
     [xml]$coverage = Get-Content -Raw -LiteralPath $output
