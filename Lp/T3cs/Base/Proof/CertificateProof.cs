@@ -44,4 +44,14 @@ public partial class CertificateProof : Proof
 
         return true;
     }
+
+    public override bool PrepareForSigning(ref SignaturePublicKey publicKey, int validitySeconds)
+    {
+        if (!this.MergedProof.Value.Owner.Equals(ref publicKey))
+        {
+            return false;
+        }
+
+        return base.PrepareForSigning(ref publicKey, validitySeconds);
+    }
 }

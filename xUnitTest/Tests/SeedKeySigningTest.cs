@@ -39,6 +39,21 @@ public class SeedKeySigningTest
         Assert.True(owner.TrySign(new TestLinkageProof(default, value), 60));
     }
 
+    [Fact]
+    public void SigningACertificateRequiresTheOwner()
+    {
+        var owner = SeedKey.NewSignature();
+        var proof = TestDomain.Create("n", owner, string.Empty).CertificateProof;
+        var signature = proof.Signature;
+
+        Assert.False(SeedKey.NewSignature().TrySign(proof, 60));
+        Assert.Same(signature, proof.Signature); // The valid signature is kept.
+        Assert.True(proof.ValidateAndVerify());
+
+        Assert.True(owner.TrySignAndValidate(proof, 60));
+        Assert.NotSame(signature, proof.Signature);
+    }
+
     [Theory]
     [InlineData(0)]
     [InlineData(-1)]
