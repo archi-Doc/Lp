@@ -57,6 +57,7 @@ public abstract partial class MergerBase : UnitBase
         state.Name = this.GetName();
         if (state.NetNode is null)
         {
+            state.IsActive = false;
             this.modestLogger.NonConsecutive(Hashed.Error.NoFixedNode, LogLevel.Error)?.Write(Hashed.Error.NoFixedNode);
             return;
         }
@@ -64,6 +65,7 @@ public abstract partial class MergerBase : UnitBase
         // Check node type
         if (this.netStats.OwnNodeType != NodeType.Direct)
         {
+            state.IsActive = false;
             this.modestLogger.NonConsecutive(Hashed.Error.NoDirectConnection, LogLevel.Error)?.Write(Hashed.Error.NoDirectConnection);
             return;
         }
@@ -94,4 +96,13 @@ public abstract partial class MergerBase : UnitBase
             }
         }*/
     }
+
+    /// <summary>
+    /// Creates the name of a role that has no configured name. A long node name is shortened, so that the name keeps the suffix that distinguishes the roles.
+    /// </summary>
+    /// <param name="nodeName">The name of the node.</param>
+    /// <param name="nameSuffix">The suffix of the role.</param>
+    /// <returns>The name, which is not longer than <see cref="Alias.MaxAliasLength"/>.</returns>
+    internal static string CreateDefaultName(string nodeName, string nameSuffix)
+        => string.Concat(nodeName.AsSpan(0, Math.Min(nodeName.Length, Alias.MaxAliasLength - nameSuffix.Length)), nameSuffix);
 }

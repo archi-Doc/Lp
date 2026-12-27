@@ -1,6 +1,5 @@
 ﻿// Copyright (c) All contributors. All rights reserved. Licensed under the MIT license.
 
-using System.ComponentModel;
 using Lp.Services;
 using Lp.T3cs;
 using Netsphere.Crypto;
@@ -14,7 +13,7 @@ public partial record MergerConfigurationBase
     public partial string Name { get; set; } = string.Empty;
 }
 
-[TinyhandObject(ImplicitMemberNameAsKey = true, EnumAsString = true)]
+[TinyhandObject(ImplicitMemberNameAsKey = true, EnumAsString = true, SkipDefaultValues = false)]
 public partial record MergerConfiguration : MergerConfigurationBase
 {
     public const string MergerFilename = "MergerConfiguration";
@@ -40,8 +39,7 @@ public partial record MergerConfiguration : MergerConfigurationBase
 
     public Credit? SingleCredit { get; set; }
 
-    [DefaultValue(DefaultMaxCredit)]
-    public int MaxCredits { get; set; }
+    public int MaxCredits { get; set; } = DefaultMaxCredit;
 
     [TinyhandOnDeserialized]
     public void OnDeserialized()
@@ -50,8 +48,8 @@ public partial record MergerConfiguration : MergerConfigurationBase
         {
             this.MaxCredits = 1;
         }
-        else if (this.MaxCredits < 0)
-        {
+        else if (this.MaxCredits <= 0)
+        {// Earlier versions wrote 0 instead of the default.
             this.MaxCredits = DefaultMaxCredit;
         }
     }

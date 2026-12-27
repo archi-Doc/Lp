@@ -58,7 +58,7 @@ public partial class Linker : MergerBase, IUnitPreparable, IUnitExecutable
 
         if (string.IsNullOrEmpty(this.Configuration.Name))
         {
-            this.Configuration.Name = $"{this.netBase.NetOptions.NodeName}{NameSuffix}";
+            this.Configuration.Name = CreateDefaultName(this.netBase.NetOptions.NodeName, NameSuffix);
         }
 
         this.data = this.dataCrystal.Data;

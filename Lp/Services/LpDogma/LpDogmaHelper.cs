@@ -23,7 +23,7 @@ internal static class LpDogmaHelper
         var connection = await netTerminal.Connect(node);
         if (connection is null)
         {
-            logger.GetWriter(LogLevel.Error)?.Write(Hashed.Error.Connect, netNode.ToString());
+            logger.GetWriter(LogLevel.Error)?.Write(Hashed.Error.Connect, netNode);
             return default;
         }
 
@@ -32,7 +32,7 @@ internal static class LpDogmaHelper
         var r = await service.Authenticate(auth);
         if (r.Result.IsError())
         {
-            logger.GetWriter(LogLevel.Error)?.Write(Hashed.Error.Authorization);
+            logger.GetWriter(LogLevel.Error)?.Write(HashedString.FromEnum(r.Result));
             connection.Dispose();
             return default;
         }

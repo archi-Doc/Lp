@@ -1,6 +1,5 @@
 ﻿// Copyright (c) All contributors. All rights reserved. Licensed under the MIT license.
 
-using Lp.Services;
 using Lp.T3cs;
 using SimpleCommandLine;
 
@@ -9,13 +8,10 @@ namespace Lp.Subcommands.MergerClient;
 [SimpleCommand("create-credit")]
 public class CreateCreditCommand : ISimpleCommand<CreateCreditOptions>
 {
-    public CreateCreditCommand(ILogger<CreateCreditCommand> logger, NetTerminal netTerminal, NestedCommand nestedcommand, AuthorityControl authorityControl, RobustConnection.Factory robustConnectionFactory)
+    public CreateCreditCommand(ILogger<CreateCreditCommand> logger, NestedCommand nestedcommand)
     {
         this.logger = logger;
-        this.netTerminal = netTerminal;
         this.nestedcommand = nestedcommand;
-        this.authorityControl = authorityControl;
-        this.robustConnectionFactory = robustConnectionFactory;
     }
 
     public async Task Execute(CreateCreditOptions options, string[] args, CancellationToken cancellationToken)
@@ -50,10 +46,7 @@ public class CreateCreditCommand : ISimpleCommand<CreateCreditOptions>
     }
 
     private readonly ILogger logger;
-    private readonly NetTerminal netTerminal;
     private readonly NestedCommand nestedcommand;
-    private readonly AuthorityControl authorityControl;
-    private readonly RobustConnection.Factory robustConnectionFactory;
 }
 
 public record CreateCreditOptions

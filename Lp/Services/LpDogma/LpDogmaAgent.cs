@@ -10,21 +10,17 @@ namespace Lp.Services;
 internal class LpDogmaAgent : LpDogmaNetService
 {
     private readonly NetBase netBase;
-    private readonly LpBase lpBase;
     private readonly Merger merger;
     private readonly RelayMerger relayMerger;
     private readonly Linker linker;
     private readonly Credentials credentials;
     private bool authenticated;
 
-    private bool IsActiveAndAuthenticated => this.merger.State.IsActive && this.authenticated;
-
     private bool IsAuthenticated => this.authenticated;
 
-    public LpDogmaAgent(NetBase netBase, LpBase lpBase, Merger merger, RelayMerger relayMerger, Credentials credentials, Linker linker)
+    public LpDogmaAgent(NetBase netBase, Merger merger, RelayMerger relayMerger, Credentials credentials, Linker linker)
     {
         this.netBase = netBase;
-        this.lpBase = lpBase;
         this.merger = merger;
         this.relayMerger = relayMerger;
         this.linker = linker;

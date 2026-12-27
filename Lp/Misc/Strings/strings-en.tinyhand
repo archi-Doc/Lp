@@ -153,6 +153,7 @@ Linker=
 Dogma=
   NoLpKey="Lp key not found"
   KeyConfirmed="Lp key confirmed"
+  NoLpCredit="The Lp credit is not available. A merger (MergerCode) is required to process the evols"
 
 ParseResultCode=
   InvalidFormat="Invalid format"

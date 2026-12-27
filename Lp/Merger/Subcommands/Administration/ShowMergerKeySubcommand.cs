@@ -1,6 +1,5 @@
 ﻿// Copyright (c) All contributors. All rights reserved. Licensed under the MIT license.
 
-using Lp.Services;
 using Lp.T3cs;
 using SimpleCommandLine;
 
@@ -10,13 +9,11 @@ namespace Lp.Subcommands.MergerRemote;
 public class ShowMergerKeySubcommand : ISimpleCommand
 {
     private readonly ILogger logger;
-    private readonly IUserInterfaceService userInterfaceService;
     private readonly NestedCommand nestedcommand;
 
-    public ShowMergerKeySubcommand(ILogger<ShowMergerKeySubcommand> logger, IUserInterfaceService userInterfaceService, NestedCommand nestedcommand)
+    public ShowMergerKeySubcommand(ILogger<ShowMergerKeySubcommand> logger, NestedCommand nestedcommand)
     {
         this.logger = logger;
-        this.userInterfaceService = userInterfaceService;
         this.nestedcommand = nestedcommand;
     }
 
@@ -29,6 +26,12 @@ public class ShowMergerKeySubcommand : ISimpleCommand
 
         var service = connection.GetService<IMergerAdministration>();
         var r = await service.GetMergerKey();
+        if (!r.IsValid)
+        {// The call failed, or the connection is not authenticated.
+            this.logger.GetWriter(LogLevel.Error)?.Write(Hashed.Error.Connect, connection.DestinationNode.ToString());
+            return;
+        }
+
         this.logger.GetWriter()?.Write($"{r.ToString()}");
     }
 }

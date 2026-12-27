@@ -75,13 +75,20 @@ public partial class LpDogmaMachine : Machine
             return StateResult.Continue;
         }
 
-        foreach (var x in this.lpDogma.Evols)
+        try
         {
-            var result = await this.Process(x);
-            if (result == StateResult.Terminate)
+            foreach (var x in this.lpDogma.Evols)
             {
-                return StateResult.Terminate;
+                var result = await this.Process(x);
+                if (result == StateResult.Terminate)
+                {
+                    return StateResult.Terminate;
+                }
             }
+        }
+        catch (IOException e)
+        {// A file of the merger could not be read. Try again in the next run, since an exception would end this machine.
+            this.modestLogger.Interval(TimeSpan.FromMinutes(1), Hashed.Error.Unexpected, LogLevel.Error)?.Write(Hashed.Error.Unexpected, e);
         }
 
         /*foreach (var x in this.lpDogma.Mergers)
@@ -136,7 +143,7 @@ public partial class LpDogmaMachine : Machine
 
         if (result.FullCredit is null)
         {
-            this.userInterfaceService.WriteLine($"Failed to create credit: Lp");
+            this.modestLogger.Interval(TimeSpan.FromHours(1), Hashed.Dogma.NoLpCredit, LogLevel.Error)?.Write(Hashed.Dogma.NoLpCredit);
             return StateResult.Continue;
         }
 
@@ -347,19 +354,5 @@ public partial class LpDogmaMachine : Machine
             // this.userInterfaceService.WriteLine($"{t?.ToString()}");
             return t;
         }
-    }
-
-    private bool ValidateMergers(Credit credit)
-    {
-        foreach (var x in credit.Mergers)
-        {
-            if (!x.Validate() ||
-                !this.credentials.Nodes.TryGet(x, out _))
-            {
-                return false;
-            }
-        }
-
-        return true;
     }
 }

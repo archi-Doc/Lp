@@ -46,30 +46,7 @@ public partial class Merger : MergerBase, IUnitPreparable, IUnitExecutable
 
     public virtual void Initialize(CrystalControl crystalControl, SeedKey seedKey)
     {
-        var mergerStorage = new SimpleStorageConfiguration(new GlobalDirectoryConfiguration("Merger/Storage"));
-
-        this.Configuration = crystalControl.CreateCrystal<MergerConfiguration>(new()
-        {
-            NumberOfHistoryFiles = 0, // 3
-            FileConfiguration = new GlobalFileConfiguration(MergerConfiguration.MergerFilename),
-            RequiredForLoading = true,
-        }).Data;
-
-        this.creditDataCrystal = crystalControl.CreateCrystal<FullCredit.GoshujinClass>(new()
-        {
-            SaveFormat = SaveFormat.Binary,
-            NumberOfHistoryFiles = 3,
-            FileConfiguration = new GlobalFileConfiguration("Merger/Credits"),
-            StorageConfiguration = mergerStorage,
-        });
-
-        this.equityCreditCrystal = crystalControl.CreateCrystal<EquityCreditPoint.GoshujinClass>(new()
-        {
-            SaveFormat = SaveFormat.Binary,
-            NumberOfHistoryFiles = 3,
-            FileConfiguration = new GlobalFileConfiguration("Merger/EquityCredits"),
-            StorageConfiguration = mergerStorage,
-        });
+        this.InitializeCredits(crystalControl, seedKey, "Merger", MergerConfiguration.MergerFilename, NameSuffix);
 
         /*crystalControl.CreateCrystal<CreditPoint.GoshujinClass>(new()
         {
@@ -78,16 +55,6 @@ public partial class Merger : MergerBase, IUnitPreparable, IUnitExecutable
             FileConfiguration = new GlobalFileConfiguration("Credits"),
             StorageConfiguration = new SimpleStorageConfiguration(new GlobalDirectoryConfiguration("Storage")),
         });*/
-
-        if (string.IsNullOrEmpty(this.Configuration.Name))
-        {
-            this.Configuration.Name = $"{this.netBase.NetOptions.NodeName}{NameSuffix}";
-        }
-
-        this.creditData = this.creditDataCrystal.Data;
-        this.equityCreditPoints = this.equityCreditCrystal.Data;
-        this.seedKey = seedKey;
-        this.PublicKey = this.seedKey.GetSignaturePublicKey();
 
         this.Initialized = true;
     }
@@ -103,7 +70,7 @@ public partial class Merger : MergerBase, IUnitPreparable, IUnitExecutable
 
         if (this.Configuration.MergerType == MergerConfiguration.Type.Single)
         {// Single credit
-            this.Configuration.SingleCredit = Credit.Default;
+            this.Configuration.SingleCredit ??= Credit.Default;
         }
         else
         {// Multi credit
@@ -122,7 +89,10 @@ public partial class Merger : MergerBase, IUnitPreparable, IUnitExecutable
 
     async Task IUnitExecutable.TerminateAsync(UnitContext unitContext, CancellationToken cancellationToken)
     {
-        this.logger.GetWriter()?.Write("Terminated");
+        if (this.Initialized)
+        {
+            this.logger.GetWriter()?.Write("Terminated");
+        }
     }
 
     [TinyhandObject]
@@ -201,11 +171,15 @@ public partial class Merger : MergerBase, IUnitPreparable, IUnitExecutable
             return T3csResult.NotSupported;
         }
 
-        using (var dataScope = await this.equityCreditPoints.TryLock(credit, AcquisitionMode.CreateOnly).ConfigureAwait(false))
+        using (var dataScope = await this.equityCreditPoints.TryLock(credit, AcquisitionMode.CreateOnly, ValueLinkSettings.LockTimeout, default, x =>
+        {// TryGet() returns the data without the lock, so it must be complete when it is created.
+            var obj = new EquityCredit();
+            obj.Initialize(credit, creditIdentity);
+            return obj;
+        }).ConfigureAwait(false))
         {
             if (dataScope.IsCreated)
             {
-                dataScope.Data.Initialize(credit, creditIdentity);
                 return T3csResult.Success;
             }
             else if (dataScope.Result == DataScopeResult.AlreadyExists)
@@ -305,5 +279,52 @@ public partial class Merger : MergerBase, IUnitPreparable, IUnitExecutable
         }
 
         return owners.TryGet(token.PublicKey);
+    }
+
+    /// <summary>
+    /// Loads the configuration and the credits, and sets the name and the key. <see cref="Merger"/> and <see cref="T3cs.RelayMerger"/> differ only in the files and the name.
+    /// </summary>
+    /// <param name="crystalControl">Creates the crystals.</param>
+    /// <param name="seedKey">The key of the merger.</param>
+    /// <param name="directory">The directory of the credits and their storage.</param>
+    /// <param name="configurationFilename">The name of the configuration file.</param>
+    /// <param name="nameSuffix">Added to the node name if the configuration has no name.</param>
+    [MemberNotNull(nameof(Configuration), nameof(creditDataCrystal), nameof(creditData), nameof(equityCreditCrystal), nameof(equityCreditPoints))]
+    private protected void InitializeCredits(CrystalControl crystalControl, SeedKey seedKey, string directory, string configurationFilename, string nameSuffix)
+    {
+        var mergerStorage = new SimpleStorageConfiguration(new GlobalDirectoryConfiguration($"{directory}/Storage"));
+
+        this.Configuration = crystalControl.CreateCrystal<MergerConfiguration>(new()
+        {
+            NumberOfHistoryFiles = 0, // 3
+            FileConfiguration = new GlobalFileConfiguration(configurationFilename),
+            RequiredForLoading = true,
+        }).Data;
+
+        this.creditDataCrystal = crystalControl.CreateCrystal<FullCredit.GoshujinClass>(new()
+        {
+            SaveFormat = SaveFormat.Binary,
+            NumberOfHistoryFiles = 3,
+            FileConfiguration = new GlobalFileConfiguration($"{directory}/Credits"),
+            StorageConfiguration = mergerStorage,
+        });
+
+        this.equityCreditCrystal = crystalControl.CreateCrystal<EquityCreditPoint.GoshujinClass>(new()
+        {
+            SaveFormat = SaveFormat.Binary,
+            NumberOfHistoryFiles = 3,
+            FileConfiguration = new GlobalFileConfiguration($"{directory}/EquityCredits"),
+            StorageConfiguration = mergerStorage,
+        });
+
+        if (string.IsNullOrEmpty(this.Configuration.Name))
+        {
+            this.Configuration.Name = CreateDefaultName(this.netBase.NetOptions.NodeName, nameSuffix);
+        }
+
+        this.creditData = this.creditDataCrystal.Data;
+        this.equityCreditPoints = this.equityCreditCrystal.Data;
+        this.seedKey = seedKey;
+        this.PublicKey = this.seedKey.GetSignaturePublicKey();
     }
 }
