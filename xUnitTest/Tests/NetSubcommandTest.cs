@@ -46,6 +46,8 @@ public sealed class NetSubcommandTest : IClassFixture<LpNetworkFixture>, IDispos
     {
         this.localAddresses.Dispose();
         this.packetTerminal.RetransmissionTimeoutMics = this.retransmissionTimeout;
+        this.fixture.ServiceProvider.GetRequiredService<LpUnit>().NetUnit.NetStats.Reset();
+        this.fixture.ClientContext.ServiceProvider.GetRequiredService<NetBase>().AllowUnsafeConnection = false;
         this.silentSocket.Dispose();
     }
 
@@ -76,7 +78,6 @@ public sealed class NetSubcommandTest : IClassFixture<LpNetworkFixture>, IDispos
         netUnit.NetStats.ReportEndpoint(new(IPAddress.Parse("8.8.8.8"), ownAddress.Port));
         netUnit.NetStats.SetOwnNetNodeForTest(ownAddress, netUnit.NetTerminal.NodePublicKey); // The packets to this address are sent to the loopback address.
         log = await this.Punch(this.clientNode); // The client answers to the own address.
-        netUnit.NetStats.Reset();
         Assert.Contains($"[INF {nameof(PunchSubcommand)}] (Success,", log);
     }
 
@@ -101,7 +102,6 @@ public sealed class NetSubcommandTest : IClassFixture<LpNetworkFixture>, IDispos
             Assert.False(packet.RelayEndpoint.IsValid);
             Assert.Equal(netUnit.NetTerminal.Port, packet.DestinationEndpoint.EndPoint?.Port);
         });
-        netUnit.NetStats.Reset();
     }
 
     [Fact]
@@ -110,7 +110,6 @@ public sealed class NetSubcommandTest : IClassFixture<LpNetworkFixture>, IDispos
         var clientBase = this.fixture.ClientContext.ServiceProvider.GetRequiredService<NetBase>();
         clientBase.AllowUnsafeConnection = true; // A node does not reveal its public key by default.
         var log = await this.fixture.ReadLog(() => this.fixture.Subcommand($"get-netnode {this.clientNode.Address}"));
-        clientBase.AllowUnsafeConnection = false;
         Assert.EndsWith($"[INF {nameof(GetNetNodeSubcommand)}] {this.clientNode}", log);
 
         this.packetTerminal.RetransmissionTimeoutMics = Mics.FromMilliseconds(10);
@@ -127,7 +126,6 @@ public sealed class NetSubcommandTest : IClassFixture<LpNetworkFixture>, IDispos
         var node = new NetNode(new NetAddress(address, (ushort)netUnit.NetTerminal.Port), netUnit.NetTerminal.NodePublicKey);
         var ui = new ScriptedUserInterfaceService();
         await this.Execute<ShowOwnNetNodeSubcommand>(x => x.Execute([], TestContext.Current.CancellationToken), ui);
-        netUnit.NetStats.Reset();
         Assert.EndsWith($": {node}", Assert.Single(ui.Lines));
     }
 
