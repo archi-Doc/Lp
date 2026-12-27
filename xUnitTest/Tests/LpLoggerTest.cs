@@ -57,6 +57,10 @@ public class LpLoggerTest : IAsyncLifetime
     }
 
     [Fact]
+    public void ADebugLogHasNoWriter()
+        => Assert.Null(this.logUnit.RootLogService.GetWriter<LpLoggerTest>(LogLevel.Debug)); // Otherwise, its text would be created and discarded.
+
+    [Fact]
     public async Task AnEnabledMemoryFilterKeepsTheLogInMemory()
     {
         this.context.ServiceProvider.GetRequiredService<TemporaryMemoryLogFilter>().Enabled = true;

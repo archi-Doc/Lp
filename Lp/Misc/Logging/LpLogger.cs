@@ -47,11 +47,6 @@ public class LpLogger
                     if (context.LogLevel == LogLevel.Debug)
                     {// Debug -> no output
                         // context.SetOutput<FileLogOutput<NetsphereLoggerOptions>>();
-                        if (context.LogOutputType is null)
-                        {
-                            context.SetOutput<EmptyLogOutput>();
-                        }
-
                         return;
                     }
                     else if (context.LogLevel == LogLevel.Information)
