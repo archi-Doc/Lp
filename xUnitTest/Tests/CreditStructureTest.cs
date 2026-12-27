@@ -31,6 +31,8 @@ public class CreditStructureTest
         Assert.Equal(0, Credit.Default.MergerCount);
         Assert.False(Credit.Default.Validate());
         Assert.Equal(default, Credit.Default.PrimaryMerger);
+        Assert.Equal(default, Credit.Default.GetMerger(0));
+        Assert.Equal(default, Credit.Default.GetMerger(byte.MaxValue));
     }
 
     [Fact]

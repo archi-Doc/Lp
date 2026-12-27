@@ -77,6 +77,19 @@ public class ProofEqualityTest
     }
 
     [Fact]
+    public void MergedProofsWithoutAMergerAreComparedWithoutThrowing()
+    {
+        var publicKey = SeedKey.NewSignature().GetSignaturePublicKey();
+        var bin = TinyhandSerializer.Serialize(new MergedProof(new Value(publicKey, 1, Credit.Default)));
+        var proof = TinyhandSerializer.Deserialize<MergedProof>(bin)!;
+        var copy = TinyhandSerializer.Deserialize<MergedProof>(bin)!;
+
+        Assert.Equal(default, proof.GetSignatureKey());
+        Assert.True(proof.Equals(copy));
+        Assert.False(proof.ValidateAndVerify());
+    }
+
+    [Fact]
     public void OwnerTokenEqualityComparesSignatureContent()
     {
         var token = OwnerToken.UnsafeConstructor();

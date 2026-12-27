@@ -215,8 +215,13 @@ public sealed partial class Credit : IValidatable, IEquatable<Credit>, IStringCo
         this.Mergers = mergers;
     }
 
+    /// <summary>
+    /// Gets the merger at the specified index.
+    /// </summary>
+    /// <param name="index">The index of the merger.</param>
+    /// <returns>The merger. If the index is out of range, <see cref="PrimaryMerger"/>, which is the default key for a credit without mergers.</returns>
     public SignaturePublicKey GetMerger(byte index)
-        => index >= this.Mergers.Length ? this.Mergers[0] : this.Mergers[index];
+        => index < this.Mergers.Length ? this.Mergers[index] : this.PrimaryMerger;
 
     public bool Validate()
     {
