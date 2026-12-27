@@ -5,6 +5,9 @@ using Netsphere.Crypto;
 
 namespace Lp.T3cs;
 
+/// <summary>
+/// The transfer of a value from its owner to <see cref="RecipientKey"/>. Not used yet.
+/// </summary>
 [TinyhandObject]
 public partial class TransferProof : ProofWithValue
 {
@@ -17,6 +20,10 @@ public partial class TransferProof : ProofWithValue
     public SignaturePublicKey RecipientKey { get; protected set; }
 }
 
+/// <summary>
+/// A transfer inside a credit in which the keys of the sender and the recipient can be encrypted. It contains no points. Not used yet.<br/>
+/// If <see cref="Sender"/> is encrypted, the proof can be signed and verified only after its key is decrypted.
+/// </summary>
 [TinyhandObject]
 public partial class TransferProof2 : Proof
 {

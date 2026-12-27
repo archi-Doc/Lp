@@ -4,6 +4,10 @@ using Netsphere.Crypto;
 
 namespace Lp.T3cs;
 
+/// <summary>
+/// The proof for one of the credits that a <see cref="LinkLinkage"/> connects. It names the linker.<br/>
+/// A merger of the credit or the Lp key signs it, not the owner of the value.
+/// </summary>
 [TinyhandObject]
 public sealed partial class LinkProof : ContractableProofWithSigner
 {

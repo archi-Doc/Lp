@@ -7,6 +7,9 @@ public enum MergeableProofKey : int
     TransferProof,
 }
 
+/// <summary>
+/// The base class of the proofs that are processed inside one credit, without a linker. No class derives from it yet.
+/// </summary>
 // [TinyhandUnion((int)MergeableProofKey.TransferProof, typeof(TransferProof))]
 [TinyhandObject(ReservedKeyCount = MergeableProof.ReservedKeyCount)]
 // [ValueLinkObject]

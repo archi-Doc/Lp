@@ -6,12 +6,8 @@ using Netsphere.Crypto;
 namespace Lp.T3cs;
 
 /// <summary>
-/// The general Proof class only supports authentication using the target <see cref="SignaturePublicKey"/>,<br/>
-/// but this class supports authentication using the target PublicKey, Mergers, and LpKey.<br/>
-/// The authentication key is determined as follows: <br/>
-/// If Signer is 0, the target PublicKey is used;<br/>
-/// if it is between 1 and MergerCount, a Merger is used;<br/>
-/// otherwise, LpKey is used.
+/// A <see cref="ContractableProof"/> about a value, signed by the owner of the value, a merger of its credit, or the Lp key.<br/>
+/// The derived class selects which of them are permitted (<see cref="PermittedSigner"/>). Signing sets <see cref="Signer"/>, and fails with any other key.
 /// </summary>
 public abstract partial class ContractableProofWithSigner : ContractableProof
 {
@@ -28,10 +24,10 @@ public abstract partial class ContractableProofWithSigner : ContractableProof
     public Value Value { get; protected set; }
 
     /// <summary>
-    /// Gets or sets the signer index indicating which key is used for authentication.<br/>
-    /// If <c>0</c>, the target <see cref="Value.Owner"/> is used.<br/>
-    /// If between <c>1</c> and <c>Value.Credit.MergerCount</c>, a merger key is used.<br/>
-    /// Otherwise, the <see cref="LpConstants.LpPublicKey"/> is used.
+    /// Gets or sets the signer, which determines the key of the signature. Other values are not valid.<br/>
+    /// <c>0</c>: the owner (<see cref="Value.Owner"/>).<br/>
+    /// <c>1</c> to <c>Value.Credit.MergerCount</c>: the merger with the index <c>Signer - 1</c>.<br/>
+    /// <c>-1</c>: the Lp key (<see cref="LpConstants.LpPublicKey"/>).
     /// </summary>
     [Key(ContractableProof.ReservedKeyCount + 1)]
     public int Signer { get; protected set; }

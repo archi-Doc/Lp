@@ -4,6 +4,10 @@ using Netsphere.Crypto;
 
 namespace Lp.T3cs;
 
+/// <summary>
+/// A transfer of points in which the keys of the sender and the recipient can be encrypted.<br/>
+/// Unfinished: only deserialization sets the members, and <see cref="TryGetSenderKey"/> always returns <c>false</c>.
+/// </summary>
 [TinyhandObject]
 public sealed partial class CryptoTransferProof : ProofWithPublicKey
 {

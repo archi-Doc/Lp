@@ -5,6 +5,10 @@ using Netsphere.Crypto;
 
 namespace Lp.T3cs;
 
+/// <summary>
+/// Replaces the proof of a <see cref="Contract"/> that is empty or whose proof is hidden, so that <see cref="Contract.Proof"/> is never <c>null</c>.<br/>
+/// It has no key, linker or credit. <see cref="Validate"/> always returns <c>true</c>, but the signature can never be verified.
+/// </summary>
 public sealed class EmptyProof : ContractableProofWithSigner
 {
     public static readonly EmptyProof Instance = new();

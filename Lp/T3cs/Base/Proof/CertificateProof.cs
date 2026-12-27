@@ -4,6 +4,10 @@ using Netsphere.Crypto;
 
 namespace Lp.T3cs;
 
+/// <summary>
+/// The certificate of a domain (<see cref="DomainAssignment"/>): the owner of a merged proof signs the proof and the address of the node.<br/>
+/// The command <c>new-certificate-proof</c> creates it. <see cref="Validate"/> does not validate the merged proof.
+/// </summary>
 [TinyhandObject(AddAlternateKey = true)]
 public partial class CertificateProof : Proof
 {

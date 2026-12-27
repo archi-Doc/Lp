@@ -4,6 +4,9 @@ using Netsphere.Crypto;
 
 namespace Lp.T3cs;
 
+/// <summary>
+/// A proof that any key can sign. Signing replaces <see cref="PublicKey"/> with the key of the signer.
+/// </summary>
 public abstract partial class ProofWithPublicKey : Proof
 {
     /// <summary>
