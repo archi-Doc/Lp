@@ -2,6 +2,7 @@
 
 using Lp.T3cs;
 using Netsphere.Crypto;
+using Tinyhand;
 using Xunit;
 
 namespace xUnitTest;
@@ -70,6 +71,7 @@ public class CryptoKeyTest
         publicKey.Is(originalPublicKey);
 
         cryptoKey.ClearDecrypted();
+        cryptoKey.TryGetPublicKey(out publicKey).IsFalse();
         cryptoKey.TryDecrypt(originalKey, ref mergerPublicKey).IsTrue();
         cryptoKey.TryGetPublicKey(out publicKey).IsTrue();
         publicKey.Is(originalPublicKey);
@@ -109,5 +111,40 @@ public class CryptoKeyTest
     {
         CryptoKey.TryParse("(3570670142!_X-juYNIBmIlFtzLi9zo5ij_JBGYFnAYsWASWh0FyVf8a1Im)", out var cryptoKey, out _).IsTrue();
         CryptoKey.TryParse("(3570670143!_X-juYNIBmIlFtzLi9zo5ij_JBGYFnAYsWASWh0FyVf8a1Im)", out cryptoKey, out _).IsFalse();
+    }
+
+    [Fact]
+    public void TryDecryptReturnsFalseForAnotherKey()
+    {
+        var original = SeedKey.NewSignature();
+        var merger = SeedKey.NewEncryption();
+        var mergerPublicKey = merger.GetEncryptionPublicKey();
+        var key = new CryptoKey(original, ref mergerPublicKey);
+
+        Assert.False(key.TryDecrypt(SeedKey.NewEncryption()));
+        Assert.False(key.TryDecrypt(SeedKey.NewSignature(), ref mergerPublicKey));
+        Assert.False(key.IsDecrypted);
+        Assert.True(key.TryDecrypt(merger));
+    }
+
+    [Theory]
+    [InlineData(false, false)]
+    [InlineData(false, true)]
+    [InlineData(true, false)]
+    [InlineData(true, true)]
+    public void AKeyRoundTripsThroughBinaryData(bool encrypted, bool subKey)
+    {
+        var original = SeedKey.NewSignature();
+        var merger = SeedKey.NewEncryption();
+        var publicKey = original.GetSignaturePublicKey();
+        var mergerPublicKey = merger.GetEncryptionPublicKey();
+        var key = encrypted ? new CryptoKey(original, ref mergerPublicKey, subKey) : new CryptoKey(ref publicKey, subKey);
+
+        var restored = TinyhandSerializer.Deserialize<CryptoKey>(TinyhandSerializer.Serialize(key))!;
+        Assert.Equal(key, restored);
+        Assert.Equal(key.ToString(), restored.ToString());
+        Assert.True(restored.TryDecrypt(merger));
+        Assert.True(restored.TryGetPublicKey(out var restoredPublicKey));
+        Assert.Equal(publicKey, restoredPublicKey);
     }
 }
