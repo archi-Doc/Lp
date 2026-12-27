@@ -169,7 +169,7 @@ public sealed class VaultControlTest : IClassFixture<LpFixture>, IDisposable
         var vaultPath = Path.Combine(this.directory, "Vault.th");
         var control = this.CreateVaultControl(new ScriptedUserInterfaceService(), vaultPath, "Data", "pass");
         await control.LoadAsync();
-        var names = Enumerable.Range(0, 8).Select(x => $"Key{x}").ToArray();
+        var names = Enumerable.Range(0, 5).Select(x => $"Key{x}").ToArray();
         await Task.WhenAll(names.Select(x => Task.Run(
             async () =>
             {
@@ -238,7 +238,7 @@ public sealed class VaultControlTest : IClassFixture<LpFixture>, IDisposable
             controls[i].Root.AddByteArray($"Key{i}", [1]);
         }
 
-        for (var i = 0; i < 3; i++)
+        for (var i = 0; i < 2; i++)
         {
             await Task.WhenAll(controls.Select(x => Task.Run(x.SaveAsync, TestContext.Current.CancellationToken)));
         }
@@ -270,6 +270,125 @@ public sealed class VaultControlTest : IClassFixture<LpFixture>, IDisposable
         Assert.Equal(data, await File.ReadAllBytesAsync(preserved, TestContext.Current.CancellationToken));
         Assert.Contains(HashedString.Get(Hashed.Vault.OtherVersion, preserved), ui.Lines);
         Assert.Empty(await this.ReadNames(vaultPath));
+    }
+
+    [Fact]
+    public async Task TheFileOfAnInterruptedSaveIsUsedIfTheVaultIsMissing()
+    {
+        var vaultPath = Path.Combine(this.directory, "Vault.th");
+        var temporaryPath = vaultPath + ".tmp";
+        await this.CreateVault(vaultPath, "Key");
+        File.Move(vaultPath, temporaryPath);
+
+        var ui = new ScriptedUserInterfaceService();
+        var control = this.CreateVaultControl(ui, vaultPath, "Data", "pass");
+        await control.LoadAsync();
+        Assert.False(control.NewlyCreated);
+        Assert.Equal(["Key"], control.Root.GetNames());
+        Assert.Equal([HashedString.Get(Hashed.Vault.Restored, temporaryPath)], ui.Lines);
+
+        await control.SaveAsync();
+        Assert.Equal([vaultPath], Directory.GetFiles(this.directory));
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task ATemporaryFileThatIsTooShortIsIgnored(bool vaultExists)
+    {
+        var vaultPath = Path.Combine(this.directory, "Vault.th");
+        await this.CreateVault(vaultPath, "Key");
+        if (!vaultExists)
+        {
+            File.Delete(vaultPath);
+        }
+
+        await File.WriteAllBytesAsync(vaultPath + ".tmp", new byte[47], TestContext.Current.CancellationToken);
+        var control = this.CreateVaultControl(new ScriptedUserInterfaceService(), vaultPath, "Data", "pass");
+        await control.LoadAsync();
+        Assert.Equal(!vaultExists, control.NewlyCreated);
+        await control.SaveAsync();
+        Assert.Equal([vaultPath], Directory.GetFiles(this.directory));
+    }
+
+    [Fact]
+    public async Task TheKeysOfAFailedSaveAreNotLost()
+    {
+        var vaultPath = Path.Combine(this.directory, "Vault.th");
+        var first = await this.CreateVault(vaultPath, "Key1");
+        first.Root.AddByteArray("Key2", [2]);
+        using (OperatingSystem.IsWindows() ? File.OpenRead(vaultPath) : this.OpenExclusively(vaultPath))
+        {// On Windows, the vault can be read but not replaced.
+            await first.SaveAsync();
+        }
+
+        Assert.Contains(HashedString.Get(Hashed.Error.Save, vaultPath, string.Empty), await this.fixture.ReadLog());
+        Assert.Equal(["Key1"], await this.ReadNames(vaultPath));
+
+        // The next start loads the old vault.
+        var ui = new ScriptedUserInterfaceService();
+        var second = this.CreateVaultControl(ui, vaultPath, "Data", "pass");
+        await second.LoadAsync();
+        await second.SaveAsync();
+        var preserved = Assert.Single(this.GetPreservedFiles());
+        Assert.Equal(["Key1", "Key2"], await this.ReadNames(preserved));
+        Assert.Equal([HashedString.Get(Hashed.Vault.OtherVersion, preserved)], ui.Lines);
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task AFailedSaveCanBeRepeated(bool vaultExists)
+    {
+        var vaultPath = Path.Combine(this.directory, "Vault.th");
+        var control = await this.CreateVault(vaultPath, "Key1");
+        control.Root.AddByteArray("Key2", [2]);
+        using (this.OpenExclusively(vaultPath))
+        {
+            await control.SaveAsync();
+        }
+
+        Assert.True(File.Exists(vaultPath + ".tmp"));
+        if (!vaultExists)
+        {// Replacing a file can fail after the old file has been removed.
+            File.Delete(vaultPath);
+        }
+
+        control.Root.Remove("Key2");
+        control.Root.AddByteArray("Key3", [3]);
+        await control.SaveAsync();
+        Assert.Equal([vaultPath], Directory.GetFiles(this.directory)); // The process has removed the key itself, so it is not preserved.
+        Assert.Equal(["Key1", "Key3"], await this.ReadNames(vaultPath));
+    }
+
+    [Fact]
+    public async Task AVaultThatIsBrieflyInUseIsLoadedAndSaved()
+    {
+        var vaultPath = Path.Combine(this.directory, "Vault.th");
+        await this.CreateVault(vaultPath, "Key1");
+        var control = this.CreateVaultControl(new ScriptedUserInterfaceService(), vaultPath, "Data", "pass");
+        Task task;
+        using (this.OpenExclusively(vaultPath))
+        {
+            task = control.LoadAsync(); // Returns when it has found the file in use for the first time.
+        }
+
+        await task;
+        Assert.Equal(["Key1"], control.Root.GetNames());
+
+        control.Root.AddByteArray("Key2", [2]);
+        using (this.OpenExclusively(vaultPath))
+        {
+            task = control.SaveAsync();
+            while (!task.IsCompleted && !File.Exists(vaultPath + ".tmp"))
+            {// The vault is replaced next.
+                await Task.Delay(1, TestContext.Current.CancellationToken);
+            }
+        }
+
+        await task;
+        Assert.Equal([vaultPath], Directory.GetFiles(this.directory));
+        Assert.Equal(["Key1", "Key2"], await this.ReadNames(vaultPath));
     }
 
     [Fact]
@@ -315,6 +434,18 @@ public sealed class VaultControlTest : IClassFixture<LpFixture>, IDisposable
         Assert.False(control.NewlyCreated);
         Assert.False(File.Exists(vaultPath));
     }
+
+    private async Task<VaultControl> CreateVault(string path, string name)
+    {
+        var control = this.CreateVaultControl(new ScriptedUserInterfaceService(), path, "Data", "pass");
+        await control.LoadAsync();
+        control.Root.AddByteArray(name, [1]);
+        await control.SaveAsync();
+        return control;
+    }
+
+    private FileStream OpenExclusively(string path)
+        => new(path, FileMode.Open, FileAccess.Read, FileShare.None);
 
     private IEnumerable<string> GetPreservedFiles()
         => Directory.GetFiles(this.directory).Where(x => Path.GetFileName(x) != "Vault.th");

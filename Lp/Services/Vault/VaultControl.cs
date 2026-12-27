@@ -45,6 +45,7 @@ public partial class VaultControl
     private readonly SemaphoreSlim saveSemaphore = new(1, 1);
     private readonly List<Vault> preservedVersions = new(); // The versions of other processes that this process has preserved.
     private byte[]? fileData; // The vault file as this process last read or wrote it.
+    private byte[]? temporaryData; // The temporary file as this process last wrote it.
 
     #endregion
 
@@ -66,38 +67,46 @@ public partial class VaultControl
             }
 
             using var fileLock = await this.LockFile().ConfigureAwait(false);
+            await Retry(this.RemoveTemporaryFile).ConfigureAwait(false);
 
             // Write to a temporary file and then replace the vault, so that an interrupted write cannot corrupt the only copy.
             var exists = File.Exists(this.path);
             var temporaryPath = this.path + TemporaryExtension;
-            File.Delete(temporaryPath); // A leftover file would keep its own permissions.
             var options = new FileStreamOptions() { Mode = FileMode.CreateNew, Access = FileAccess.Write, Options = FileOptions.Asynchronous | FileOptions.WriteThrough, }; // WriteThrough: the data reaches the disk before the vault is replaced.
             if (exists && !OperatingSystem.IsWindows())
             {// Keep the permissions of the vault (e.g., 600).
                 options.UnixCreateMode = File.GetUnixFileMode(this.path);
             }
 
-            using (var stream = new FileStream(temporaryPath, options))
+            try
             {
-                await stream.WriteAsync(data).ConfigureAwait(false);
+                using (var stream = new FileStream(temporaryPath, options))
+                {
+                    await stream.WriteAsync(data).ConfigureAwait(false);
+                }
+            }
+            catch
+            {// An incomplete file must not be taken for a vault.
+                File.Delete(temporaryPath);
+                throw;
             }
 
+            this.temporaryData = data;
             string? preservedPath = default;
             Vault? version = default;
-            if (exists)
-            {// Keep the ACL and attributes of the vault.
-                var currentData = await File.ReadAllBytesAsync(this.path).ConfigureAwait(false);
-                if (this.HasOtherItems(currentData, out version))
-                {
-                    preservedPath = this.NewPreservedPath();
-                }
-
-                File.Replace(temporaryPath, this.path, preservedPath);
-            }
-            else
+            await Retry(async () =>
             {
-                File.Move(temporaryPath, this.path);
-            }
+                if (File.Exists(this.path))
+                {// Keep the ACL and attributes of the vault.
+                    var currentData = await File.ReadAllBytesAsync(this.path).ConfigureAwait(false);
+                    preservedPath = this.HasOtherItems(currentData, out version) ? this.NewPreservedPath() : default;
+                    File.Replace(temporaryPath, this.path, preservedPath);
+                }
+                else
+                {// The first save, or the vault has been removed by an incomplete replacement (see the errors of ReplaceFile on Windows).
+                    File.Move(temporaryPath, this.path);
+                }
+            }).ConfigureAwait(false);
 
             this.fileData = data;
             if (preservedPath is not null)
@@ -125,7 +134,29 @@ public partial class VaultControl
 
     internal async Task LoadAsync()
     {
-        if (File.Exists(this.path))
+        var temporaryPath = this.path + TemporaryExtension;
+        var interrupted = File.Exists(temporaryPath); // Check this first, because another process may just be replacing the vault.
+        var exists = File.Exists(this.path);
+        if (interrupted && !exists)
+        {
+            try
+            {
+                using var fileLock = await this.LockFile().ConfigureAwait(false); // Waits until another process has finished its save.
+                if (this.RestoreTemporaryFile())
+                {
+                    this.userInterfaceService.WriteLineWarning(Hashed.Vault.Restored, temporaryPath);
+                }
+            }
+            catch (Exception e)
+            {
+                this.logger.GetWriter(LogLevel.Error)?.Write(Hashed.Error.Save, this.path, e.Message);
+                throw new PanicException();
+            }
+
+            exists = File.Exists(this.path);
+        }
+
+        if (exists)
         {// The vault may exist outside the data directory (VaultPath), so check the file itself.
             var result = await this.ReadAndDecrypt(this.lpBase.Options.VaultPass).ConfigureAwait(false);
             if (result)
@@ -184,6 +215,27 @@ public partial class VaultControl
     }
 
     /// <summary>
+    /// Repeats a function while a file is in use. Virus scanners, backup programs and other processes that save the vault use it only briefly.
+    /// </summary>
+    /// <param name="function">The function.</param>
+    private static async Task Retry(Func<Task> function)
+    {
+        for (var retry = 0; ; retry++)
+        {
+            try
+            {
+                await function().ConfigureAwait(false);
+                return;
+            }
+            catch (IOException) when (retry < RetryCount)
+            {
+            }
+
+            await Task.Delay(RetryIntervalInMilliseconds).ConfigureAwait(false);
+        }
+    }
+
+    /// <summary>
     /// Prevents other processes from saving the same vault, because all of them use the same temporary file and compare the vault before they replace it.
     /// </summary>
     /// <returns>The lock file. It is deleted when it is closed. If the process is killed, the operating system releases the lock.</returns>
@@ -210,6 +262,47 @@ public partial class VaultControl
     }
 
     /// <summary>
+    /// Moves the temporary file to the vault if the vault is missing, because it may be the only copy: the last save was interrupted before or while the vault was replaced.<br/>
+    /// The caller must hold the lock.
+    /// </summary>
+    /// <returns><see langword="true"/> if the file has been moved.</returns>
+    private bool RestoreTemporaryFile()
+    {
+        var temporaryFile = new FileInfo(this.path + TemporaryExtension);
+        if (File.Exists(this.path) || !temporaryFile.Exists || temporaryFile.Length < MinimumFileSize)
+        {
+            return false;
+        }
+
+        File.Move(temporaryFile.FullName, this.path);
+        this.fileData = this.temporaryData;
+        return true;
+    }
+
+    /// <summary>
+    /// Removes the temporary file that a failed or interrupted save has left. The save may be one of another process, and the file can hold the only copy of its new keys.<br/>
+    /// The caller must hold the lock.
+    /// </summary>
+    private async Task RemoveTemporaryFile()
+    {
+        var temporaryPath = this.path + TemporaryExtension;
+        if (this.RestoreTemporaryFile() || !File.Exists(temporaryPath))
+        {
+            return;
+        }
+
+        var data = await File.ReadAllBytesAsync(temporaryPath).ConfigureAwait(false);
+        if (this.HasOtherItems(data, out var version))
+        {
+            var preservedPath = this.NewPreservedPath();
+            File.Move(temporaryPath, preservedPath);
+            this.OnPreserved(preservedPath, version);
+        }
+
+        File.Delete(temporaryPath); // A leftover file would keep its own permissions.
+    }
+
+    /// <summary>
     /// Determines whether a vault file that is about to be replaced may hold items that are neither in this vault nor in a version that has already been preserved.<br/>
     /// So two processes that save the same vault in turn do not preserve the same items again and again.
     /// </summary>
@@ -220,7 +313,8 @@ public partial class VaultControl
     {
         version = default;
         if (data.Length < MinimumFileSize ||
-            data.AsSpan().SequenceEqual(this.fileData))
+            data.AsSpan().SequenceEqual(this.fileData) ||
+            data.AsSpan().SequenceEqual(this.temporaryData))
         {// Not a vault, or not changed by another process. The salt is random, so equal data was written by the same save.
             return false;
         }
@@ -258,10 +352,10 @@ public partial class VaultControl
 
     private async Task<bool> ReadAndDecrypt(string? lppass)
     {
-        byte[] data;
+        byte[] data = [];
         try
         {
-            data = await File.ReadAllBytesAsync(this.path).ConfigureAwait(false);
+            await Retry(async () => data = await File.ReadAllBytesAsync(this.path).ConfigureAwait(false)).ConfigureAwait(false);
             this.fileData = data;
         }
         catch
