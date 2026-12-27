@@ -41,14 +41,4 @@ public partial class PeerProof : ProofWithPublicKey
     public SignaturePublicKey PeerPublicKey => this.PublicKey;
 
     public override int MaxValiditySeconds => Seconds.FromDays(1);
-
-    public override bool Validate(ValidationOption validationOptions)
-    {
-        if (!base.Validate(validationOptions))
-        {
-            return false;
-        }
-
-        return true;
-    }
 }

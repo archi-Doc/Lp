@@ -15,14 +15,4 @@ public sealed partial class ValueProof : ProofWithValue
         : base(value)
     {
     }
-
-    public override bool Validate(ValidationOption validationOptions)
-    {
-        if (!base.Validate(validationOptions))
-        {
-            return false;
-        }
-
-        return true;
-    }
 }
