@@ -28,12 +28,7 @@ public class DomainAssignmentTest
         var assignment = CreateAssignment();
         Assert.False(assignment.Validate(ValidationOption.IgnoreExpiration));
 
-        var key = SeedKey.NewSignature();
-        var publicKey = key.GetSignaturePublicKey();
-        var value = new Value(publicKey, 1, new Credit(default, [publicKey]));
-        var proof = new CertificateProof(new MergedProof(value), new NetNode());
-        Assert.True(key.TrySign(proof, 60));
-        Assert.Equal(proof.Validate(ValidationOption.IgnoreExpiration), new DomainAssignment("n", string.Empty, proof).Validate(ValidationOption.IgnoreExpiration));
+        Assert.True(TestDomain.Create("n", SeedKey.NewSignature(), string.Empty).Validate(ValidationOption.IgnoreExpiration));
     }
 
     [Fact]
