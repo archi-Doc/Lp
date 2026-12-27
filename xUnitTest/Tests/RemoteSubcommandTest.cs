@@ -103,6 +103,18 @@ public sealed class RemoteSubcommandTest : IClassFixture<LpNetworkFixture>, IDis
         Assert.DoesNotContain(HashedString.Get(Hashed.Dialog.Exit), this.ui.Lines);
     }
 
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task TheClientDecidesOnTheColorsOfTheLog(bool enableColor)
+    {// The server has formatted the lines with its own option.
+        this.ui.EnableColor = enableColor;
+        this.Enter("inspect", "exit");
+        await this.Execute(this.fixture.ServerNode);
+        Assert.Equal(enableColor, Assert.Single(this.ui.Lines, x => x.Contains("InspectSubcommand")).Contains('\u001b'));
+        Assert.Contains(this.ui.Lines, x => x.StartsWith("[Server] NodeName:Server"));
+    }
+
     [Fact]
     public async Task ARefusedConnectionIsAnError()
     {

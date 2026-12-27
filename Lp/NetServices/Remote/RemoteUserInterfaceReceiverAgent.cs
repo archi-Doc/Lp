@@ -2,13 +2,14 @@
 
 using System.Buffers;
 using System.Drawing;
+using System.Text.RegularExpressions;
 using Lp.Data;
 using Lp.NetServices.Remote;
 
 namespace Lp.NetServices;
 
 [NetObject]
-public class RemoteUserInterfaceReceiverAgent : IRemoteUserInterfaceReceiver
+public partial class RemoteUserInterfaceReceiverAgent : IRemoteUserInterfaceReceiver
 {
     private const int WriterCapacity = 16;
     // public const string GroupName = "RemoteUi";
@@ -82,7 +83,7 @@ public class RemoteUserInterfaceReceiverAgent : IRemoteUserInterfaceReceiver
 
     Task IRemoteUserInterfaceReceiver.Write(string? message, ConsoleColor color)
     {
-        this.UserInterfaceService.Write(this.OutputPrefix + message, color);
+        this.UserInterfaceService.Write(this.OutputPrefix + this.ApplyColorOption(message), color);
         return Task.CompletedTask;
     }
 
@@ -90,7 +91,7 @@ public class RemoteUserInterfaceReceiverAgent : IRemoteUserInterfaceReceiver
     {
         // this.writer.Add(lineNumber, message, color);
 
-        var r = StringHelper.AppendPrefix(this.OutputPrefix, message);
+        var r = StringHelper.AppendPrefix(this.OutputPrefix, this.ApplyColorOption(message));
         this.UserInterfaceService.WriteLine(r.Rent.AsSpan(0, r.Length), color);
         if (r.Rent.Length > 0)
         {
@@ -114,7 +115,7 @@ public class RemoteUserInterfaceReceiverAgent : IRemoteUserInterfaceReceiver
 
         this.writer.Add(lineNumber, message, color);*/
 
-        var r = StringHelper.AppendPrefix(this.OutputPrefix, message);
+        var r = StringHelper.AppendPrefix(this.OutputPrefix, this.ApplyColorOption(message));
         this.UserInterfaceService.WriteLine(logLevel, r.Rent.AsSpan(0, r.Length).ToString());
         if (r.Rent.Length > 0)
         {
@@ -132,6 +133,14 @@ public class RemoteUserInterfaceReceiverAgent : IRemoteUserInterfaceReceiver
         }
 
         return Task.CompletedTask;
+    }
+
+    [GeneratedRegex(@"\x1b\[[0-9;]*m")]
+    private static partial Regex ColorSequence();
+
+    private string? ApplyColorOption(string? message)
+    {// The server has already formatted its log lines with its own option, but the console belongs to the client.
+        return message is null || this.UserInterfaceService.EnableColor ? message : ColorSequence().Replace(message, string.Empty);
     }
 
     private async Task<NetResultAndValue<RemoteInputResult>> Read(Func<CancellationToken, Task<InputResult>> function)
