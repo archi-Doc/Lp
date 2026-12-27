@@ -50,8 +50,6 @@ public class LpCreateCreditSubcommand : ISimpleCommand<LpCreateCreditOptions>
             return;
         }
 
-        var b = evolProof.ValidateAndVerify();
-
         using (var connectionAndService = await this.lpService.ConnectAndAuthenticate<IMergerService>(r.Credit, r.SeedKey, default))
         {
             if (connectionAndService.IsFailure)

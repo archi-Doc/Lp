@@ -35,7 +35,7 @@ public partial class NewCertificateProofSubcommand : ISimpleCommand<NewCertifica
     public async Task Execute(Options options, string[] args, CancellationToken cancellationToken)
     {
         var node = this.netStats.GetOwnNetNode();
-        if (node is null || !node.Validate())
+        if (!node.Validate())
         {// Failed to retrieve the IP address.
             this.userInterfaceService.WriteLineError(Hashed.Error.NoOwnAddress);
             return;
