@@ -56,7 +56,7 @@ public class RemoteConsoleTest : IClassFixture<LpNetworkFixture>
         var (connection, sender, receiver, _) = await this.Connect(this.fixture.RemoteSeedKey, CommandTimeout);
         using (connection)
         {
-            await this.Run(sender, receiver, "freeze 3000000"); // The number of milliseconds overflows.
+            await this.Run(sender, receiver, "freeze 5000000"); // Longer than Task.Delay supports.
             await this.WaitForLine(x => x.Contains(nameof(ArgumentOutOfRangeException)));
 
             await this.Run(sender, receiver, "freeze 0"); // The console is still available.

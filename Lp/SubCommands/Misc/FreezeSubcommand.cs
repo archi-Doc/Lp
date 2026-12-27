@@ -32,7 +32,7 @@ public class FreezeSubcommand : ISimpleCommand<FreezeSubcommand.Options>
         }
 
         this.userInterfaceService.WriteLine($"Freeze for {duration} seconds");
-        await Task.Delay(duration * 1000, cancellationToken);
+        await Task.Delay(TimeSpan.FromSeconds(duration), cancellationToken);
         this.userInterfaceService.WriteLine($"Freeze completed");
     }
 }
