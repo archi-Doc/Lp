@@ -67,6 +67,7 @@ public sealed class RemoteDataSubcommandTest : IClassFixture<LpNetworkFixture>, 
         this.fixture = fixture;
         this.retransmissionTimeout = fixture.Client.PacketTerminal.RetransmissionTimeoutMics;
         this.networkLogPath = fixture.ServiceProvider.GetRequiredService<FileLogOutput<NetsphereLoggerOptions>>().GetCurrentPath();
+        Directory.CreateDirectory(Path.GetDirectoryName(this.networkLogPath)!); // The first log creates it, but there may be none yet.
         fixture.ServiceProvider.GetRequiredService<LpUnit>().NetUnit.Services.EnableNetService<IRemoteData>();
         fixture.ClientContext.ServiceProvider.GetRequiredService<NetBase>().AllowUnsafeConnection = true; // As in LpUnit. Otherwise, an address is not resolved.
         RemoteDataStub.Lengths.Clear();
