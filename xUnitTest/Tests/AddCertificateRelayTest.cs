@@ -1,13 +1,17 @@
 // Copyright (c) All contributors. All rights reserved. Licensed under the MIT license.
 
 using System.Net;
+using System.Net.Sockets;
 using Arc.Threading;
 using Arc.Unit;
+using Lp;
+using Lp.Services;
 using Lp.Subcommands.Relay;
 using Microsoft.Extensions.DependencyInjection;
 using Netsphere;
 using Netsphere.Crypto;
 using Netsphere.Relay;
+using Tinyhand;
 using Xunit;
 using xUnitTest.Lp;
 
@@ -16,6 +20,7 @@ namespace xUnitTest;
 [Collection(LpFixtureCollection.Name)]
 public sealed class AddCertificateRelayTest : IClassFixture<LpFixture>, IAsyncLifetime
 {
+    private readonly LpFixture fixture;
     private readonly IServiceProvider serviceProvider;
     private readonly ScriptedUserInterfaceService ui = new();
     private readonly SeedKey seedKey = SeedKey.NewSignature();
@@ -24,6 +29,7 @@ public sealed class AddCertificateRelayTest : IClassFixture<LpFixture>, IAsyncLi
 
     public AddCertificateRelayTest(LpFixture fixture)
     {
+        this.fixture = fixture;
         this.serviceProvider = fixture.ServiceProvider;
     }
 
@@ -65,12 +71,71 @@ public sealed class AddCertificateRelayTest : IClassFixture<LpFixture>, IAsyncLi
         Assert.All([relay1, relay2, relay3], x => Assert.Equal(1, x.RelayAgent.NumberOfExchanges));
     }
 
-    private Task AddRelay(NetTerminal terminal, NetTerminal relay, bool incoming)
+    [Fact]
+    public async Task TheRelaysAreShownOnBothSides()
     {
-        var node = new NetNode(new NetAddress(IPAddress.Loopback, (ushort)relay.Port), relay.NodePublicKey);
-        var command = ActivatorUtilities.CreateInstance<AddCertificateRelaySubcommand>(this.serviceProvider, this.ui, terminal);
-        return command.Execute(new() { Code = this.seedKey.UnsafeToString(), RelayNode = node.ToString(), Incoming = incoming, }, [], TestContext.Current.CancellationToken);
+        var terminal = await this.CreateNode();
+        var relay = await this.CreateNode();
+        var token = TestContext.Current.CancellationToken;
+        Assert.Equal(["Relay information", $"Relay control: {nameof(CertificateRelayControl)}"], await ShowCircuit(terminal));
+
+        await this.AddRelay(terminal, relay, false);
+        await this.AddRelay(terminal, relay, true);
+        var lines = await ShowCircuit(terminal);
+        Assert.Equal(2, lines.Count(x => x.Contains($"127.0.0.1:{relay.Port}")));
+        Assert.Contains("Incoming relay circuit (Client): ", lines);
+        Assert.Contains("Outgoing relay circuit (Client): ", lines);
+        Assert.DoesNotContain("Relay exchanges (Server): ", lines);
+
+        lines = await Show(() => this.Create<ShowIncomingRelaySubcommand>(terminal).Execute([], token));
+        Assert.Contains($"127.0.0.1:{relay.Port}", Assert.Single(lines, x => x.Length > 0)); // Only relays that answer are shown.
+
+        lines = await Show(() => this.Create<ShowRelayExchangeSubcommand>(relay).Execute([], token));
+        Assert.Equal(2, lines.Count(x => x.Contains($"127.0.0.1:{terminal.Port}")));
+        Assert.Contains("Relay exchanges (Server): ", await ShowCircuit(relay));
+
+        Task<string[]> ShowCircuit(NetTerminal netTerminal)
+            => Show(() => this.Create<ShowRelayCircuitSubcommand>(netTerminal, netTerminal.RelayControl).Execute([], token));
+
+        async Task<string[]> Show(Func<Task> execute)
+        {
+            this.ui.Lines.Clear();
+            await execute();
+            return this.ui.Lines.ToArray();
+        }
     }
+
+    [Fact]
+    public async Task ARelayThatIsNotAddedIsReported()
+    {
+        var terminal = await this.CreateNode();
+        var relay = await this.CreateNode();
+
+        await this.AddRelay(terminal, relay, false, SeedKey.NewSignature().UnsafeToString());
+        Assert.Equal(nameof(NetResult.NotAuthenticated), this.ui.Lines.Last());
+        await this.AddRelay(terminal, relay, false, "unknown");
+        Assert.Equal(HashedString.Get(Hashed.Error.NoPrivateKey), this.ui.Lines.Last());
+        Assert.Equal(0, relay.RelayAgent.NumberOfExchanges);
+
+        var log = await this.fixture.ReadLog(() => this.AddRelay(terminal, "typo", false, this.seedKey.UnsafeToString()));
+        Assert.EndsWith($"[ERR {nameof(AddCertificateRelaySubcommand)}] Could not parse: typo", log);
+
+        using var silentSocket = new UdpClient(new IPEndPoint(IPAddress.Loopback, 0));
+        var silentNode = new NetNode(new NetAddress(IPAddress.Loopback, (ushort)((IPEndPoint)silentSocket.Client.LocalEndPoint!).Port), Alternative.PublicKey).ToString();
+        terminal.PacketTerminal.RetransmissionTimeoutMics = Mics.FromMilliseconds(10);
+        log = await this.fixture.ReadLog(() => this.AddRelay(terminal, silentNode, false, this.seedKey.UnsafeToString()));
+        Assert.EndsWith($"[ERR {nameof(AddCertificateRelaySubcommand)}] {HashedString.Get(Hashed.Error.Connect, silentNode)}", log);
+        Assert.Equal(0, terminal.OutgoingCircuit.NumberOfRelays);
+    }
+
+    private Task AddRelay(NetTerminal terminal, NetTerminal relay, bool incoming, string? code = null)
+        => this.AddRelay(terminal, new NetNode(new NetAddress(IPAddress.Loopback, (ushort)relay.Port), relay.NodePublicKey).ToString(), incoming, code ?? this.seedKey.UnsafeToString());
+
+    private Task AddRelay(NetTerminal terminal, string node, bool incoming, string code)
+        => this.Create<AddCertificateRelaySubcommand>(terminal, this.Create<LpService>(terminal)).Execute(new() { Code = code, RelayNode = node, Incoming = incoming, }, [], TestContext.Current.CancellationToken);
+
+    private T Create<T>(params object[] parameters)
+        => ActivatorUtilities.CreateInstance<T>(this.serviceProvider, [this.ui, .. parameters]);
 
     private async Task<NetTerminal> CreateNode()
     {
