@@ -1,0 +1,84 @@
+// Copyright (c) All contributors. All rights reserved. Licensed under the MIT license.
+
+using Arc.Threading;
+using Lp;
+using Lp.Data;
+using Microsoft.Extensions.DependencyInjection;
+using Xunit;
+using xUnitTest.Lp;
+
+namespace xUnitTest;
+
+[Collection(LpFixtureCollection.Name)]
+public sealed class LpOptionsTest : IDisposable
+{// Builds the unit in the same way as the application: from the command line.
+    private readonly string dataDirectory = TestUnit.NewDataDirectory();
+
+    public void Dispose()
+        => Directory.Delete(this.dataDirectory, true);
+
+    [Theory]
+    [InlineData("-Port 5000o", "(-Port 5000o)")]
+    [InlineData("-Lifespan 1h", "(-Lifespan 1h)")]
+    [InlineData("-Server yes", "(-Server yes)")]
+    [InlineData("-LoadOptions", "'LoadOptions'")]
+    public async Task AnInvalidValueIsReportedAndIgnored(string args, string expected)
+    {
+        const string Password = "p@ss-5f1c";
+        var (options, output) = await this.Build($"-VaultPass {Password} {args}");
+        Assert.Contains(expected, output);
+        Assert.DoesNotContain(Password, output);
+        Assert.Equal(Password, options.VaultPass);
+        Assert.Equal((0, 0, false, string.Empty), (options.Port, options.Lifespan, options.EnableServer, options.OptionsPath));
+    }
+
+    [Fact]
+    public async Task AnInvalidEnvironmentVariableIsReportedWithoutItsValue()
+    {
+        Environment.SetEnvironmentVariable("Port", "5000o");
+        try
+        {
+            var (options, output) = await this.Build(string.Empty);
+            Assert.Contains("option 'Port'", output);
+            Assert.DoesNotContain("5000o", output);
+            Assert.Equal(0, options.Port);
+        }
+        finally
+        {
+            Environment.SetEnvironmentVariable("Port", null);
+        }
+    }
+
+    [Fact]
+    public async Task OtherArgumentsAreAccepted()
+    {// They may belong to another unit.
+        var (options, output) = await this.Build("-Port 5000 -Unknown x value");
+        Assert.Equal(5000, options.Port);
+        Assert.DoesNotContain("Unknown", output);
+        Assert.DoesNotContain("-Port", output); // The list of the options
+    }
+
+    private async Task<(LpOptions Options, string Output)> Build(string args)
+    {
+        var writer = new StringWriter();
+        var output = Console.Out;
+        Console.SetOut(writer);
+        LpUnit.Product product;
+        try
+        {
+            product = new LpUnit.Builder().Build($"-DataDirectory \"{this.dataDirectory}\" {args}");
+        }
+        finally
+        {
+            Console.SetOut(output);
+        }
+
+        var root = product.Context.ExecutionRoot;
+        root.RequestTermination(TerminationOptions.IncludeIndependent);
+        Assert.True(await root.WaitForTerminationAsync(TimeSpan.FromSeconds(10), TerminationOptions.IncludeIndependent, TestContext.Current.CancellationToken));
+
+        var options = product.Context.ServiceProvider.GetRequiredService<LpOptions>();
+        Assert.Equal(this.dataDirectory, options.DataDirectory);
+        return (options, writer.ToString());
+    }
+}

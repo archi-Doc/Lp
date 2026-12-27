@@ -247,6 +247,21 @@ public class LpUnit
             }
         }
 
+        /// <summary>
+        /// Writes the errors in the arguments and the environment variables to the console, followed by a list of the options.<br/>
+        /// <see cref="SimpleParser.TryParseOptions{TOptions}(string, out TOptions, TOptions)"/> ignores invalid values without a message.
+        /// </summary>
+        /// <param name="args">The command line. Unknown options are accepted, because they may belong to another unit.</param>
+        private static void ReportInvalidOptions(string args)
+        {
+            var parser = new SimpleParser([typeof(OptionsCommand)], SimpleParserOptions.Standard with { DisplayUsage = false, });
+            var optionSet = parser.NameToCommand[OptionsCommand.Name].OptionSet;
+            if (!optionSet.Parse(SimpleParserHelper.SplitArguments(args), 0, true))
+            {// SimpleParser.Parse() is not used, because the help would contain the command line and its secrets.
+                parser.ShowHelp(OptionsCommand.Name);
+            }
+        }
+
         private static CrystalUnit.Builder CrystalBuilder()
         {
             return new CrystalUnit.Builder()
@@ -360,6 +375,7 @@ public class LpUnit
             }
 
             // 2nd: Arguments
+            ReportInvalidOptions(args);
             SimpleParser.TryParseOptions<LpOptions>(args, out options, options);
 
             // Set data directory
@@ -380,6 +396,15 @@ public class LpUnit
             {
                 context.SetOptions(options);
             }
+        }
+
+        [SimpleCommand(Name)]
+        private class OptionsCommand : ISimpleCommand<LpOptions>
+        {// Only for ReportInvalidOptions().
+            public const string Name = "options";
+
+            public Task Execute(LpOptions options, string[] args, CancellationToken cancellationToken)
+                => Task.CompletedTask;
         }
     }
 
