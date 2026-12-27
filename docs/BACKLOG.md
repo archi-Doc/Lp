@@ -1,6 +1,6 @@
 # Backlog
 
-Known issues that are not fixed yet. Collected from the `code-review-*.md` reports and compared with the code on 2026-12-27.
+Known issues that are not fixed yet. Collected from the review reports in [reviews](reviews) and compared with the code on 2026-12-27.
 
 - **Needs decision**: do not fix these without the owner's decision. The fix would define a specification, or change a data format or a network contract.
 - **Ready**: the correct behavior is clear. These can be started without a decision.

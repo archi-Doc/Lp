@@ -39,7 +39,7 @@ dotnet run --project LpConsole --no-launch-profile -- -DataDirectory artifacts/r
 | `Lp/Obsolete` | Old code. Do not extend it. |
 | `LpConsole` | The console application. |
 | `xUnitTest`, `Benchmark`, `Playground` | Unit tests, benchmarks and experiments. |
-| `docs` | This guide, the [specification](SPEC.md), the [backlog](BACKLOG.md) of known issues, and past review reports (`code-review-*.md`). |
+| `docs` | This guide, the [specification](SPEC.md), the [backlog](BACKLOG.md) of known issues, and past review reports in [reviews](reviews). |
 
 Lp is built on libraries by the same author: Arc.Unit (dependency injection, lifecycle, logging), Arc.Threading (execution and termination), Tinyhand (serialization), ValueLink (linked collections, integrity), CrystalData (persistence), Netsphere (network, keys), BigMachines (state machines), SimpleCommandLine and SimplePrompt (console). Tinyhand, ValueLink, BigMachines and Netsphere generate code at build time; `partial` types depend on it.
 
