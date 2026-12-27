@@ -205,8 +205,13 @@ public abstract partial class Proof : IEquatable<Proof>, ISignable
 
     public override string ToString() => this.ToString(default);
 
+    /// <summary>
+    /// Gets a short description of the proof for display. It does not contain the whole content and cannot be parsed.
+    /// </summary>
+    /// <param name="conversionOptions">The options that convert the keys, for example to aliases.</param>
+    /// <returns>The description.</returns>
     public virtual string ToString(IConversionOptions? conversionOptions)
-        => "abstract";
+        => this.GetType().Name;
 
     public virtual bool SetSignature(SignaturePair signaturePair)
     {

@@ -21,6 +21,9 @@ public abstract partial class ProofWithPublicKey : Proof
 
     public override SignaturePublicKey GetSignatureKey() => this.PublicKey;
 
+    public override string ToString(IConversionOptions? conversionOptions)
+        => $"{base.ToString(conversionOptions)} {this.PublicKey.ToString(conversionOptions)}";
+
     public override bool PrepareForSigning(ref SignaturePublicKey publicKey, int validitySeconds)
     {
         base.PrepareForSigning(ref publicKey, validitySeconds);

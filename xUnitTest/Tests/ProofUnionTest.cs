@@ -36,6 +36,7 @@ public class ProofUnionTest
         Assert.Equal(key.ToString(), proof.GetType().Name);
         Assert.False(proof.ValidateAndVerify(ValidationOption.IgnoreExpiration));
         Assert.False(proof.TryGetCredit(out _));
+        Assert.StartsWith(key.ToString(), proof.ToString());
     }
 
     [Fact]
