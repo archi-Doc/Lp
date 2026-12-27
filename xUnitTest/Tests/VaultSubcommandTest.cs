@@ -3,6 +3,7 @@
 using System.Reflection;
 using Lp;
 using Lp.Services;
+using Lp.Subcommands;
 using Lp.Subcommands.VaultCommand;
 using Microsoft.Extensions.DependencyInjection;
 using Netsphere.Crypto;
@@ -56,9 +57,31 @@ public class VaultSubcommandTest : IClassFixture<LpFixture>
     }
 
     [Fact]
+    public async Task OnlyTextIsShownAsText()
+    {
+        var text = "Text \u3042";
+        this.vaultControl.Root.AddByteArray(this.name, System.Text.Encoding.UTF8.GetBytes(text));
+        var ui = await this.Show(this.name);
+        Assert.Equal($"Vault '{this.name}': {text}", Assert.Single(ui.Lines));
+
+        var batch = Batch.GetName(this.name);
+        this.vaultControl.Root.Add<string[]>(batch, ["mics", "list-vault",]);
+        ui = await this.Show(batch);
+        Assert.Empty(ui.Lines);
+        Assert.Contains($"[ERR {nameof(ShowVaultSubcommand)}] {HashedString.Get(Hashed.Vault.NoData, batch)}", await this.fixture.ReadLog());
+    }
+
+    [Fact]
     public async Task RemovingAnUnknownVaultIsAnError()
     {
         await this.fixture.ServiceProvider.GetRequiredService<LpUnit>().Subcommand($"remove-vault {this.name}", TestContext.Current.CancellationToken);
         Assert.Contains($"[ERR {nameof(RemoveVaultSubcommand)}] {HashedString.Get(Hashed.Vault.NotFound, this.name)}", await this.fixture.ReadLog());
+    }
+
+    private async Task<ScriptedUserInterfaceService> Show(string name)
+    {
+        var ui = new ScriptedUserInterfaceService();
+        await ActivatorUtilities.CreateInstance<ShowVaultSubcommand>(this.fixture.ServiceProvider, ui).Execute(new() { Name = name, }, [], TestContext.Current.CancellationToken);
+        return ui;
     }
 }

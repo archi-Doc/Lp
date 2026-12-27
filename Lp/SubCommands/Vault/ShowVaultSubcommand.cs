@@ -1,6 +1,7 @@
 ﻿// Copyright (c) All contributors. All rights reserved. Licensed under the MIT license.
 
 using System.Text;
+using System.Text.Unicode;
 using Lp.Services;
 using Netsphere.Crypto;
 using SimpleCommandLine;
@@ -27,13 +28,14 @@ public class ShowVaultSubcommand : ISimpleCommand<SimpleVaultOptions>
 
         if (this.vaultControl.Root.TryGetByteArray(options.Name, out var byteArray, out _))
         {// Byte array
-            try
+            if (Utf8.IsValid(byteArray))
             {
                 var st = Encoding.UTF8.GetString(byteArray);
                 this.consoleService.WriteLine($"Vault '{options.Name}': {st}");
             }
-            catch
-            {
+            else
+            {// Not a text (e.g. a batch)
+                this.logger.GetWriter(LogLevel.Error)?.Write(Hashed.Vault.NoData, options.Name);
             }
         }
         else
