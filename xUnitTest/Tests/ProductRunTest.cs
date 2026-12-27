@@ -266,6 +266,26 @@ public sealed class ProductRunTest : IDisposable
         Assert.Equal(seedKey, context.ServiceProvider.GetRequiredService<NetBase>().NodeSeedKey);
     }
 
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task ANodeKeyThatIsAlreadySavedDoesNotChangeTheVault(bool derived)
+    {// The salt is random, so the file is only equal if it has not been written again.
+        this.DisableNtp();
+        this.options = derived
+            ? this.options with { MasterKey = MasterKey.New().ConvertToString(), }
+            : this.options with { NodeSecretKey = SeedKey.NewEncryption().UnsafeToString(), };
+        var vaultPath = Path.Combine(this.options.DataDirectory, VaultControl.Filename);
+        await this.Prepare(new ScriptedUserInterfaceService());
+        var vault = await File.ReadAllBytesAsync(vaultPath, TestContext.Current.CancellationToken);
+
+        var context = await this.Run(context => { });
+        Assert.EndsWith("Terminated", this.ReadLog().TrimEnd());
+        Assert.Equal(vault, await File.ReadAllBytesAsync(vaultPath, TestContext.Current.CancellationToken));
+        Assert.True((await LoadVault(context)).Root.TryGetObject<SeedKey>(NetConstants.NodeSecretKeyName, out var nodeKey, out _));
+        Assert.Equal(context.ServiceProvider.GetRequiredService<NetBase>().NodeSeedKey, nodeKey);
+    }
+
     [Fact]
     public async Task AnUnreadableNodeKeyIsNotReplaced()
     {

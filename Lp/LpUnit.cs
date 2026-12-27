@@ -1086,7 +1086,7 @@ public class LpUnit
     }
 
     /// <summary>
-    /// Saves the vault. A node key that is new, or was specified by the option, is added first.<br/>
+    /// Saves the vault. A node key that is new, or was specified by an option, is added first, unless the vault already holds it.<br/>
     /// Each key is added only once, because the user may replace or remove it in the vault afterwards.
     /// </summary>
     private async Task SaveVault()
@@ -1095,7 +1095,11 @@ public class LpUnit
             !ReferenceEquals(this.NetUnit.NetBase.NodeSeedKey, this.storedNodeKey))
         {// The node key is not yet loaded if startup fails early; storing null would erase the saved key.
             this.storedNodeKey = this.NetUnit.NetBase.NodeSeedKey;
-            this.VaultControl.Root.AddObject(NetConstants.NodeSecretKeyName, this.storedNodeKey);
+            if (!this.VaultControl.Root.TryGetObject<SeedKey>(NetConstants.NodeSecretKeyName, out var key, out _) ||
+                !key.Equals(this.storedNodeKey))
+            {// With a master key, each start derives the same key. Adding it again would encrypt and replace the vault.
+                this.VaultControl.Root.AddObject(NetConstants.NodeSecretKeyName, this.storedNodeKey);
+            }
         }
 
         await this.VaultControl.SaveAsync(); // Creates the directory, and logs a failure.
