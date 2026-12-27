@@ -44,7 +44,7 @@ public class PacketBenchmark
         this.Source = new byte[Length];
         this.Encrypted = new byte[Length];
         this.Aes.TryEncryptCbc(this.Source, this.Iv, this.Encrypted, out var written, PaddingMode.None);
-        this.Decrypted = new byte[Length];
+        this.Decrypted = new byte[Length + 16]; // The PKCS7 ciphertext is one block longer. With a shorter destination, .NET decrypts through a temporary buffer.
         this.Aes.TryDecryptCbc(this.Encrypted, this.Iv, this.Decrypted, out written, PaddingMode.None);
 
         this.Encrypted_PKCS7 = new byte[Length + 32];
