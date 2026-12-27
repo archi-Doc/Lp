@@ -114,7 +114,7 @@ public class LpUnit
 
                 // Machines
                 context.AddSingleton<BigMachine>();
-                context.AddSingleton<BigMachineBase, BigMachine>();
+                context.Services.AddSingleton<BigMachineBase>(x => x.GetRequiredService<BigMachine>()); // The same instance, because LpUnit starts and stops only this one.
                 context.AddTransient<Machines.TemplateMachine>();
                 context.AddTransient<Machines.LogTesterMachine>();
                 context.AddTransient<Machines.LpControlMachine>();

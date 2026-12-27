@@ -32,6 +32,12 @@ public class MachineRegistrationTest : IClassFixture<LpFixture>
     }
 
     [Fact]
+    public void TheBaseClassIsTheMachineControlThatTheUnitStarts()
+    {// Another instance would never be started or stopped.
+        Assert.Same(this.bigMachine, this.serviceProvider.GetRequiredService<BigMachineBase>());
+    }
+
+    [Fact]
     public void ATerminatedMachineCanBeCreatedAgain()
     {
         var machine = this.bigMachine.RelayPeerMachine.GetOrCreate();
