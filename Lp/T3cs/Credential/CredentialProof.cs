@@ -15,7 +15,8 @@ public sealed partial class CredentialProof : ProofWithPublicKey
     #region Integrality
 
     /// <summary>
-    /// Defines how nodes synchronize credential proofs: a received one is accepted only if it is verified, and if it was signed later than the local one with the same key.<br/>
+    /// Defines how nodes synchronize credential proofs. Not used yet, because nodes exchange <see cref="CredentialEvidence"/>.<br/>
+    /// A received one is accepted only if it is verified, and if it was signed later than the local one with the same key.<br/>
     /// Local ones that the other node does not have are kept.
     /// </summary>
     public class Integrality : Integrality<GoshujinClass, CredentialProof>
