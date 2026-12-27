@@ -1,11 +1,14 @@
 // Copyright (c) All contributors. All rights reserved. Licensed under the MIT license.
 
+using System.Net;
 using Arc.Unit;
 using CrystalData;
 using Lp;
 using Lp.T3cs;
 using Microsoft.Extensions.DependencyInjection;
+using Netsphere;
 using Netsphere.Crypto;
+using Netsphere.Stats;
 using Xunit;
 using xUnitTest.Lp;
 
@@ -89,6 +92,44 @@ public class MergerTest : IClassFixture<LpFixture>
             Assert.Equal((credit, creditIdentity), visible);
             Assert.Equal(T3csResult.Success, await creation);
             Assert.Equal(T3csResult.AlreadyExists, await merger.CreateCredit(creditIdentity));
+        }
+    }
+
+    [Fact]
+    public async Task ARoleIsActiveOnlyWhileTheNodeIsDirect()
+    {
+        const int Port = 50_000;
+        var cancellationToken = TestContext.Current.CancellationToken;
+        var netStats = this.fixture.ServiceProvider.GetRequiredService<NetStats>();
+        var netBase = this.fixture.ServiceProvider.GetRequiredService<NetBase>();
+        var incomingCircuit = this.fixture.ServiceProvider.GetRequiredService<NetTerminal>().IncomingCircuit;
+        var merger = this.GetMerger();
+
+        netBase.NetOptions.Port = Port;
+        await netBase.PrepareAsync(this.fixture.Context, cancellationToken);
+        netStats.SetOwnNetNodeForTest(new NetAddress(IPAddress.Loopback, Port), netBase.NodePublicKey);
+
+        for (var i = 0; i < 2; i++)
+        {// The role becomes active again after the node has recovered.
+            Observe(NodeType.Direct, Port);
+            await merger.UpdateState();
+            Assert.True(merger.State.IsActive);
+
+            Observe(NodeType.Cone, Port + 1);
+            await merger.UpdateState();
+            Assert.False(merger.State.IsActive);
+        }
+
+        void Observe(NodeType nodeType, int outboundPort)
+        {
+            netStats.OutboundPort.Clear();
+            for (var i = 0; i < 10; i++)
+            {
+                netStats.OutboundPort.Add(outboundPort);
+            }
+
+            netStats.Update(incomingCircuit);
+            Assert.Equal(nodeType, netStats.OwnNodeType);
         }
     }
 

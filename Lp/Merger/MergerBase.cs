@@ -57,6 +57,7 @@ public abstract partial class MergerBase : UnitBase
         state.Name = this.GetName();
         if (state.NetNode is null)
         {
+            state.IsActive = false;
             this.modestLogger.NonConsecutive(Hashed.Error.NoFixedNode, LogLevel.Error)?.Write(Hashed.Error.NoFixedNode);
             return;
         }
@@ -64,6 +65,7 @@ public abstract partial class MergerBase : UnitBase
         // Check node type
         if (this.netStats.OwnNodeType != NodeType.Direct)
         {
+            state.IsActive = false;
             this.modestLogger.NonConsecutive(Hashed.Error.NoDirectConnection, LogLevel.Error)?.Write(Hashed.Error.NoDirectConnection);
             return;
         }
