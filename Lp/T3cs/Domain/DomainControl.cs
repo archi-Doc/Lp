@@ -111,7 +111,7 @@ public partial class DomainControl
         {
             if (verbose)
             {
-                this.logger.GetWriter(LogLevel.Error)?.Write(Hashed.Domain.ParseError, text);
+                this.logger.GetWriter(LogLevel.Error)?.Write(Hashed.Domain.ParseError); // Not the text: its code can be a private key, and the logger also writes to the log file.
                 this.userInterfaceService.WriteLine(StringHelper.SerializeToString(Example.DomainAssignment));
             }
 

@@ -6,6 +6,7 @@ using Lp.T3cs;
 using Microsoft.Extensions.DependencyInjection;
 using Netsphere;
 using Netsphere.Crypto;
+using Tinyhand;
 using Xunit;
 using xUnitTest.Lp;
 
@@ -14,11 +15,13 @@ namespace xUnitTest;
 [Collection(LpFixtureCollection.Name)]
 public class DomainControlTest : IClassFixture<LpFixture>
 {
+    private readonly LpFixture fixture;
     private readonly DomainControl domainControl;
     private readonly BigMachine bigMachine;
 
     public DomainControlTest(LpFixture fixture)
     {
+        this.fixture = fixture;
         this.domainControl = fixture.ServiceProvider.GetRequiredService<DomainControl>();
         this.bigMachine = fixture.ServiceProvider.GetRequiredService<BigMachine>();
     }
@@ -58,6 +61,20 @@ public class DomainControlTest : IClassFixture<LpFixture>
 
         Assert.True(this.domainControl.TryRemoveDomain(hash2));
         Assert.False(this.domainControl.TryRemoveDomain(hash2));
+    }
+
+    [Fact]
+    public async Task ATextThatCannotBeParsedIsNotLogged()
+    {// The code can be a private key.
+        var seedKey = SeedKey.NewSignature();
+        var code = seedKey.UnsafeToString();
+        var text = TestDomain.Create("malformed", seedKey, code).ToString();
+        Assert.Contains(code, text);
+
+        Assert.Equal(T3csResult.InvalidData, await this.domainControl.AddDomain(text[..^1], cancellationToken: TestContext.Current.CancellationToken));
+        var log = await this.fixture.ReadLog();
+        Assert.DoesNotContain(code, log);
+        Assert.Contains(HashedString.Get(Hashed.Domain.ParseError), log);
     }
 
     private static DomainAssignment CreateAssignment(string name, SeedKey seedKey, string code)

@@ -164,7 +164,7 @@ LpService=
   CredentialNotFound="No Credential corresponding to the Credit was found"
 
 Domain=
-  ParseError="The specified domain format is invalid: {0}"
+  ParseError="The specified domain format is invalid"
   ServiceEnabled="DomainService has been activated: {0}"
   Removed="Domain '{0}' is successfully removed"
   NotFound="Domain '{0}' is not found"

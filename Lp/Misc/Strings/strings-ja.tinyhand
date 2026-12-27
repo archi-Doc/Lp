@@ -104,6 +104,7 @@ CrystalResult=
   NoDirectory="Directory not found"
 
 Domain=
+  ParseError="指定されたドメインの形式が正しくありません"
   NotFound="ドメイン '{0}' が見つかりません"
 
 AddStorageResult=
