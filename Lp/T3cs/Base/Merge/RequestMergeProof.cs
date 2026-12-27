@@ -5,6 +5,9 @@ using Netsphere.Crypto;
 
 namespace Lp.T3cs;
 
+/// <summary>
+/// Asks the mergers of a credit for a <see cref="MergedEvidence"/>. Any key can sign it.
+/// </summary>
 [TinyhandObject]
 // [ValueLinkObject(Isolation = IsolationLevel.Serializable)]
 public partial class RequestMergeProof : ProofWithPublicKey
