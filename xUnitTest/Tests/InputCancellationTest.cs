@@ -78,6 +78,7 @@ public sealed class InputCancellationTest : IClassFixture<LpFixture>, IDisposabl
         var service = ActivatorUtilities.CreateInstance<LpService>(this.serviceProvider, this.authorityControl, this.ui);
         Assert.Null(await service.GetSeedKeyFromCode(this.name, this.source.Token));
         Assert.Equal(HashedString.Get(Hashed.Authority.NotAvailable, this.name), Assert.Single(this.ui.Lines));
+        Assert.Equal(LpService.ParseResultCode.AuthorityNotAvailable, (await service.ParseAuthorityAndCredit(this.name + LpConstants.LpCredit, this.source.Token)).Code);
     }
 
     [Fact]

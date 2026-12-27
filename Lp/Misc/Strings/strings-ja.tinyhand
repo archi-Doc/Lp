@@ -125,3 +125,4 @@ ParseResultCode=
   InvalidSeedKey="SeedKeyを解析できませんでした"
   InvalidCredit="クレジットを解析できませんでした"
   InvalidAuthority="Authorityが見つかりません"
+  AuthorityNotAvailable="Authorityを取得できませんでした"

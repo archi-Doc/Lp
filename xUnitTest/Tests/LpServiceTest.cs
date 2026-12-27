@@ -49,6 +49,14 @@ public class LpServiceTest : IClassFixture<LpFixture>
     }
 
     [Fact]
+    public async Task OnlyAnUnknownAuthorityIsReportedAsNotFound()
+    {
+        var service = this.serviceProvider.GetRequiredService<LpService>();
+        Assert.Equal(LpService.ParseResultCode.InvalidFormat, (await service.ParseAuthorityAndCredit(this.testAuthorityName, TestContext.Current.CancellationToken)).Code); // The credit is missing.
+        Assert.Equal(LpService.ParseResultCode.InvalidAuthority, (await service.ParseAuthorityAndCredit("unknown" + LpConstants.LpCredit, TestContext.Current.CancellationToken)).Code);
+    }
+
+    [Fact]
     public void EveryFailureOfTheParserHasItsOwnText()
     {
         var texts = Enum.GetValues<LpService.ParseResultCode>().Where(x => x != LpService.ParseResultCode.Success).Select(x => HashedString.FromEnum(x)).ToArray();

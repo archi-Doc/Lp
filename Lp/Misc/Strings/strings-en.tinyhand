@@ -160,6 +160,7 @@ ParseResultCode=
   InvalidSeedKey="Failed to parse SeedKey"
   InvalidCredit="Failed to parse Credit"
   InvalidAuthority="Authority not found"
+  AuthorityNotAvailable="Could not get the authority"
 
 LpService=
   CredentialNotFound="No Credential corresponding to the Credit was found"

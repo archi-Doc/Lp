@@ -20,6 +20,7 @@ public class LpService
         InvalidSeedKey,
         InvalidCredit,
         InvalidAuthority,
+        AuthorityNotAvailable,
     }
 
     /// <summary>
@@ -183,14 +184,14 @@ public class LpService
             var index = memory.Span.IndexOfAny(LpConstants.PointSymbol, LpConstants.CreditSymbol);
             if (index < 0)
             {
-                return new(ParseResultCode.InvalidAuthority);
+                return new(ParseResultCode.InvalidFormat);
             }
 
             var authorityName = memory.Slice(0, index).ToString();
             authority = await this.AuthorityControl.GetAuthority(authorityName, null, cancellationToken).ConfigureAwait(false);
             if (authority is null)
-            {
-                return new(ParseResultCode.InvalidAuthority);
+            {// An authority that exists is not available if its password was not entered.
+                return new(this.AuthorityControl.Exists(authorityName) ? ParseResultCode.AuthorityNotAvailable : ParseResultCode.InvalidAuthority);
             }
 
             memory = memory.Slice(index);
