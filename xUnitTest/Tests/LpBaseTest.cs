@@ -4,7 +4,6 @@ using Lp;
 using Lp.Data;
 using Netsphere.Crypto;
 using Xunit;
-using xUnitTest.Lp;
 
 namespace xUnitTest;
 
