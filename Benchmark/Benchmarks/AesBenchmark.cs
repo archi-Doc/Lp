@@ -12,10 +12,7 @@ namespace Benchmark;
 [Config(typeof(BenchmarkConfig))]
 public class AesBenchmark
 {
-    [Params(10)]
-    public int Length { get; set; }
-
-    public ObjectPool<Aes> AesPool { get; } = new(static () => Aes.Create());
+    public ObjectPool<Aes> AesPool { get; }
 
     public ObjectPool<Sha3_256> Sha3Pool { get; } = new(static () => new Sha3_256());
 
@@ -35,10 +32,10 @@ public class AesBenchmark
 
     public AesBenchmark()
     {
-        this.Aes = Aes.Create();
         this.Key = new byte[16];
         Array.Fill<byte>(this.Key, 0);
-        this.Aes.Key = this.Key;
+        this.Aes = this.CreateAes();
+        this.AesPool = new(this.CreateAes);
         this.Iv = new byte[16];
         Array.Fill<byte>(this.Iv, 1);
         // this.Source = new byte[] { 0, 1, 2, 3, 4, 5, 6, 7, 8, 9, };
@@ -60,7 +57,7 @@ public class AesBenchmark
     [Benchmark]
     public byte[] CreateEncrypt()
     {
-        using (var aes = Aes.Create())
+        using (var aes = this.CreateAes())
         {
             return aes.EncryptCbc(this.Source, this.Iv);
         }
@@ -101,24 +98,28 @@ public class AesBenchmark
         return this.Destination;
     }
 
+    private Aes CreateAes()
+    {// All benchmarks must use the same key, because its length determines the number of rounds.
+        var aes = Aes.Create();
+        aes.Key = this.Key;
+        return aes;
+    }
+
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     private Aes RentAes()
     {
         lock (this.syncAes)
         {
-            Aes aes;
             if (this.aes0 is not null)
             {
-                aes = this.aes0;
+                var aes = this.aes0;
                 this.aes0 = this.aes1;
                 this.aes1 = default;
                 return aes;
             }
             else
             {
-                aes = Aes.Create();
-                aes.Key = this.Key;
-                return aes;
+                return this.CreateAes();
             }
         }
     }
