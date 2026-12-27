@@ -34,6 +34,8 @@ public class BasicCommand : ISimpleCommand
     public async Task Execute(string[] args, CancellationToken cancellationToken)
     {
         var r = await this.creditService.CreateEquityCredit(Lp.LpConstants.LpIdentity);
+        r.Dispose(); // Unlock the credit.
+
         CreditBase CreateEquityCredit(CreditPoint creditPoint, CreditIdentity creditIdentity)
         {
             var obj = new EquityCredit();
