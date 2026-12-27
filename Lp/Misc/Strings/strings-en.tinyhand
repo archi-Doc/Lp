@@ -25,7 +25,7 @@ Success=
 
 Error=
   Unexpected="An unexpected error occurred: {0}"
-  Load="Could not load '{0}'";
+  Load="Could not load '{0}'"
   LoadData="Could not load the persistent data: {0}"
   MachineNotStopped="Some machines are still running, so the data that is being saved may change"
   Save="Could not save '{0}': {1}"
