@@ -16,7 +16,7 @@ using xUnitTest.Lp;
 namespace xUnitTest;
 
 /// <summary>
-/// Keeps the lengths of the received data in memory.
+/// Keeps the lengths of the received data in memory. Its state is static: a test has to clear <see cref="Lengths"/>, and to set <see cref="OnPut"/>, which returns the result of an upload.
 /// </summary>
 [NetObject]
 public class RemoteDataStub : IRemoteData

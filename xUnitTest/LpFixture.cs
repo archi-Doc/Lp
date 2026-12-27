@@ -23,7 +23,7 @@ public class LpFixtureCollection
 /// <summary>
 /// Builds the unit and loads the persistent data in a new temporary directory, so the services that depend on it can be resolved. The directory is deleted at the end.<br/>
 /// The unit is neither prepared nor started: the network is inactive and the machines do not run, but a test can run a machine with <c>RunAsync()</c>.<br/>
-/// Use <see cref="LpNetworkFixture"/> for network services, and <see cref="TestUnit"/> for other options or services, or to run the startup and shutdown.
+/// Use <see cref="LpNetworkFixture"/> for network services, a derived fixture for other options, and <see cref="TestUnit"/> for other services, or to run the startup and shutdown.
 /// </summary>
 public class LpFixture : IAsyncLifetime
 {

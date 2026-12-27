@@ -554,7 +554,8 @@ public sealed class ProductRunTest : IDisposable
 }
 
 /// <summary>
-/// Terminates the application, and needs one more second to finish its own work. Used by <see cref="ProductRunTest"/>.
+/// Terminates the application, and needs one more second to finish its own work. Used by <see cref="ProductRunTest"/>.<br/>
+/// <see cref="Started"/> is completed only once in the process, and <see cref="CompletedRuns"/> counts all runs in it.
 /// </summary>
 [MachineObject(UseServiceProvider = true)]
 public partial class SlowMachine : Machine
