@@ -40,6 +40,31 @@ public class RemoteConsoleTest : IClassFixture<LpNetworkFixture>
     }
 
     [Fact]
+    public async Task TheOutputArrivesInOrderAndBeforeTheControlReturns()
+    {
+        var lines = this.fixture.ClientUserInterface.Lines;
+        var (connection, sender, receiver, _) = await this.Connect(this.fixture.RemoteSeedKey, CommandTimeout);
+        using (connection)
+        {
+            for (var i = 0; i < 20; i++)
+            {
+                var count = lines.Count;
+                await this.Run(sender, receiver, "inspect");
+                Assert.Collection(
+                    lines.Skip(count),
+                    x => Assert.Contains("InspectSubcommand", x), // The log
+                    x => Assert.StartsWith("[Server] Lp (", x),
+                    x => Assert.StartsWith("[Server] NodeName:", x),
+                    x => Assert.StartsWith("[Server] Own NetNode ", x),
+                    x => Assert.StartsWith("[Server] Remote key: ", x),
+                    x => Assert.StartsWith("[Server] Merger public key: ", x),
+                    x => Assert.StartsWith("[Server] RelayMerger public key: ", x),
+                    x => Assert.StartsWith("[Server] Linker public key: ", x));
+            }
+        }
+    }
+
+    [Fact]
     public async Task AnExceptionOfACommandIsReportedToTheClient()
     {
         var (connection, sender, receiver, _) = await this.Connect(this.fixture.RemoteSeedKey, CommandTimeout);
@@ -198,7 +223,7 @@ public class RemoteConsoleTest : IClassFixture<LpNetworkFixture>
     }
 
     private Task WaitForLine(Func<string, bool> predicate)
-        => this.WaitFor(() => this.fixture.ClientUserInterface.Lines.Any(predicate)); // The output and the return of the control are separate transmissions, so their order is not guaranteed.
+        => this.WaitFor(() => this.fixture.ClientUserInterface.Lines.Any(predicate)); // The command may still be running.
 
     private async Task WaitFor(Func<bool> condition)
     {

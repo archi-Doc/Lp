@@ -78,6 +78,7 @@ public partial class RemoteUserInterfaceSenderAgent : IRemoteUserInterfaceSender
 
         var receiver = clientConnection.GetService<IRemoteUserInterfaceReceiver>();
         this.Prepare(receiver);
+        var userInterfaceService = this.serviceProvider.GetRequiredService<IUserInterfaceService>(); // The scope may have been disposed when the command ends.
 
         // Each command has its own group, so that finishing or canceling one command does not affect a newer one.
         var group = new ExecutionGroup(this.root);
@@ -92,19 +93,24 @@ public partial class RemoteUserInterfaceSenderAgent : IRemoteUserInterfaceSender
             catch (TimeoutException)
             {
                 this.logger.GetWriter(LogLevel.Warning)?.Write("Timeout");
-                this.serviceProvider.GetRequiredService<IUserInterfaceService>().WriteLineError(Hashed.Error.CommandTimeout);
+                userInterfaceService.WriteLineError(Hashed.Error.CommandTimeout);
             }
             catch (OperationCanceledException) when (group.IsTerminated)
             {// Canceled by the user
             }
             catch (Exception e)
             {// Nobody awaits this task, so report the exception to the user of the command, as the local console does.
-                this.serviceProvider.GetRequiredService<IUserInterfaceService>().WriteLine(e.ToString());
+                userInterfaceService.WriteLine(e.ToString());
             }
             finally
             {
                 group.Dispose();
                 Interlocked.CompareExchange(ref this.remoteGroup, null, group); // Do not clear the group of a newer command.
+
+                if (userInterfaceService is RemoteUserInterfaceService remoteUserInterfaceService)
+                {// The user must not get the control before the output.
+                    await remoteUserInterfaceService.Flush().ConfigureAwait(false);
+                }
 
                 // Return control of console input.
                 await receiver.ReturnInputControl(id).ConfigureAwait(false);
