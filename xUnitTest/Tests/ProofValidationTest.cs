@@ -56,6 +56,33 @@ public class ProofValidationTest
     }
 
     [Theory]
+    [InlineData(0)]
+    [InlineData(1)]
+    [InlineData(2)]
+    [InlineData(3)]
+    public void EachMergerCanSign(int count)
+    {
+        var mergers = Enumerable.Range(0, count).Select(_ => SeedKey.NewSignature().GetSignaturePublicKey()).ToArray();
+        var value = new Value(SeedKey.NewSignature().GetSignaturePublicKey(), 1, count == 0 ? Credit.UnsafeConstructor() : new Credit(default, mergers));
+        for (var i = 0; i < count; i++)
+        {
+            var proof = new SignerProbe(value, 0);
+            Assert.True(proof.PrepareForSigning(ref mergers[i], 60));
+            Assert.Equal(i + 1, proof.Signer);
+            Assert.Equal(mergers[i], proof.GetSignatureKey());
+
+            var contractableProof = new ContractSignerProbe(value, 0);
+            Assert.True(contractableProof.PrepareForSigning(ref mergers[i], 60));
+            Assert.Equal(i + 1, contractableProof.Signer);
+            Assert.Equal(mergers[i], contractableProof.GetSignatureKey());
+        }
+
+        var stranger = SeedKey.NewSignature().GetSignaturePublicKey();
+        Assert.False(new SignerProbe(value, 0).PrepareForSigning(ref stranger, 60));
+        Assert.False(new ContractSignerProbe(value, 0).PrepareForSigning(ref stranger, 60));
+    }
+
+    [Theory]
     [InlineData(2)]
     [InlineData(3)]
     [InlineData(4)]

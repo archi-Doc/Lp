@@ -100,7 +100,6 @@ public abstract partial class ProofWithSigner : Proof
     public override bool PrepareForSigning(ref SignaturePublicKey publicKey, int validitySeconds)
     {
         var permittedSigner = this.PermittedSigner;
-        var mergerCount = this.Value.Credit.Mergers.Length;
 
         if (permittedSigner.HasFlag(PermittedSigner.Owner) &&
             this.Value.Owner.Equals(ref publicKey))
@@ -118,29 +117,10 @@ public abstract partial class ProofWithSigner : Proof
 
         if (permittedSigner.HasFlag(PermittedSigner.Merger))
         {// Mergers
-            if (mergerCount == 0)
+            var mergerIndex = this.Value.Credit.GetMergerIndex(ref publicKey);
+            if (mergerIndex >= 0)
             {
-                return false;
-            }
-            else if (this.Value.Credit.Mergers[0].Equals(ref publicKey))
-            {// Merger-0
-                this.Signer = 1;
-                goto Success;
-            }
-
-            if (mergerCount == 1)
-            {
-                return false;
-            }
-            else if (this.Value.Credit.Mergers[1].Equals(ref publicKey))
-            {// Merger-1
-                this.Signer = 2;
-                goto Success;
-            }
-
-            if (mergerCount > 2 && this.Value.Credit.Mergers[2].Equals(ref publicKey))
-            {// Merger-2
-                this.Signer = 3;
+                this.Signer = mergerIndex + 1;
                 goto Success;
             }
         }
@@ -148,7 +128,6 @@ public abstract partial class ProofWithSigner : Proof
         return false;
 
 Success:
-        base.PrepareForSigning(ref publicKey, validitySeconds);
-        return true;
+        return base.PrepareForSigning(ref publicKey, validitySeconds);
     }
 }
