@@ -4,6 +4,10 @@ using Arc.Collections;
 
 namespace Lp.Net;
 
+/// <summary>
+/// The basic service that every node offers: the exchange of active nodes and credentials, and the name of the node.<br/>
+/// The returned memory is rented from a pool, and the receiver has to return it.
+/// </summary>
 [NetService]
 public interface IBasalService : INetService
 {

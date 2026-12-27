@@ -2,6 +2,10 @@
 
 namespace Lp.NetServices;
 
+/// <summary>
+/// The host of a distributed benchmark. A node offers it only if <see cref="Data.LpOptions.TestFeatures"/> is enabled.<br/>
+/// A runner registers with <c>ConnectBidirectionally</c>, sends requests when it is started, and reports the result.
+/// </summary>
 [NetService]
 public interface IRemoteBenchHost : IRemoteBenchService, INetServiceWithConnectBidirectionally, INetServiceWithUpdateAgreement
 {
@@ -12,6 +16,9 @@ public interface IRemoteBenchHost : IRemoteBenchService, INetServiceWithConnectB
     Task Report(RemoteBenchRecord record);
 }
 
+/// <summary>
+/// The part of the benchmark host that calculates the hash of received data.
+/// </summary>
 [NetService]
 public interface IRemoteBenchService : INetService
 {

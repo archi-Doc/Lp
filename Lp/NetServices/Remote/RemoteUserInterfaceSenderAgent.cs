@@ -7,6 +7,10 @@ using SimpleCommandLine;
 
 namespace Lp.NetServices;
 
+/// <summary>
+/// Implements <see cref="IRemoteUserInterfaceSender"/>. Only the commands of <see cref="LpUnit.RemoteSubcommands"/> are available.<br/>
+/// Each connection has its own instance, with its own authentication and service scope. When the connection is closed, its commands are canceled.
+/// </summary>
 [NetObject]
 public partial class RemoteUserInterfaceSenderAgent : IRemoteUserInterfaceSender, INetObject
 {

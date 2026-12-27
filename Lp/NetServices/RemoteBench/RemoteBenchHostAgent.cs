@@ -5,6 +5,9 @@ using Netsphere.Crypto;
 
 namespace Lp.NetServices;
 
+/// <summary>
+/// Implements <see cref="IRemoteBenchHost"/>, and passes the registrations and results to <see cref="RemoteBenchControl"/>.
+/// </summary>
 [NetObject]
 public class RemoteBenchHostAgent : IRemoteBenchHost, IRemoteBenchService
 {

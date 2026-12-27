@@ -7,6 +7,10 @@ using Lp.NetServices.Remote;
 
 namespace Lp.NetServices;
 
+/// <summary>
+/// Shows the output of a remote command on the local console, with a prefix, and reads the input there.<br/>
+/// A prompt ends when the command with the identifier <see cref="Id"/> is canceled.
+/// </summary>
 [NetObject]
 public class RemoteUserInterfaceReceiverAgent : IRemoteUserInterfaceReceiver
 {

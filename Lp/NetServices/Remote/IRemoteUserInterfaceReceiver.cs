@@ -2,6 +2,10 @@
 
 namespace Lp.NetServices;
 
+/// <summary>
+/// The console of a user who runs commands on another node with the command <c>remote</c>.<br/>
+/// That node calls the service through the bidirectional connection, to write the output and to read the input. The properties are only for the node of the user, and are not transferred.
+/// </summary>
 [NetService]
 public interface IRemoteUserInterfaceReceiver : INetService
 {
