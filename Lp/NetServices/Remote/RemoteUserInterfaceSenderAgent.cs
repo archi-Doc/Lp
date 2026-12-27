@@ -14,15 +14,15 @@ public partial class RemoteUserInterfaceSenderAgent : IRemoteUserInterfaceSender
     private readonly IServiceProvider serviceProvider;
     private readonly LpBase lpBase;
     private readonly ILogger logger;
-
-    private ExecutionRoot root;
-    private ExecutionGroup? remoteGroup;
+    private readonly ExecutionGroup commands;
+    private readonly Lock lockObject = new();
+    private readonly HashSet<int> canceledIds = new(); // lockObject. Commands that were canceled while they were not running: before they arrived, or after they finished.
 
     public bool IsAuthenticated { get; private set; }
 
     public RemoteUserInterfaceSenderAgent(ExecutionRoot root, /*ExecutionStack executionStack, */IServiceProvider serviceProvider, LpBase lpBase, ILogger<RemoteUserInterfaceSenderAgent> logger)
     {
-        this.root = root;
+        this.commands = new(root);
         this.serviceScope = serviceProvider.CreateScope();
         this.serviceProvider = this.serviceScope.ServiceProvider;
         this.lpBase = lpBase;
@@ -78,10 +78,20 @@ public partial class RemoteUserInterfaceSenderAgent : IRemoteUserInterfaceSender
         var simpleParser = this.CreateParser(receiver);
         var userInterfaceService = this.serviceProvider.GetRequiredService<IUserInterfaceService>(); // The scope may have been disposed when the command ends.
 
-        // Each command has its own group, so that finishing or canceling one command does not affect a newer one.
-        var group = new ExecutionGroup(this.root);
-        group.Id = id;
-        this.remoteGroup = group;
+        ExecutionGroup group;
+        using (this.lockObject.EnterScope())
+        {
+            if (this.canceledIds.Remove(id))
+            {// The cancellation has overtaken the command.
+                _ = receiver.ReturnInputControl(id);
+                return NetResult.Success;
+            }
+
+            // Each command has its own group, so that finishing or canceling one command does not affect a newer one.
+            group = new(this.commands);
+            group.Id = id;
+        }
+
         _ = Task.Run(async () =>
         {
             try
@@ -103,7 +113,6 @@ public partial class RemoteUserInterfaceSenderAgent : IRemoteUserInterfaceSender
             finally
             {
                 group.Dispose();
-                Interlocked.CompareExchange(ref this.remoteGroup, null, group); // Do not clear the group of a newer command.
 
                 if (userInterfaceService is RemoteUserInterfaceService remoteUserInterfaceService)
                 {// The user must not get the control before the output.
@@ -127,29 +136,17 @@ public partial class RemoteUserInterfaceSenderAgent : IRemoteUserInterfaceSender
             return Task.FromResult(NetResult.NotAuthenticated);
         }
 
-        if (this.remoteGroup is { } group)
+        ExecutionCore? group;
+        using (this.lockObject.EnterScope())
         {
-            if (group.IsTerminated)
+            group = this.commands.FindChild(id);
+            if (group is null)
             {
-                Interlocked.CompareExchange(ref this.remoteGroup, null, group);
-                return Task.FromResult(NetResult.Refused);
-            }
-
-            if (id != group.Id)
-            {
-                return Task.FromResult(NetResult.Refused);
-            }
-
-            try
-            {
-                group.Dispose();
-            }
-            finally
-            {
-                Interlocked.CompareExchange(ref this.remoteGroup, null, group);
+                this.canceledIds.Add(id);
             }
         }
 
+        group?.Dispose(); // The code of the command may continue here, so not in the lock.
         return Task.FromResult(NetResult.Success);
     }
 

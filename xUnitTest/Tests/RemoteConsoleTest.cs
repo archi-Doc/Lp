@@ -90,6 +90,56 @@ public class RemoteConsoleTest : IClassFixture<LpNetworkFixture>
     }
 
     [Fact]
+    public async Task ACommandThatHasBeenCanceledBeforeItArrivesIsNotExecuted()
+    {// If a packet is sent again, the cancellation can overtake the command.
+        var lines = this.fixture.ClientUserInterface.Lines;
+        var (connection, sender, receiver, _) = await this.Connect(this.fixture.RemoteSeedKey, CommandTimeout);
+        using (connection)
+        {
+            var stack = this.fixture.ClientContext.ServiceProvider.GetRequiredService<ExecutionStack>();
+            using var group1 = stack.PushNew(this.fixture.ClientContext.ExecutionRoot);
+            using var group2 = stack.PushNew(this.fixture.ClientContext.ExecutionRoot);
+            Assert.Equal(NetResult.Success, await sender.Cancel(group1.Id));
+            Assert.Equal(NetResult.Success, await sender.Cancel(group2.Id)); // The user does not wait until the first command has been sent.
+
+            var count = lines.Count;
+            foreach (var x in new[] { group1, group2, })
+            {
+                Assert.Equal(NetResult.Success, await sender.Send(x.Id, "freeze 0"));
+                await x.CompletionTask.WaitAsync(Timeout, TestContext.Current.CancellationToken);
+            }
+
+            Assert.Equal(count, lines.Count);
+            await this.Run(sender, receiver, "freeze 0"); // The console is still available.
+            Assert.Equal(count + 2, lines.Count);
+        }
+    }
+
+    [Fact]
+    public async Task ACancellationEndsOnlyItsCommand()
+    {
+        var (connection, sender, receiver, _) = await this.Connect(this.fixture.RemoteSeedKey, CommandTimeout);
+        using (connection)
+        {
+            await this.Run(sender, receiver, "freeze 1000", async id =>
+            {
+                var command = this.FindCommand(id);
+                Assert.NotNull(command);
+                await this.Run(sender, receiver, "freeze 1001", async newerId =>
+                {
+                    var newerCommand = this.FindCommand(newerId);
+                    Assert.NotNull(newerCommand);
+                    Assert.Equal(NetResult.Success, await sender.Cancel(id));
+                    Assert.True(command.IsTerminated);
+                    Assert.False(newerCommand.IsTerminated);
+                    Assert.Equal(NetResult.Success, await sender.Cancel(newerId));
+                    Assert.True(newerCommand.IsTerminated);
+                });
+            });
+        }
+    }
+
+    [Fact]
     public async Task OverlappingCommandsAreIndependent()
     {// A user who cancels a command can enter the next one before the server has received the first one.
         var lines = this.fixture.ClientUserInterface.Lines;
@@ -121,7 +171,7 @@ public class RemoteConsoleTest : IClassFixture<LpNetworkFixture>
                     await this.WaitFor(() => ui.InputTokens.Any(x => x == stack.Find(id)!.CancellationToken)); // The user sees the prompt.
                     stack.Find(id)!.RequestTermination(); // Ends the prompt before the server cancels the command.
                     await this.WaitForLine(x => x == "[Server] ReadLine: Canceled");
-                    await sender.Cancel(id); // Refused if the command has just finished.
+                    await sender.Cancel(id);
                 });
 
                 await this.WaitForLine(x => x == "[Server] No...");
@@ -236,6 +286,14 @@ public class RemoteConsoleTest : IClassFixture<LpNetworkFixture>
         Assert.NotNull(receiver);
         receiver.OutputPrefix = "[Server] ";
         return (connection, sender, receiver, result.Result);
+    }
+
+    private ExecutionCore? FindCommand(int id)
+    {// The group of the command on the server
+        return Find(this.fixture.Context.ExecutionRoot);
+
+        ExecutionCore? Find(ExecutionGroup group)
+            => group.FindChild(id) ?? group.GetChildren().OfType<ExecutionGroup>().Select(Find).FirstOrDefault(x => x is not null);
     }
 
     private Task WaitForLine(Func<string, bool> predicate)
