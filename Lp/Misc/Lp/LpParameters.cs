@@ -14,7 +14,13 @@ public static class LpParameters
 {
     public const int DomainRadiantQueueCapacity = 32;
     public static readonly TimeSpan LockTimeout = TimeSpan.FromSeconds(3);
-    public static readonly TimeSpan MachineStopTimeout = TimeSpan.FromSeconds(10);
+
+    /// <summary>
+    /// The time to wait for running machines at the shutdown.<br/>
+    /// The data is saved after this wait, and the system ends the process 10 seconds after <c>docker stop</c>, and about 5 seconds after the console window is closed.
+    /// </summary>
+    public static readonly TimeSpan MachineStopTimeout = TimeSpan.FromSeconds(3);
+
     public static readonly int ExitDelayMilliseconds = 300;
 
     static LpParameters()
