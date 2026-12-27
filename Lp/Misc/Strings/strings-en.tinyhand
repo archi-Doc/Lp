@@ -72,6 +72,7 @@ NetResult=
 
 Vault=
   AlreadyExists="{0} already exists"
+  InvalidName="The name '{0}' is invalid"
   NoVault="{0} does not exist"
   AskNew="Do you want to create new Vault?"
   Create="Creating new vault"

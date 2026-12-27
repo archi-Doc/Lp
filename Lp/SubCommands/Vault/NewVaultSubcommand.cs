@@ -23,6 +23,12 @@ public class NewVaultSubcommand : ISimpleCommand<NewVaultOptions>
     {
         this.logger.GetWriter()?.Write($"New vault key");
 
+        if (string.IsNullOrEmpty(options.Name))
+        {
+            this.logger.GetWriter(LogLevel.Error)?.Write(Hashed.Vault.InvalidName, options.Name);
+            return;
+        }
+
         if (this.vaultControl.Root.Contains(options.Name))
         {
             this.logger.GetWriter(LogLevel.Error)?.Write(Hashed.Vault.AlreadyExists, options.Name);
@@ -85,23 +91,17 @@ public class NewVaultSubcommand : ISimpleCommand<NewVaultOptions>
 
     private void AddByteArray(string name, byte[] data)
     {
-        if (!string.IsNullOrEmpty(name))
+        if (!this.vaultControl.Root.TryAddByteArray(name, data, out _))
         {
-            if (!this.vaultControl.Root.TryAddByteArray(name, data, out _))
-            {
-                this.logger.GetWriter(LogLevel.Error)?.Write(Hashed.Vault.AlreadyExists, name);
-            }
+            this.logger.GetWriter(LogLevel.Error)?.Write(Hashed.Vault.AlreadyExists, name);
         }
     }
 
     private void AddObject(string name, ITinyhandSerializable data)
     {
-        if (!string.IsNullOrEmpty(name))
+        if (!this.vaultControl.Root.TryAddObject(name, data, out _))
         {
-            if (!this.vaultControl.Root.TryAddObject(name, data, out _))
-            {
-                this.logger.GetWriter(LogLevel.Error)?.Write(Hashed.Vault.AlreadyExists, name);
-            }
+            this.logger.GetWriter(LogLevel.Error)?.Write(Hashed.Vault.AlreadyExists, name);
         }
     }
 
