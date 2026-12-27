@@ -1,5 +1,6 @@
 // Copyright (c) All contributors. All rights reserved. Licensed under the MIT license.
 
+using Arc.Unit;
 using CrystalData;
 using Lp;
 using Lp.Subcommands.MergerRemote;
@@ -50,6 +51,33 @@ public class MergerSubcommandTest : IClassFixture<LpNetworkFixture>
         {
             await command.Execute([], TestContext.Current.CancellationToken);
             Assert.Contains($"[INF {nameof(ShowMergerKeySubcommand)}] {this.merger.PublicKey}", await this.fixture.ReadLog());
+        }
+    }
+
+    [Fact]
+    public async Task TheReasonOfAFailedAuthenticationIsLogged()
+    {
+        var services = this.fixture.ServiceProvider.GetRequiredService<NetUnit>().Services;
+        var logger = this.fixture.ServiceProvider.GetRequiredService<ILogger<Command>>();
+
+        using (var robustConnection = this.Create(x => Command.Authenticate(x, this.fixture.RemoteSeedKey, logger)))
+        {
+            Assert.NotNull(await robustConnection.Get());
+        }
+
+        await Fail(SeedKey.NewSignature(), NetResult.NotAuthenticated);
+
+        services.DisableService<IMergerAdministration>();
+        await Fail(this.fixture.RemoteSeedKey, NetResult.NoNetService);
+        services.EnableNetService<IMergerAdministration>();
+
+        async Task Fail(SeedKey seedKey, NetResult result)
+        {
+            var expected = $"[ERR {nameof(Command)}] {HashedString.FromEnum(result)}";
+            Assert.DoesNotContain(expected, await this.fixture.ReadLog());
+            using var robustConnection = this.Create(x => Command.Authenticate(x, seedKey, logger));
+            Assert.Null(await robustConnection.Get());
+            Assert.Contains(expected, await this.fixture.ReadLog());
         }
     }
 

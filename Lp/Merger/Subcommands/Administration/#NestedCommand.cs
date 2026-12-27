@@ -73,23 +73,7 @@ public class Command : ISimpleCommand<CommandOptions>
         this.userInterfaceService.WriteLine($"Node: {node.ToString()}");
         this.userInterfaceService.WriteLine($"Remote key: {seedKey.GetSignaturePublicKey()}");
 
-        this.nestedcommand.RobustConnection = this.robustConnectionFactory.Create(
-            node,
-            new(
-                async connection =>
-                {
-                    var token = AuthenticationToken.CreateAndSign(seedKey, connection);
-                    var r = await connection.GetService<IMergerAdministration>().Authenticate(token);
-                    if (r.IsSuccess)
-                    {
-                        connection.Agreement.AcceptAll(r.Value);
-                        return true;
-                    }
-                    else
-                    {
-                        return false;
-                    }
-                }));
+        this.nestedcommand.RobustConnection = this.robustConnectionFactory.Create(node, connection => Authenticate(connection, seedKey, this.logger));
 
         if (await this.nestedcommand.RobustConnection.Get() is not { } connection)
         {
@@ -107,6 +91,29 @@ public class Command : ISimpleCommand<CommandOptions>
         finally
         {// The connection is used only in this nested session.
             this.nestedcommand.RobustConnection?.Dispose();
+        }
+    }
+
+    /// <summary>
+    /// Authenticates the connection to the administration service of a merger. The reason of a failure is logged, because <see cref="RobustConnection"/> does not return it.
+    /// </summary>
+    /// <param name="connection">The connection.</param>
+    /// <param name="seedKey">The key whose public key the merger accepts.</param>
+    /// <param name="logger">The logger.</param>
+    /// <returns><see langword="true"/> if the authentication succeeded.</returns>
+    internal static async Task<bool> Authenticate(ClientConnection connection, SeedKey seedKey, ILogger logger)
+    {
+        var token = AuthenticationToken.CreateAndSign(seedKey, connection);
+        var r = await connection.GetService<IMergerAdministration>().Authenticate(token);
+        if (r.IsSuccess)
+        {
+            connection.Agreement.AcceptAll(r.Value);
+            return true;
+        }
+        else
+        {
+            logger.GetWriter(LogLevel.Error)?.Write(HashedString.FromEnum(r.Result));
+            return false;
         }
     }
 }
