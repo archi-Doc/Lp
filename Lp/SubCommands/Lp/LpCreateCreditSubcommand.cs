@@ -9,7 +9,7 @@ namespace Lp.Subcommands;
 [SimpleCommand("lp-create-credit", Alias = "lpcc")]
 public class LpCreateCreditSubcommand : ISimpleCommand<LpCreateCreditOptions>
 {// lpcc A#Point@Identifier/Mergers: LpPublicKey#0@LpIdentifier/LpPublicKey -> A#InitialPoint@Identifier/Mergers
-    public LpCreateCreditSubcommand(IUserInterfaceService userInterfaceService, ILogger<LpCreateCreditOptions> logger, LpService lpService)
+    public LpCreateCreditSubcommand(IUserInterfaceService userInterfaceService, ILogger<LpCreateCreditSubcommand> logger, LpService lpService)
     {
         this.userInterfaceService = userInterfaceService;
         this.logger = logger;
