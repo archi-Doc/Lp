@@ -39,6 +39,25 @@ public sealed class ProductRunTest : IDisposable
         Assert.Contains("Aborted", log);
     }
 
+    [Theory]
+    [InlineData(NetConstants.RemotePublicKeyName, true)]
+    [InlineData(LpOptions.CertificateRelayPublicKeyName, true)]
+    [InlineData(NetConstants.RemotePublicKeyName, false)]
+    [InlineData(LpOptions.CertificateRelayPublicKeyName, false)]
+    public async Task AnInvalidPublicKeyOfAnOptionIsLogged(string optionName, bool invalid)
+    {
+        this.DisableNtp();
+        var key = invalid ? "(s:broken)" : "(*)"; // The latter is the text of an empty key.
+        this.options = optionName == NetConstants.RemotePublicKeyName ? this.options with { RemotePublicKey = key, } : this.options with { CertificateRelayPublicKey = key, };
+        await this.Run(context => { });
+
+        var log = this.ReadLog();
+        Assert.Equal(invalid, log.Contains(HashedString.Get(Hashed.Error.InvalidPublicKey, optionName)));
+        Assert.Equal(invalid, log.Contains(optionName));
+        Assert.DoesNotContain("(s:broken)", log);
+        Assert.EndsWith("Terminated", log.TrimEnd());
+    }
+
     [Fact]
     public async Task AFailureOfTheLpUnitItselfIsLogged()
     {

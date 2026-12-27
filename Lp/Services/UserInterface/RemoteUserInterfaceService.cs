@@ -21,22 +21,28 @@ internal class RemoteUserInterfaceService : IUserInterfaceService
 
     public void Write(string? message = null, ConsoleColor color = (ConsoleColor)(-1))
     {
-        this.receiver.Write(message, color);
+        this.receiver.Write(message, this.EnableColor ? color : ConsoleHelper.DefaultColor);
     }
 
     public void Write(ReadOnlySpan<char> message, ConsoleColor color = (ConsoleColor)(-1))
     {
-        this.receiver.Write(message.ToString(), color);
+        this.Write(message.ToString(), color);
     }
 
     public void WriteLine(LogLevel logLevel, string? message)
     {
+        if (!this.EnableColor)
+        {// The receiver selects the color of the level.
+            this.WriteLine(message);
+            return;
+        }
+
         this.receiver.WriteLine(Interlocked.Increment(ref this.lineNumber), logLevel, message);
     }
 
     public void WriteLine(string? message = default, ConsoleColor color = ConsoleHelper.DefaultColor)
     {
-        this.receiver.WriteLine(Interlocked.Increment(ref this.lineNumber), message, color);
+        this.receiver.WriteLine(Interlocked.Increment(ref this.lineNumber), message, this.EnableColor ? color : ConsoleHelper.DefaultColor);
 
         /*var r = StringHelper.AppendPrefix(this.Prefix, message);
         this.console.WriteLine(r.Rent.AsSpan(0, r.Length), color);
@@ -48,7 +54,7 @@ internal class RemoteUserInterfaceService : IUserInterfaceService
 
     public void WriteLine(ReadOnlySpan<char> message, ConsoleColor color = ConsoleHelper.DefaultColor)
     {
-        this.receiver.WriteLine(Interlocked.Increment(ref this.lineNumber), message.ToString(), color);
+        this.WriteLine(message.ToString(), color);
 
         /*var r = StringHelper.AppendPrefix(this.Prefix, message);
         this.console.WriteLine(r.Rent.AsSpan(0, r.Length), color);

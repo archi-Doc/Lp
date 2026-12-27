@@ -11,6 +11,7 @@ using Microsoft.Extensions.DependencyInjection;
 using Netsphere;
 using Netsphere.Crypto;
 using Netsphere.Stats;
+using SimpleCommandLine;
 using Tinyhand;
 using Xunit;
 using xUnitTest.Lp;
@@ -71,6 +72,23 @@ public class SubcommandFailureTest : IClassFixture<LpFixture>
         Assert.DoesNotContain(expected, await this.fixture.ReadLog());
         await this.fixture.ServiceProvider.GetRequiredService<LpUnit>().Subcommand(command, source.Token);
         Assert.Contains(expected, await this.fixture.ReadLog());
+    }
+
+    [Theory]
+    [InlineData("unknown-command")]
+    [InlineData("")]
+    public async Task AnUnknownCommandIsNotReplacedByAnEnvironmentVariable(string line)
+    {
+        Environment.SetEnvironmentVariable(SimpleParser.CommandEnvironmentVariableName, "inspect");
+        try
+        {
+            await this.fixture.ServiceProvider.GetRequiredService<LpUnit>().Subcommand(line, TestContext.Current.CancellationToken);
+            Assert.DoesNotContain(nameof(InspectSubcommand), await this.fixture.ReadLog());
+        }
+        finally
+        {
+            Environment.SetEnvironmentVariable(SimpleParser.CommandEnvironmentVariableName, null);
+        }
     }
 
     [Fact]

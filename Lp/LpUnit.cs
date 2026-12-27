@@ -12,6 +12,7 @@ global using Lp;
 global using Netsphere;
 global using Tinyhand;
 global using ValueLink;
+using System.Text;
 using Lp.Data;
 using Lp.Logging;
 using Lp.Net;
@@ -70,7 +71,7 @@ public class LpUnit
                 context.AddSingleton<LpBoardService>();
                 context.AddSingleton<CreditService>();
                 context.AddSingleton<ExecutionRoot>();
-                context.AddSingleton<ExecutionStack>();
+                context.Services.AddScoped<ExecutionStack>(); // Scoped for the same reason as LpService: Ctrl+C and Ctrl+Q on this console must not reach the command of a remote user.
 
                 // Console services
                 context.Services.TryAddSingleton<SimpleConsole>(sp => SimpleConsole.Instance);
@@ -114,7 +115,7 @@ public class LpUnit
 
                 // Machines
                 context.AddSingleton<BigMachine>();
-                context.AddSingleton<BigMachineBase, BigMachine>();
+                context.Services.AddSingleton<BigMachineBase>(x => x.GetRequiredService<BigMachine>()); // The same instance, because LpUnit starts and stops only this one.
                 context.AddTransient<Machines.TemplateMachine>();
                 context.AddTransient<Machines.LogTesterMachine>();
                 context.AddTransient<Machines.LpControlMachine>();
@@ -208,6 +209,8 @@ public class LpUnit
                     },
                 });
 
+                SimpleConsole.Instance.EnableColor = lpOptions.ColorConsole; // The console services write to it, also before LpUnit is created.
+
                 var netOptions = context.GetOrCreateOptions<NetOptions>();
 
                 var lpBase = context.ServiceProvider.GetRequiredService<LpBase>();
@@ -236,12 +239,68 @@ public class LpUnit
 
         #endregion
 
+        /// <summary>
+        /// Joins the arguments of <c>Main</c> into a command line for <see cref="UnitBuilder{TProduct}.Build(string)"/>, so that other options can be appended as text.<br/>
+        /// The shell has already removed the quotes, so a value that the parser would split or change is enclosed in quotes again.
+        /// </summary>
+        /// <param name="args">The arguments. One that starts with <c>-</c> is an option name, unless a digit or <c>.</c> follows, or it contains whitespace or a double quote.</param>
+        /// <returns>The command line. A newline in a value is read as a space.</returns>
+        public static string JoinArguments(string[] args)
+        {
+            var sb = new StringBuilder();
+            foreach (var x in args)
+            {
+                if (sb.Length > 0)
+                {
+                    sb.Append(' ');
+                }
+
+                var separators = SimpleParserHelper.IsOptionName(x) ? "\"" : "\"',|{}";
+                if (x.Length > 0 && !x.Any(y => char.IsWhiteSpace(y) || separators.Contains(y)))
+                {
+                    sb.Append(x);
+                    continue;
+                }
+
+                var quote = x.EndsWith('\\') ? "\"\"\"" : "\""; // A backslash escapes a single quotation mark that follows it, but not three.
+                sb.Append(quote);
+                for (var i = 0; i < x.Length; i++)
+                {
+                    if (x[i] == '"' || (x[i] == '\'' && i > 0 && x[i - 1] == '\\'))
+                    {// The parser reads \" and \' as a quote.
+                        sb.Append('\\');
+                    }
+
+                    sb.Append(x[i]);
+                }
+
+                sb.Append(quote);
+            }
+
+            return sb.ToString();
+        }
+
         private static void ConfigureRelay(IUnitConfigurationContext context)
         {
             var options = context.GetOrCreateOptions<LpOptions>();
             if (SignaturePublicKey.TryParse(options.CertificateRelayPublicKey, out var relayPublicKey, out _))
             {// CertificateRelayControl
                 context.AddSingleton<IRelayControl, CertificateRelayControl>();
+            }
+        }
+
+        /// <summary>
+        /// Writes the errors in the arguments and the environment variables to the console, followed by a list of the options.<br/>
+        /// <see cref="SimpleParser.TryParseOptions{TOptions}(string, out TOptions, TOptions)"/> ignores invalid values without a message.
+        /// </summary>
+        /// <param name="args">The command line. Unknown options are accepted, because they may belong to another unit.</param>
+        private static void ReportInvalidOptions(string args)
+        {
+            var parser = new SimpleParser([typeof(OptionsCommand)], SimpleParserOptions.Standard with { DisplayUsage = false, });
+            var optionSet = parser.NameToCommand[OptionsCommand.Name].OptionSet;
+            if (!optionSet.Parse(SimpleParserHelper.SplitArguments(args), 0, true))
+            {// SimpleParser.Parse() is not used, because the help would contain the command line and its secrets.
+                parser.ShowHelp(OptionsCommand.Name);
             }
         }
 
@@ -358,6 +417,7 @@ public class LpUnit
             }
 
             // 2nd: Arguments
+            ReportInvalidOptions(args);
             SimpleParser.TryParseOptions<LpOptions>(args, out options, options);
 
             // Set data directory
@@ -378,6 +438,15 @@ public class LpUnit
             {
                 context.SetOptions(options);
             }
+        }
+
+        [SimpleCommand(Name)]
+        private class OptionsCommand : ISimpleCommand<LpOptions>
+        {// Only for ReportInvalidOptions().
+            public const string Name = "options";
+
+            public Task Execute(LpOptions options, string[] args, CancellationToken cancellationToken)
+                => Task.CompletedTask;
         }
     }
 
@@ -439,10 +508,9 @@ public class LpUnit
             this.LpUnit = lpUnit;
             try
             {
-                LpConstants.Initialize();
-
                 // Start
                 lpUnit.LogUnit.RootLogService.GetWriter<DefaultLogSource>()?.Write($"Lp ({Arc.VersionHelper.VersionString})");
+                lpUnit.ReportInvalidPublicKeys();
 
                 // Prepare
                 await lpUnit.PrepareMaster(this.Context);
@@ -565,6 +633,16 @@ public class LpUnit
             return KeyInputHookResult.NotHandled;
         };
 
+        ((IBigMachine)this.BigMachine).SetExceptionHandler(x =>
+        {// An exception of a state method ends the machine for good, so the reason must be in the log. The default handler writes only to the console.
+            if (x.Exception is OperationCanceledException && this.BigMachine.CancellationToken.IsCancellationRequested)
+            {// The machine has been stopped.
+                return;
+            }
+
+            this.LogUnit.RootLogService.GetWriter<DefaultLogSource>(LogLevel.Error)?.Write(Hashed.Error.Unexpected, x);
+        });
+
         if (this.LpBase.Options.TestFeatures)
         {
             NetAddress.SkipValidation = true;
@@ -576,16 +654,7 @@ public class LpUnit
             this.NetUnit.Services.EnableNetService<IRemoteUserInterfaceSender>();
         }
 
-        SubcommandParserOptions = SimpleParserOptions.Standard with
-        {
-            ServiceProvider = context.ServiceProvider,
-            RequireCommandName = true,
-            RejectUnknownOptionNames = true,
-            DisplayUsage = false,
-            DisplayCommandListAsHelp = true,
-            GenerateAliases = true,
-        };
-
+        SubcommandParserOptions = CreateParserOptions(context.ServiceProvider);
         this.subcommandParser = new SimpleParser(context.SubcommandTypes, SubcommandParserOptions);
     }
 
@@ -883,6 +952,23 @@ public class LpUnit
         // return Task.Run(() => this.subcommandParser.Execute(cancellationToken));
     }
 
+    /// <summary>
+    /// Creates the parser options of every console: the main loop, a nested command, and a remote user.
+    /// </summary>
+    /// <param name="serviceProvider">The service provider that creates the commands. The parser writes to its console.</param>
+    /// <returns>The parser options.</returns>
+    internal static SimpleParserOptions CreateParserOptions(IServiceProvider serviceProvider)
+        => SimpleParserOptions.Standard with
+        {
+            ServiceProvider = serviceProvider,
+            RequireCommandName = true,
+            RejectUnknownOptionNames = true,
+            DisplayUsage = false,
+            DisplayCommandListAsHelp = true,
+            GenerateAliases = true,
+            ReadCommandFromEnvironment = false, // Otherwise, a variable named Command replaces an unknown or empty command.
+        };
+
     private async Task Main(UnitContext unitContext)
     {
         var defaultComparison = StringComparison.InvariantCultureIgnoreCase;
@@ -955,6 +1041,23 @@ public class LpUnit
                         }
                     }
                 }
+            }
+        }
+    }
+
+    /// <summary>
+    /// Logs the public keys of the options that cannot be parsed. They have been ignored without a message, because the log is not available while the unit is built.
+    /// </summary>
+    private void ReportInvalidPublicKeys()
+    {
+        Report(NetConstants.RemotePublicKeyName, this.LpBase.Options.RemotePublicKey);
+        Report(LpOptions.CertificateRelayPublicKeyName, this.LpBase.Options.CertificateRelayPublicKey);
+
+        void Report(string optionName, string publicKey)
+        {
+            if (!string.IsNullOrEmpty(publicKey) && !SignaturePublicKey.TryParse(publicKey, out _, out _))
+            {// Do not write the value: it may be a private key that was entered by mistake.
+                this.logger.GetWriter(LogLevel.Error)?.Write(Hashed.Error.InvalidPublicKey, optionName);
             }
         }
     }

@@ -6,7 +6,7 @@ global using Arc;
 global using Arc.Threading;
 global using Arc.Unit;
 global using Lp;
-using Arc.Crypto;
+using System.Runtime.InteropServices;
 using Lp.Data;
 using Microsoft.Extensions.DependencyInjection;
 using SimpleCommandLine;
@@ -16,28 +16,16 @@ namespace LpConsole;
 
 public class Program
 {
+    private static readonly TimeSpan CloseTimeout = TimeSpan.FromSeconds(5); // Windows ends the process about 5 seconds after the window is closed.
+    private static readonly ManualResetEventSlim Completed = new();
     private static LpUnit.Product? unit;
 
-    public static async Task Main()
+    public static async Task Main(string[] args)
     {
         AppCloseHandler.Register(() =>
         {// Console window closing or process terminated.
-            if (unit?.Context.ServiceProvider.GetService<ExecutionStack>() is { } executionStack)
-            {
-                // executionStack.TopContext?.Signal(ExecutionSignal.Terminate);
-                while (executionStack.FirstCore is { } core)
-                {
-                    core.Dispose();
-                    Thread.Sleep(100);
-                }
-            }
-
-            var result = unit?.Context.ExecutionRoot.WaitForTerminationAsync(TimeSpan.FromSeconds(2)).Result;
-            if (result != true)
-            {
-                unit?.Context.ExecutionRoot.RequestTermination(); // Send a termination signal to the root.
-                unit?.Context.ExecutionRoot.WaitForTerminationAsync(TimeSpan.FromSeconds(2)).Wait();
-            }
+            // executionStack.TopContext?.Signal(ExecutionSignal.Terminate);
+            TerminateAndWait();
         });
 
         Console.CancelKeyPress += (s, e) =>
@@ -74,6 +62,44 @@ public class Program
             // SimpleConsole.GetOrCreate().EnqueueKey(keyInfo);
         };
 
+        // Without a handler, these signals end the process at once ("docker stop", "systemctl stop", a closed terminal). On Windows, SIGHUP is the close of the window, which is handled above.
+        using var sigterm = PosixSignalRegistration.Create(PosixSignal.SIGTERM, OnSignal);
+        using var sighup = OperatingSystem.IsWindows() ? default : PosixSignalRegistration.Create(PosixSignal.SIGHUP, OnSignal);
+
+        try
+        {
+            await Run(args);
+        }
+        finally
+        {
+            Completed.Set();
+        }
+    }
+
+    private static void OnSignal(PosixSignalContext context)
+    {
+        if (unit is not null)
+        {// Shut down in the usual order. While the unit is built, there is nothing to save, and the signal ends the process.
+            context.Cancel = true;
+            TerminateAndWait();
+        }
+    }
+
+    /// <summary>
+    /// Requests the termination of the unit, and waits until <see cref="Main"/> has saved the data.<br/>
+    /// The system ends the process when the calling handler returns.
+    /// </summary>
+    private static void TerminateAndWait()
+    {
+        if (unit is { } product)
+        {// The cores on the execution stack are children of the root, so they are canceled as well.
+            product.Context.ExecutionRoot.RequestTermination(); // Send a termination signal to the root.
+            Completed.Wait(CloseTimeout);
+        }
+    }
+
+    private static async Task Run(string[] args)
+    {
         var builder = new LpUnit.Builder()
             .PreConfigure(context =>
             {
@@ -101,28 +127,38 @@ public class Program
             });
         // .ConfigureBuilder(new LpConsole.Example.ExampleUnit.Builder()); // Alternative
 
-        var args = SimpleParserHelper.GetCommandLineArguments();
-        SimpleCommandLine.SimpleParserHelper.AppendEnvironmentVariable(ref args, "lpargs");
+        var commandLine = LpUnit.Builder.JoinArguments(args);
+        SimpleCommandLine.SimpleParserHelper.AppendEnvironmentVariable(ref commandLine, "lpargs");
 
-        unit = builder.Build(args);
+        unit = builder.Build(commandLine);
 
-        var semaphoreName = OperatingSystem.IsWindows() ? $"LpConsole_{(int)XxHash3.Hash64(unit.Context.Options.DataDirectory):x8}" : default; // Named semaphores are not supported on Linux.
-        using var semaphore = new Semaphore(1, 1, semaphoreName);
-        if (!semaphore.WaitOne(0))
+        using var directoryLock = LockDataDirectory(unit.Context.Options.DataDirectory);
+        if (directoryLock is null)
         {
-            Console.WriteLine("The application is already running, so it will be terminated.");
             return;
         }
 
+        var options = unit.Context.ServiceProvider.GetRequiredService<LpOptions>();
+        await unit.Run(options);
+        await unit.Context.ExecutionRoot.WaitForTerminationAsync(TerminationOptions.IncludeIndependent); // Wait for the termination infinitely.
+    }
+
+    private static DataDirectoryLock? LockDataDirectory(string dataDirectory)
+    {
         try
         {
-            var options = unit.Context.ServiceProvider.GetRequiredService<LpOptions>();
-            await unit.Run(options);
-            await unit.Context.ExecutionRoot.WaitForTerminationAsync(TerminationOptions.IncludeIndependent); // Wait for the termination infinitely.
+            if (DataDirectoryLock.TryCreate(dataDirectory) is { } directoryLock)
+            {
+                return directoryLock;
+            }
+
+            Console.WriteLine("The application is already running, so it will be terminated.");
         }
-        finally
-        {
-            semaphore.Release();
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+        {// The directory is not writable, so neither the vault nor the data could be saved.
+            Console.WriteLine(e.Message);
         }
+
+        return default;
     }
 }

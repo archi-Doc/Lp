@@ -8,6 +8,7 @@ using Lp.Services;
 using Microsoft.Extensions.DependencyInjection;
 using Netsphere;
 using Netsphere.Crypto;
+using SimpleCommandLine;
 using Tinyhand;
 using Xunit;
 using xUnitTest.Lp;
@@ -101,6 +102,61 @@ public class RemoteConsoleTest : IClassFixture<LpNetworkFixture>
         finally
         {
             ui.WaitsForCancellation = false;
+        }
+    }
+
+    [Fact]
+    public async Task ASignalOnTheConsoleOfTheServerDoesNotReachTheSessionOfARemoteUser()
+    {
+        var ui = this.fixture.ClientUserInterface;
+        ui.WaitsForCancellation = true;
+        try
+        {
+            var signals = new List<ExecutionSignal>();
+            var serverStack = this.fixture.ServiceProvider.GetRequiredService<ExecutionStack>();
+            using var serverGroup = serverStack.PushNew(this.fixture.Context.ExecutionRoot, (x, signal) => signals.Add(signal)); // The console of the server
+            var (connection, sender, receiver, _) = await this.Connect(this.fixture.RemoteSeedKey, CommandTimeout);
+            using (connection)
+            {
+                var command = $"operate-credit -Code {SeedKey.NewSignature().UnsafeToString()} -CreditIdentity {StringHelper.SerializeToString(Example.CreditIdentity)}";
+                await this.Run(sender, receiver, command, async id =>
+                {
+                    var stack = this.fixture.ClientContext.ServiceProvider.GetRequiredService<ExecutionStack>();
+                    await this.WaitFor(() => ui.InputTokens.Any(x => x == stack.Find(id)!.CancellationToken)); // The user sees the prompt.
+
+                    Assert.Same(serverGroup, serverStack.LastCore);
+                    serverStack.LastCore!.SendSignal(ExecutionSignal.Cancel); // Ctrl+Q
+                    serverStack.LastCore!.SendSignal(ExecutionSignal.Terminate); // Ctrl+C
+                    Assert.Equal([ExecutionSignal.Cancel, ExecutionSignal.Terminate], signals);
+                    Assert.False(stack.Find(id)!.IsTerminated);
+
+                    Assert.Equal(NetResult.Success, await sender.Cancel(id)); // The remote user can still end the session.
+                    stack.Find(id)!.RequestTermination();
+                });
+            }
+        }
+        finally
+        {
+            ui.WaitsForCancellation = false;
+        }
+    }
+
+    [Fact]
+    public async Task AnUnknownRemoteCommandIsNotReplacedByAnEnvironmentVariable()
+    {
+        Environment.SetEnvironmentVariable(SimpleParser.CommandEnvironmentVariableName, "freeze");
+        try
+        {
+            var (connection, sender, receiver, _) = await this.Connect(this.fixture.RemoteSeedKey, CommandTimeout);
+            using (connection)
+            {
+                await this.Run(sender, receiver, "unknown-command");
+                await this.WaitForLine(x => x.Contains("Specify the command name"));
+            }
+        }
+        finally
+        {
+            Environment.SetEnvironmentVariable(SimpleParser.CommandEnvironmentVariableName, null);
         }
     }
 
