@@ -28,6 +28,8 @@ public class MachineExceptionTest : IClassFixture<LpFixture>
     {
         var bigMachine = this.fixture.ServiceProvider.GetRequiredService<LpUnit>().BigMachine;
         await bigMachine.ManualControl.GetOrCreate<FailingMachine>().RunAsync();
+        await bigMachine.ManualControl.GetOrCreate<TimeoutMachine>().RunAsync();
+        ((IBigMachine)bigMachine).ProcessExceptions(); // Before the stop, like the timer of the machines
         _ = bigMachine.ManualControl.GetOrCreate<WaitingMachine>().RunAsync();
         await WaitingMachine.Started.WaitAsync(Timeout, TestContext.Current.CancellationToken);
         Assert.True(await bigMachine.StopAsync(Timeout, TestContext.Current.CancellationToken)); // Passes all exceptions to the handler.
@@ -35,6 +37,7 @@ public class MachineExceptionTest : IClassFixture<LpFixture>
         var log = await this.fixture.ReadLog();
         Assert.Contains("The reason of the failure", log);
         Assert.Contains($"{nameof(FailingMachine)}.Initial", log); // The stack trace
+        Assert.Contains($"{nameof(TimeoutMachine)}.Initial", log); // A cancellation, but not by the stop
         Assert.DoesNotContain(nameof(WaitingMachine), log);
     }
 }
@@ -48,6 +51,17 @@ public partial class FailingMachine : Machine
     [StateMethod(0)]
     protected async Task<StateResult> Initial(StateParameter parameter)
         => throw new InvalidOperationException("The reason of the failure");
+}
+
+/// <summary>
+/// Throws the exception of a timeout in its first run.
+/// </summary>
+[MachineObject]
+public partial class TimeoutMachine : Machine
+{
+    [StateMethod(0)]
+    protected async Task<StateResult> Initial(StateParameter parameter)
+        => throw new TaskCanceledException();
 }
 
 /// <summary>
