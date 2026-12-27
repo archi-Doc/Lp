@@ -1,5 +1,6 @@
 // Copyright (c) All contributors. All rights reserved. Licensed under the MIT license.
 
+using Arc.Unit;
 using CrystalData;
 using Lp;
 using Lp.T3cs;
@@ -43,6 +44,26 @@ public class MergerTest : IClassFixture<LpFixture>
         foreach (var x in expected)
         {// History files have a suffix.
             Assert.Contains(files, file => file.StartsWith(x));
+        }
+    }
+
+    [Fact]
+    public async Task AConfiguredSingleCreditIsKept()
+    {
+        foreach (var merger in new[] { this.GetMerger(), this.GetRelayMerger(), })
+        {
+            var configuration = merger.Configuration!;
+            configuration.MergerType = MergerConfiguration.Type.Single;
+            configuration.SingleCredit = null;
+            await ((IUnitPreparable)merger).PrepareAsync(this.fixture.Context, TestContext.Current.CancellationToken);
+            Assert.Equal(Credit.Default, configuration.SingleCredit);
+
+            var credit = new CreditIdentity(default, merger.PublicKey, [merger.PublicKey]).ToCredit()!;
+            configuration.SingleCredit = credit;
+            await ((IUnitPreparable)merger).PrepareAsync(this.fixture.Context, TestContext.Current.CancellationToken);
+            Assert.Equal(credit, configuration.SingleCredit);
+
+            configuration.MergerType = MergerConfiguration.Type.Multi;
         }
     }
 

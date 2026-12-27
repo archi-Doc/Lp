@@ -70,7 +70,7 @@ public partial class Merger : MergerBase, IUnitPreparable, IUnitExecutable
 
         if (this.Configuration.MergerType == MergerConfiguration.Type.Single)
         {// Single credit
-            this.Configuration.SingleCredit = Credit.Default;
+            this.Configuration.SingleCredit ??= Credit.Default;
         }
         else
         {// Multi credit
