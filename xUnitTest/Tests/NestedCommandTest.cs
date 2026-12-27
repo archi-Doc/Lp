@@ -6,6 +6,7 @@ using Lp;
 using Lp.Subcommands;
 using Microsoft.Extensions.DependencyInjection;
 using SimpleCommandLine;
+using Tinyhand;
 using Xunit;
 
 namespace xUnitTest;
@@ -28,6 +29,7 @@ public sealed class NestedCommandTest : IDisposable
             var group = context.GetCommandGroup(typeof(Session));
             group.AddCommand(typeof(WaitCommand));
             group.AddCommand(typeof(PrintCommand));
+            group.AddCommand(typeof(FailCommand));
         }).Build().Context;
         this.stack = this.context.ServiceProvider.GetRequiredService<ExecutionStack>();
     }
@@ -51,13 +53,35 @@ public sealed class NestedCommandTest : IDisposable
         Assert.DoesNotContain(PrintCommand.Text, this.ui.Lines);
     }
 
-    private async Task Run(Action action)
-    {// The action is executed while the first command waits.
-        var lines = new Queue<string>(["wait", "print", "exit"]);
+    [Fact]
+    public async Task AMistakeOrAFailureIsShownAndDoesNotEndTheApplication()
+    {
+        await this.Run([string.Empty, "unknown", "print", "fail"], () => true, () => { });
+        Assert.Equal(2, this.ui.Lines.Count(x => x == "Invalid subcommand."));
+        Assert.Contains(PrintCommand.Text, this.ui.Lines);
+        Assert.Contains(this.ui.Lines, x => x.Contains(FailCommand.Text));
+        Assert.True(this.context.ExecutionRoot.CanContinue);
+    }
+
+    [Fact]
+    public async Task ATerminationAtThePromptEndsOnlyTheSession()
+    {
+        this.ui.WaitsForCancellation = true;
+        await this.Run(["print"], () => this.ui.InputTokens.Count == 2, () => this.stack.LastCore!.SendSignal(ExecutionSignal.Terminate));
+        Assert.Contains(HashedString.Get(Hashed.Dialog.Exit), this.ui.Lines);
+        Assert.True(this.context.ExecutionRoot.CanContinue);
+    }
+
+    private Task Run(Action action) // The action is executed while the first command waits.
+        => this.Run(["wait", "print", "exit"], () => this.ui.Lines.Contains(WaitCommand.Text), action);
+
+    private async Task Run(string[] commands, Func<bool> condition, Action action)
+    {
+        var lines = new Queue<string>(commands);
         this.ui.LineSource = () => lines.TryDequeue(out var line) ? line : null;
         using var group = new ExecutionGroup(this.context.ExecutionRoot);
         var task = this.context.ServiceProvider.GetRequiredService<Session>().MainAsync(group.CancellationToken);
-        await Polling.WaitFor(() => this.ui.Lines.Contains(WaitCommand.Text));
+        await Polling.WaitFor(condition);
         action();
         await task.WaitAsync(TimeSpan.FromSeconds(20), TestContext.Current.CancellationToken);
     }
@@ -85,5 +109,14 @@ public sealed class NestedCommandTest : IDisposable
 
         public async Task Execute(string[] args, CancellationToken cancellationToken)
             => userInterfaceService.WriteLine(Text);
+    }
+
+    [SimpleCommand("fail")]
+    private sealed class FailCommand : ISimpleCommand
+    {
+        public const string Text = "The reason of the failure";
+
+        public async Task Execute(string[] args, CancellationToken cancellationToken)
+            => throw new InvalidOperationException(Text);
     }
 }
