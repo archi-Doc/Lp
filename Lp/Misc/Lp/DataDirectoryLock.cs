@@ -30,9 +30,12 @@ public sealed class DataDirectoryLock : IDisposable
     /// <exception cref="UnauthorizedAccessException">The directory is not writable.</exception>
     public static DataDirectoryLock? TryCreate(string dataDirectory)
     {
+        // On Windows, a second write access is also refused if the file can be read, and backup programs would stop at a file that they cannot read.
+        // On Unix, .NET takes the exclusive lock only for FileShare.None, and the lock does not affect these programs.
+        var share = OperatingSystem.IsWindows() ? FileShare.Read : FileShare.None;
         try
         {
-            return new(new FileStream(Path.Combine(dataDirectory, Filename), FileMode.OpenOrCreate, FileAccess.ReadWrite, FileShare.None));
+            return new(new FileStream(Path.Combine(dataDirectory, Filename), FileMode.OpenOrCreate, FileAccess.ReadWrite, share));
         }
         catch (IOException e) when (e.HResult is SharingViolation or LinuxWouldBlock or MacWouldBlock)
         {
