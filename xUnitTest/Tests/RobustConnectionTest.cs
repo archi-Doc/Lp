@@ -55,6 +55,20 @@ public class RobustConnectionTest : IClassFixture<LpNetworkFixture>
     }
 
     [Fact]
+    public async Task TheFirstConnectionIsNotSuppressed()
+    {
+        using var robustConnection = this.Create(async x => true);
+        robustConnection.DurationToSuppressReconnection = Mics.GetSystem() + Mics.FromHours(1); // Longer than the time since the computer was started.
+        Assert.NotNull(await robustConnection.Get());
+
+        robustConnection.Dispose();
+        Assert.Null(await robustConnection.Get());
+
+        robustConnection.DurationToSuppressReconnection = long.MaxValue;
+        Assert.Null(await robustConnection.Get());
+    }
+
+    [Fact]
     public async Task AConnectionThatIsNotAuthenticatedIsClosed()
     {
         ClientConnection? rejected = default;

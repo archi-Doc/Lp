@@ -61,7 +61,7 @@ public sealed class RobustConnection : IDisposable
     private readonly AuthenticationDelegate? authenticationDelegate;
     private readonly SemaphoreLock semaphore = new();
     private ClientConnection? connection;
-    private long lastConnectionMics;
+    private long? lastConnectionMics;
 
     #endregion
 
@@ -120,7 +120,8 @@ public sealed class RobustConnection : IDisposable
 
             // Suppress frequent reconnection.
             var currentSystemMics = Mics.GetSystem();
-            if (currentSystemMics < this.lastConnectionMics + this.DurationToSuppressReconnection)
+            if (this.lastConnectionMics is { } lastMics &&
+                currentSystemMics - lastMics < this.DurationToSuppressReconnection)
             {
                 return default;
             }
