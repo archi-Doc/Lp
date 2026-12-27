@@ -110,6 +110,61 @@ public class DomainControlTest : IClassFixture<LpFixture>
     }
 
     [Fact]
+    public async Task AStoredDomainIsKeptIfItsSeedKeyIsMissingAtTheStartup()
+    {// The authority can be added again.
+        var assignment = TestDomain.Create("lost-key", SeedKey.NewSignature(), "missing-authority");
+        var hash = assignment.GetDomainHash();
+        this.domainControl.AddDomainInternal(assignment, SeedKey.NewSignature());
+        Assert.True(this.bigMachine.DomainMachine.TryGet(hash, out var machine));
+        Assert.True(machine.Terminate()); // After a restart, only the data exists.
+
+        await this.domainControl.Prepare(this.fixture.Context);
+        Assert.Same(assignment, this.domainControl.GetDomainData(hash)?.DomainAssignment);
+        Assert.False(this.bigMachine.DomainMachine.TryGet(hash, out _));
+        var log = await this.fixture.ReadLog();
+        Assert.Contains(HashedString.Get(Hashed.Domain.FailedToRetrieveSeedKey, "lost-key"), log);
+        Assert.DoesNotContain(HashedString.Get(Hashed.Domain.Added, "lost-key"), log);
+
+        Assert.True(this.domainControl.TryRemoveDomain(hash));
+    }
+
+    [Fact]
+    public async Task OnlyTheNodeWithTheKeyOfThePrimaryMergerIsTheRoot()
+    {
+        var seedKey = SeedKey.NewSignature();
+        foreach (var x in new[] { null, SeedKey.NewSignature(), seedKey, })
+        {
+            var assignment = TestDomain.Create("root", seedKey, x?.UnsafeToString() ?? string.Empty);
+            Assert.Equal(T3csResult.Success, await this.domainControl.AddDomain(assignment, cancellationToken: TestContext.Current.CancellationToken));
+            var domainData = this.domainControl.GetDomainData(assignment.GetDomainHash())!;
+            domainData.DetermineRole();
+            Assert.Equal(x == seedKey, domainData.Role == DomainRole.Root);
+        }
+
+        Assert.True(this.domainControl.TryRemoveDomain("root"));
+    }
+
+    [Fact]
+    public void TheListContainsTheNameOfEveryDomain()
+    {
+        var ui = new ScriptedUserInterfaceService();
+        var domainControl = ActivatorUtilities.CreateInstance<DomainControl>(this.fixture.ServiceProvider, ui); // Has its own domains.
+        domainControl.ListDomain();
+        Assert.Empty(ui.Lines);
+
+        string[] names = ["list-1", "list-2"];
+        foreach (var x in names)
+        {
+            domainControl.AddDomainInternal(TestDomain.Create(x, SeedKey.NewSignature(), string.Empty), default);
+        }
+
+        domainControl.ListDomain();
+        Assert.Equal(names.Length, ui.Lines.Count);
+        Assert.All(names, x => Assert.Single(ui.Lines, y => y.Contains(x)));
+        Assert.All(names, x => Assert.True(domainControl.TryRemoveDomain(x)));
+    }
+
+    [Fact]
     public async Task ADomainWithAnInvalidCertificateIsReportedAndRemovedAtTheStartup()
     {
         var seedKey = SeedKey.NewSignature();
