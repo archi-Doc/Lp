@@ -32,27 +32,24 @@ public partial class Batch
                 return;
             }
 
-            if (commands is not null)
+            foreach (var x in commands)
             {
-                foreach (var x in commands)
+                if (!string.IsNullOrEmpty(x))
                 {
-                    if (!string.IsNullOrEmpty(x))
-                    {
-                        this.userInterfaceService.WriteLine(x);
-                    }
+                    this.userInterfaceService.WriteLine(x);
                 }
-
-                foreach (var x in commands)
-                {
-                    if (!string.IsNullOrEmpty(x))
-                    {
-                        this.userInterfaceService.EnqueueLine(x);
-                    }
-                }
-
-                // this.userInterfaceService.WriteLine($">> {x}");
-                // this.lpUnit.Subcommand(x);
             }
+
+            foreach (var x in commands)
+            {
+                if (!string.IsNullOrEmpty(x))
+                {
+                    this.userInterfaceService.EnqueueLine(x);
+                }
+            }
+
+            // this.userInterfaceService.WriteLine($">> {x}");
+            // this.lpUnit.Subcommand(x);
         }
     }
 }
