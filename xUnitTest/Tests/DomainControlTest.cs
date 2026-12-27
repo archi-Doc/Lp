@@ -91,6 +91,24 @@ public class DomainControlTest : IClassFixture<LpFixture>
         Assert.Contains(message, await this.fixture.ReadLog());
     }
 
+    [Fact]
+    public async Task AStoredDomainWithoutACodeGetsItsMachineAtTheStartup()
+    {// This node does not have the key of the domain.
+        var assignment = TestDomain.Create("no-code", SeedKey.NewSignature(), string.Empty);
+        var hash = assignment.GetDomainHash();
+        Assert.Equal(T3csResult.Success, await this.domainControl.AddDomain(assignment, cancellationToken: TestContext.Current.CancellationToken));
+        Assert.True(this.bigMachine.DomainMachine.TryGet(hash, out var machine));
+        Assert.True(machine.Terminate()); // After a restart, only the data exists.
+
+        await this.domainControl.Prepare(this.fixture.Context);
+        Assert.True(this.bigMachine.DomainMachine.TryGet(hash, out _));
+        var log = await this.fixture.ReadLog();
+        Assert.DoesNotContain(HashedString.Get(Hashed.Domain.FailedToRetrieveSeedKey, "no-code"), log);
+        Assert.Contains(HashedString.Get(Hashed.Domain.Added, "no-code"), log);
+
+        Assert.True(this.domainControl.TryRemoveDomain(hash));
+    }
+
     private static DomainAssignment CreateAssignment(string name, SeedKey seedKey, string code)
     {
         var publicKey = seedKey.GetSignaturePublicKey();

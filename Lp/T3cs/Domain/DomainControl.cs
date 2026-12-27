@@ -77,11 +77,15 @@ public partial class DomainControl
                 continue;
             }
 
-            var seedKey = await this.lpService.GetSeedKeyForStartup(domainAssignment.Code).ConfigureAwait(false);
-            if (seedKey is null)
+            SeedKey? seedKey = default;
+            if (!string.IsNullOrEmpty(domainAssignment.Code))
             {
-                this.logger.GetWriter(LogLevel.Error)?.Write(Hashed.Domain.FailedToRetrieveSeedKey, domainAssignment.Name);
-                continue;
+                seedKey = await this.lpService.GetSeedKeyForStartup(domainAssignment.Code).ConfigureAwait(false);
+                if (seedKey is null)
+                {
+                    this.logger.GetWriter(LogLevel.Error)?.Write(Hashed.Domain.FailedToRetrieveSeedKey, domainAssignment.Name);
+                    continue;
+                }
             }
 
             this.AddDomainInternal(domainAssignment, seedKey);
