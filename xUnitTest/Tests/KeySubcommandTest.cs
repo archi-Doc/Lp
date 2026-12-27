@@ -54,6 +54,47 @@ public class KeySubcommandTest : IClassFixture<LpFixture>
     }
 
     [Fact]
+    public async Task AMasterKeyRestoresItsKeys()
+    {
+        var log = await this.fixture.ReadLog(async () =>
+        {
+            var lines = await NewMasterKey(null);
+            Assert.True(MasterKey.TryParseWhole(lines[0], out var masterKey));
+            Assert.Equal(lines.Skip(1), await NewMasterKey($" {lines[0]} ")); // The specified key is not repeated.
+            Assert.NotEqual(lines[0], (await NewMasterKey(null))[0]);
+
+            var kinds = Enum.GetValues<MasterKey.Kind>();
+            Assert.Equal(1 + (3 * kinds.Length), lines.Length);
+            for (var i = 0; i < kinds.Length; i++)
+            {// The name, the phrase and the secret key
+                Assert.Equal($"{kinds[i]} key:", lines[1 + (3 * i)]);
+                var seedKey = masterKey.CreateSeedKey(kinds[i]).SeedKey;
+                Assert.Equal(seedKey.UnsafeToString(), lines[3 + (3 * i)]);
+                Assert.Equal(seedKey, SeedKey.New(Seedphrase.TryGetSeed(lines[2 + (3 * i)])!, seedKey.KeyOrientation));
+            }
+        });
+        Assert.EndsWith($"[INF {nameof(NewMasterKeySubcommand)}] New master key", log);
+        Assert.Equal(3, log.Split('\n').Length); // No secret is logged.
+
+        async Task<string[]> NewMasterKey(string? seed)
+        {
+            var ui = new ScriptedUserInterfaceService();
+            await ActivatorUtilities.CreateInstance<NewMasterKeySubcommand>(this.fixture.ServiceProvider, ui).Execute(new() { Seed = seed, }, [], TestContext.Current.CancellationToken);
+            return ui.Lines.ToArray();
+        }
+    }
+
+    [Fact]
+    public async Task ANewSeedphraseIsValidAndNotLogged()
+    {
+        var ui = new ScriptedUserInterfaceService();
+        await ActivatorUtilities.CreateInstance<NewSeedphraseSubcommand>(this.fixture.ServiceProvider, ui).Execute([], TestContext.Current.CancellationToken);
+        var phrase = Assert.Single(ui.Lines);
+        Assert.NotNull(Seedphrase.TryGetSeed(phrase));
+        Assert.DoesNotContain(phrase, await this.fixture.ReadLog());
+    }
+
+    [Fact]
     public async Task TheTemplateDoesNotLogThePrivateKey()
     {// The code is copied to create new commands.
         var seedKey = SeedKey.NewSignature();
