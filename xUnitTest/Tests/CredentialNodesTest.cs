@@ -56,6 +56,11 @@ public class CredentialNodesTest
 
             Assert.True(nodes.TryAdd(CreateEvidence(merger2)));
             Assert.True(nodes.CheckAuthorization(new Credit(default, [key1, key2])));
+            foreach (var x in new[] { key1, key2, })
+            {
+                Assert.True(nodes.TryGet(x, out var evidence));
+                Assert.Equal(x, evidence.CredentialKey);
+            }
         }
         finally
         {
@@ -247,6 +252,19 @@ public class CredentialNodesTest
         Assert.Equal([newer], links.ToArray());
         Assert.False(links.TryAdd(older));
         Assert.Equal([newer], links.ToArray());
+    }
+
+    [Fact]
+    public void TheLinkageOfEachLinkerIsFound()
+    {
+        var links = new CredentialLinks();
+        SeedKey[] linkers = [SeedKey.NewSignature(), SeedKey.NewSignature()];
+        Assert.All(linkers, x => Assert.True(links.TryAdd(CreateLinkage(x))));
+        foreach (var x in linkers)
+        {
+            Assert.True(links.TryGet(x.GetSignaturePublicKey(), out var linkage));
+            Assert.Equal(x.GetSignaturePublicKey(), linkage.LinkerPublicKey);
+        }
     }
 
     [Theory]

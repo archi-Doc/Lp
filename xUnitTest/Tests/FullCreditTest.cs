@@ -30,6 +30,8 @@ public class FullCreditTest
         var credit = new Credit(default, [publicKey]);
         var source = new Value(publicKey, 1, credit);
         var destination = new Value(publicKey, 2, credit);
+        var otherSide = new TestLinkageProof(publicKey, destination);
+        Assert.True(key.TrySign(otherSide, 60));
 
         var ownerData = new OwnerData();
         ownerData.Initialize(publicKey);
@@ -56,8 +58,8 @@ public class FullCreditTest
         AccountableLinkage CreateLinkage(EvolProof proof)
         {
             var linkedMics = Mics.GetCorrected() + proof.DestinationValue.Point; // Unique
-            var evidence1 = new ContractableEvidence(true, proof, proof, linkedMics, linkedMics + Mics.FromSeconds(60));
-            var evidence2 = new ContractableEvidence(false, proof, proof, linkedMics, linkedMics + Mics.FromSeconds(60));
+            var evidence1 = new ContractableEvidence(true, proof, otherSide, linkedMics, linkedMics + Mics.FromSeconds(60));
+            var evidence2 = new ContractableEvidence(false, proof, otherSide, linkedMics, linkedMics + Mics.FromSeconds(60));
             Assert.True(key.TrySign(evidence1));
             Assert.True(key.TrySign(evidence2));
             Assert.True(AccountableLinkage.TryCreate(evidence1, evidence2, out var linkage));
