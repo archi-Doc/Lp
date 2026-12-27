@@ -33,8 +33,21 @@ public class PunchSubcommand : ISimpleCommand<PunchOptions>
             }
         }*/
 
-        NetAddress.TryParse(options.RelayNode, out var relayAddress);
-        this.netUnit.NetTerminal.TryCreateEndpoint(ref relayAddress, EndpointResolution.PreferIpv6, out var relayEndpoint);
+        NetEndpoint relayEndpoint = default;
+        if (!string.IsNullOrEmpty(options.RelayNode))
+        {// Without a valid relay, the destination would answer directly.
+            if (!NetAddress.TryParse(this.logger, options.RelayNode, out var relayAddress))
+            {
+                return;
+            }
+
+            if (!this.netUnit.NetTerminal.TryCreateEndpoint(ref relayAddress, EndpointResolution.PreferIpv6, out relayEndpoint))
+            {
+                this.logger.GetWriter(LogLevel.Error)?.Write(Hashed.Error.InvalidAddress, relayAddress);
+                return;
+            }
+        }
+
         if (!this.netUnit.NetStats.TryGetOwnNetNode(out var ownNode))
         {
             this.logger.GetWriter(LogLevel.Error)?.Write(Hashed.Error.NoOwnAddress);
