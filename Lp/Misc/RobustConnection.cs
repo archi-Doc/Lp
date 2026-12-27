@@ -5,19 +5,20 @@ using Netsphere.Crypto;
 namespace Netsphere;
 
 /// <summary>
-/// Represents a robust connection that manages client connections with optional authentication.
+/// Keeps one connection to a node. If it has been closed, <see cref="Get"/> connects and authenticates again.<br/>
+/// All methods can be called from several threads.
 /// </summary>
 public sealed class RobustConnection : IDisposable
 {
     /// <summary>
-    /// Delegate for authenticating a client connection.
+    /// Authenticates a new connection before <see cref="Get"/> returns it.
     /// </summary>
-    /// <param name="connection">The client connection to authenticate.</param>
-    /// <returns>A task that represents the asynchronous operation. The task result is true if authentication succeeds; otherwise, false.</returns>
+    /// <param name="connection">The new connection.</param>
+    /// <returns><see langword="true"/> if the authentication succeeded. Otherwise, the connection is closed, and <see cref="Get"/> returns <see langword="null"/>.</returns>
     public delegate Task<bool> AuthenticationDelegate(ClientConnection connection);
 
     /// <summary>
-    /// Factory class for creating instances of <see cref="RobustConnection"/>.
+    /// Creates instances of <see cref="RobustConnection"/>.
     /// </summary>
     public class Factory
     {
@@ -33,7 +34,7 @@ public sealed class RobustConnection : IDisposable
         }
 
         /// <summary>
-        /// Creates a new instance of <see cref="RobustConnection"/>.
+        /// Creates a <see cref="RobustConnection"/>. It does not connect until <see cref="Get"/> is called.
         /// </summary>
         /// <param name="netNode">The destination node for the connection.</param>
         /// <param name="authenticationDelegate">An optional delegate for authenticating the connection.</param>
@@ -82,11 +83,11 @@ public sealed class RobustConnection : IDisposable
     }
 
     /// <summary>
-    /// Sets the authentication token for a client connection.
+    /// Authenticates a connection with a key, unless it is already authenticated with this key.
     /// </summary>
-    /// <param name="connection">The client connection to set the token for.</param>
-    /// <param name="seedKey">The seed key used to create and sign the authentication token.</param>
-    /// <returns>A task that represents the asynchronous operation. The task result is true if the token was successfully set; otherwise, false.</returns>
+    /// <param name="connection">The connection.</param>
+    /// <param name="seedKey">The key that signs the authentication token.</param>
+    /// <returns><see langword="true"/> if the connection is authenticated with the key.</returns>
     public static async Task<bool> SetAuthenticationToken(ClientConnection connection, SeedKey seedKey)
     {
         var context = connection.GetContext();
@@ -101,9 +102,9 @@ public sealed class RobustConnection : IDisposable
     }
 
     /// <summary>
-    /// Gets an active client connection, creating a new one if necessary.
+    /// Gets the active connection, or connects again. This object owns the connection, so the caller does not dispose it.
     /// </summary>
-    /// <returns>A task that represents the asynchronous operation. The task result is the active <see cref="ClientConnection"/>, or null if the connection could not be established.</returns>
+    /// <returns>The connection, or <see langword="null"/> if the connection or the authentication failed, or if the last attempt ended less than <see cref="DurationToSuppressReconnection"/> ago.</returns>
     public async ValueTask<ClientConnection?> Get()
     {
         var currentConnection = this.connection; // Since it is outside the lock statement, the reference to connection is not safe.

@@ -2,6 +2,9 @@
 
 namespace Lp.Data;
 
+/// <summary>
+/// Gives access to the members of an object by name.
+/// </summary>
 public sealed class VisceralClass
 {
     private VisceralClass()

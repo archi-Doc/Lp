@@ -2,6 +2,9 @@
 
 namespace Lp.Data;
 
+/// <summary>
+/// The settings that remain between runs, stored in the file <see cref="Filename"/>.
+/// </summary>
 [TinyhandObject(ImplicitMemberNameAsKey = true)]
 public partial record LpSettings
 {
@@ -11,6 +14,9 @@ public partial record LpSettings
 
     public ColorClass Color { get; set; } = new();
 
+    /// <summary>
+    /// The console color of each log level.
+    /// </summary>
     [TinyhandObject(ImplicitMemberNameAsKey = true, EnumAsString = true, SkipDefaultValues = false)]
     public partial record ColorClass
     {

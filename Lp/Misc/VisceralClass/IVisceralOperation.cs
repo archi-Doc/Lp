@@ -4,6 +4,11 @@ using System.Diagnostics.CodeAnalysis;
 
 namespace Lp.Data;
 
+/// <summary>
+/// Reads and writes the public fields and properties of an instance by name.<br/>
+/// The methods return false if there is no such member, or if it cannot be read or written with the specified type.
+/// </summary>
+/// <typeparam name="T">The type of the instance.</typeparam>
 public interface IVisceralOperation<T>
 {
     public string[] GetNames();

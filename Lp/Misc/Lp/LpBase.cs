@@ -7,6 +7,10 @@ using Netsphere.Crypto;
 
 namespace Lp;
 
+/// <summary>
+/// The options, the data directory, and the values derived from them.<br/>
+/// The builder calls <see cref="Initialize"/> while the unit is built, so the values are available to all services.
+/// </summary>
 public class LpBase
 {
     public LpBase()

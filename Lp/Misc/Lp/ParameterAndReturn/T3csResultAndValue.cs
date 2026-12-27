@@ -5,7 +5,8 @@ using System.Runtime.CompilerServices;
 namespace Lp;
 
 /// <summary>
-/// Represents a T3CS result and value.
+/// The result of an operation, and the value that it returns.<br/>
+/// The default value is a failure (<see cref="T3csResult.UnknownError"/>). It is also what a remote call returns if the connection fails.
 /// </summary>
 /// <typeparam name="TValue">The type of the value.</typeparam>
 [TinyhandObject]
