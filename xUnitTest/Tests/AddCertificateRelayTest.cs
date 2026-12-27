@@ -80,24 +80,29 @@ public sealed class AddCertificateRelayTest : IClassFixture<LpFixture>, IAsyncLi
     public async Task TheRelaysAreShownOnBothSides()
     {
         var terminal = await this.CreateNode();
-        var relay = await this.CreateNode();
+        var outgoingRelay = await this.CreateNode();
+        var incomingRelay = await this.CreateNode(); // Another node, so that the circuits can be told apart
         var token = TestContext.Current.CancellationToken;
         Assert.Equal(["Relay information", $"Relay control: {nameof(CertificateRelayControl)}"], await ShowCircuit(terminal));
 
-        await this.AddRelay(terminal, relay, false);
-        await this.AddRelay(terminal, relay, true);
-        var lines = await ShowCircuit(terminal);
-        Assert.Equal(2, lines.Count(x => x.Contains($"127.0.0.1:{relay.Port}")));
-        Assert.Contains("Incoming relay circuit (Client): ", lines);
-        Assert.Contains("Outgoing relay circuit (Client): ", lines);
-        Assert.DoesNotContain("Relay exchanges (Server): ", lines);
+        await this.AddRelay(terminal, outgoingRelay, false);
+        await this.AddRelay(terminal, incomingRelay, true);
+        Assert.Collection(
+            (await ShowCircuit(terminal)).Skip(2),
+            x => Assert.Equal("Incoming relay circuit (Client): ", x),
+            x => Assert.Contains($"127.0.0.1:{incomingRelay.Port}", x),
+            x => Assert.Equal("Outgoing relay circuit (Client): ", x),
+            x => Assert.Contains($"127.0.0.1:{outgoingRelay.Port}", x));
 
-        lines = await Show(() => this.Create<ShowIncomingRelaySubcommand>(terminal).Execute([], token));
-        Assert.Contains($"127.0.0.1:{relay.Port}", Assert.Single(lines, x => x.Length > 0)); // Only relays that answer are shown.
+        var lines = await Show(() => this.Create<ShowIncomingRelaySubcommand>(terminal).Execute([], token));
+        Assert.Contains($"127.0.0.1:{incomingRelay.Port}", Assert.Single(lines, x => x.Length > 0)); // Only relays that answer are shown.
 
-        lines = await Show(() => this.Create<ShowRelayExchangeSubcommand>(relay).Execute([], token));
-        Assert.Equal(2, lines.Count(x => x.Contains($"127.0.0.1:{terminal.Port}")));
-        Assert.Contains("Relay exchanges (Server): ", await ShowCircuit(relay));
+        foreach (var relay in new[] { outgoingRelay, incomingRelay, })
+        {
+            lines = await Show(() => this.Create<ShowRelayExchangeSubcommand>(relay).Execute([], token));
+            Assert.Contains($"127.0.0.1:{terminal.Port}", Assert.Single(lines, x => x.Length > 0));
+            Assert.Equal(["Relay exchanges (Server): ", .. lines], (await ShowCircuit(relay)).Skip(2));
+        }
 
         Task<string[]> ShowCircuit(NetTerminal netTerminal)
             => Show(() => this.Create<ShowRelayCircuitSubcommand>(netTerminal, netTerminal.RelayControl).Execute([], token));
