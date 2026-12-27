@@ -312,7 +312,7 @@ public partial class Merger : MergerBase, IUnitPreparable, IUnitExecutable
 
         if (string.IsNullOrEmpty(this.Configuration.Name))
         {
-            this.Configuration.Name = $"{this.netBase.NetOptions.NodeName}{nameSuffix}";
+            this.Configuration.Name = CreateDefaultName(this.netBase.NetOptions.NodeName, nameSuffix);
         }
 
         this.creditData = this.creditDataCrystal.Data;

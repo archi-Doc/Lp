@@ -67,6 +67,14 @@ public class MergerTest : IClassFixture<LpFixture>
         }
     }
 
+    [Theory]
+    [InlineData("", "_M")]
+    [InlineData("Server", "Server_M")]
+    [InlineData("LpTestNodeTok1", "LpTestNodeTok1_M")]
+    [InlineData("LpTestNodeTok12", "LpTestNodeTok1_M")]
+    public void OnlyANodeNameThatIsTooLongIsShortened(string nodeName, string expected)
+        => Assert.Equal(expected, MergerBase.CreateDefaultName(nodeName, "_M"));
+
     private Merger GetMerger()
     {
         var merger = this.fixture.ServiceProvider.GetRequiredService<Merger>();
@@ -87,5 +95,38 @@ public class MergerTest : IClassFixture<LpFixture>
         }
 
         return relayMerger;
+    }
+}
+
+[Collection(LpFixtureCollection.Name)]
+public class MergerNameTest : IClassFixture<MergerNameTest.Fixture>
+{
+    private readonly Fixture fixture;
+
+    public MergerNameTest(Fixture fixture)
+    {
+        this.fixture = fixture;
+    }
+
+    [Fact]
+    public void ALongNodeNameKeepsTheSuffixOfTheRole()
+    {
+        var crystalControl = this.fixture.ServiceProvider.GetRequiredService<CrystalControl>();
+        var merger = this.fixture.ServiceProvider.GetRequiredService<Merger>();
+        merger.Initialize(crystalControl, SeedKey.NewSignature());
+        var relayMerger = this.fixture.ServiceProvider.GetRequiredService<RelayMerger>();
+        relayMerger.Initialize(crystalControl, SeedKey.NewSignature());
+        var linker = this.fixture.ServiceProvider.GetRequiredService<Linker>();
+        linker.Initialize(crystalControl, SeedKey.NewSignature());
+
+        Assert.Equal(["LpTestNodeToky_M", "LpTestNodeTok_RM", "LpTestNodeToky_L"], [merger.GetName(), relayMerger.GetName(), linker.GetName()]);
+    }
+
+    public sealed class Fixture : LpFixture
+    {
+        public Fixture()
+            : base(new() { NodeName = "LpTestNodeTokyo1", })
+        {// As long as a name can be (Alias.MaxAliasLength).
+        }
     }
 }
