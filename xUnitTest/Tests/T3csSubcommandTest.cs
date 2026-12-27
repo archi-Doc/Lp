@@ -65,6 +65,18 @@ public sealed class T3csSubcommandTest : IClassFixture<LpNetworkFixture>, IDispo
     }
 
     [Fact]
+    public async Task TheDomainsAreListed()
+    {
+        var ui = new ScriptedUserInterfaceService();
+        var domainControl = this.Create<DomainControl>(ui); // Its own domains
+        var assignment = TestDomain.Create("listed", this.mergerKey, string.Empty);
+        Assert.Equal(T3csResult.Success, await domainControl.AddDomain(assignment, cancellationToken: TestContext.Current.CancellationToken));
+        await this.Create<ListDomainSubcommand>(domainControl).Execute([], TestContext.Current.CancellationToken);
+        Assert.True(domainControl.TryRemoveDomain(assignment.GetDomainHash()));
+        Assert.Contains("listed", Assert.Single(ui.Lines));
+    }
+
+    [Fact]
     public async Task ACertificateNeedsTheKeyOfAMergerAndTheOwnAddress()
     {
         Assert.Equal([$"NetNode: {this.netStats.GetOwnNetNode()}", HashedString.Get(Hashed.Subcommands.CertificateProofNotCreated)], await NewCertificateProof(SeedKey.NewSignature().UnsafeToString()));
@@ -103,6 +115,16 @@ public sealed class T3csSubcommandTest : IClassFixture<LpNetworkFixture>, IDispo
             await execute(this.Create<TCommand>(ui, lpService));
             Assert.Equal(HashedString.Get(Hashed.Error.NoPrivateKey), Assert.Single(ui.Lines));
         }
+    }
+
+    [Fact]
+    public async Task ACreditIsNotCreatedWithAnotherKeyNamedLikeTheLpKey()
+    {
+        var authorityControl = this.fixture.ServiceProvider.GetRequiredService<AuthorityControl>();
+        Assert.True(authorityControl.NewAuthority(LpConstants.DomainKeyAlias, string.Empty, new Authority(null, AuthorityLifecycle.Application, 0)));
+        var log = await this.fixture.ReadLog(() => this.fixture.Subcommand($"lp-create-credit -Source {this.mergerKey.UnsafeToString()}#1{this.credit}"));
+        Assert.True(authorityControl.RemoveAuthority(LpConstants.DomainKeyAlias));
+        Assert.EndsWith($"[ERR LpCreateCreditSubcommand] {HashedString.Get(Hashed.Authority.KeyMismatch)}", log);
     }
 
     [Fact]
