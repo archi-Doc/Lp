@@ -63,6 +63,31 @@ public class ObjectEqualityTest
         Check(new LinkProof(this.publicKey, this.value), new LinkProof(otherKey, this.value), static (x, y) => x.Equals(y));
     }
 
+    [Fact]
+    public void ProofsOfDifferentTypesAreDifferentObjects()
+    {// Without a signature, the proofs of one owner have the same key and times.
+        var otherKey = SeedKey.NewSignature().GetSignaturePublicKey();
+        Proof[] proofs =
+        [
+            new ValueProof(this.value),
+            new TransferProof(this.value),
+            new PeerProof(this.publicKey),
+            new OrderProof(this.publicKey),
+            new LinkProof(this.publicKey, this.value),
+            new LinkProof(otherKey, this.value),
+            new EvolProof(this.publicKey, this.value, this.value, null),
+            new TestLinkageProof(this.publicKey, this.value),
+        ];
+
+        foreach (var x in proofs)
+        {
+            foreach (var y in proofs)
+            {
+                Assert.Equal(ReferenceEquals(x, y), x.Equals((object)y));
+            }
+        }
+    }
+
     [Theory]
     [MemberData(nameof(ProofKeys))]
     public void ProofsWithoutMembers(ProofKey key)

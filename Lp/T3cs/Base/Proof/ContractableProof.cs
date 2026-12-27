@@ -55,7 +55,7 @@ public abstract partial class ContractableProof : Proof
     }
 
     public override bool Equals(object? obj)
-        => this.Equals(obj as ContractableProof);
+        => obj is ContractableProof other && other.GetType() == this.GetType() && this.Equals(other);
 
     public override int GetHashCode()
         => base.GetHashCode();

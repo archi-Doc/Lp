@@ -204,7 +204,7 @@ public abstract partial class Proof : IEquatable<Proof>, ISignable
     }
 
     public override bool Equals(object? obj)
-        => this.Equals(obj as Proof);
+        => obj is Proof other && other.GetType() == this.GetType() && this.Equals(other);
 
     public override int GetHashCode()
         => HashCode.Combine(this.SignedMics, this.ValiditySeconds); // The time of the signature is enough to distinguish signed proofs.
