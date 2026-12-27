@@ -92,7 +92,7 @@ public class RestartRemoteContainerSubcommand : ISimpleCommand<RestartRemoteCont
 
             var service = connection.GetService<IRemoteControl>();
             result = await service.Restart();
-            this.logger.GetWriter()?.Write($"Restart: {result}");
+            this.logger.GetWriter(result == NetResult.Success ? LogLevel.Information : LogLevel.Error)?.Write($"Restart: {result}");
             if (result != NetResult.Success)
             {
                 return;
@@ -116,9 +116,14 @@ public class RestartRemoteContainerSubcommand : ISimpleCommand<RestartRemoteCont
                     return;
                 }
 
-                if (i == PingRetries - 1 ||
-                    !await Task.TryDelay(interval, cancellationToken))
-                {// No more retries, or canceled
+                if (!cancellationToken.IsCancellationRequested && i == PingRetries - 1)
+                {// No more retries
+                    this.logger.GetWriter(LogLevel.Error)?.Write(Hashed.Error.NoPingFromContainer);
+                    return;
+                }
+
+                if (!await Task.TryDelay(interval, cancellationToken))
+                {// Canceled
                     return;
                 }
 

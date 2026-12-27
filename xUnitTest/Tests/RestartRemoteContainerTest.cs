@@ -69,6 +69,20 @@ public sealed class RestartRemoteContainerTest : IClassFixture<LpNetworkFixture>
     }
 
     [Fact]
+    public async Task AContainerThatDoesNotAnswerIsAnError()
+    {
+        RemoteControlStub.OnRestart = () =>
+        {
+            this.container.Cut();
+            this.fixture.Client.PacketTerminal.RetransmissionTimeoutMics = Mics.FromMilliseconds(10); // Only the pings follow, and nobody answers them.
+        };
+
+        var log = await this.Execute(TestContext.Current.CancellationToken);
+        Assert.Equal(1, RemoteControlStub.RestartCount);
+        Assert.EndsWith($"[ERR {nameof(RestartRemoteContainerSubcommand)}] {HashedString.Get(Hashed.Error.NoPingFromContainer)}", log);
+    }
+
+    [Fact]
     public async Task ACanceledCommandDoesNotRestartTheContainer()
     {
         this.container.Cut();
