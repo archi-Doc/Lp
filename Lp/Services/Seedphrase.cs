@@ -180,7 +180,8 @@ public static class Seedphrase
     }
 
     /// <summary>
-    /// Gets the 32-byte seed (SHA3-256) of a seed phrase that is known to be valid, because <see cref="Create(ReadOnlySpan{ushort})"/> has just returned it.
+    /// Gets the 32-byte seed (SHA3-256) of a seed phrase without checking it.<br/>
+    /// The caller must know that the phrase is valid, because it has checked the phrase or because <see cref="Create(ReadOnlySpan{ushort})"/> has just returned it.
     /// </summary>
     /// <param name="phrase">The seed phrase.</param>
     /// <returns>The seed, which is the same as the one of <see cref="TryGetSeed(string)"/>.</returns>
