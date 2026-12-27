@@ -5,7 +5,7 @@ using Netsphere.Crypto;
 namespace Lp.T3cs;
 
 /// <summary>
-/// Announces the address of a node, to register it in a domain. So far, only commented-out code uses it.<br/>
+/// Announces the address of a node, to register it in a domain. Not used yet.<br/>
 /// Any key can sign it, so it does not prove that the key belongs to the node.
 /// </summary>
 [TinyhandObject]
