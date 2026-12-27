@@ -56,7 +56,7 @@ public class RelayCommand : ISimpleCommand
             var block = netTerminal.OutgoingCircuit.NewAssignRelayBlock();
             var token = new CertificateToken<AssignRelayBlock>(block);
             relayConnection.SignWithSalt(token, seedKey);
-            var r = await relayConnection.SendAndReceive<CertificateToken<AssignRelayBlock>, AssignRelayResponse>(token).ConfigureAwait(false);
+            var r = await relayConnection.SendAndReceive<CertificateToken<AssignRelayBlock>, AssignRelayResponse>(token, cancellationToken: cancellationToken).ConfigureAwait(false);
             if (r.IsFailure || r.Value is null)
             {
                 Console.WriteLine(r.Result.ToString());
@@ -84,7 +84,7 @@ public class RelayCommand : ISimpleCommand
             var block = netTerminal.OutgoingCircuit.NewAssignRelayBlock();
             var token = new CertificateToken<AssignRelayBlock>(block);
             relayConnection.SignWithSalt(token, seedKey);
-            var r = await relayConnection.SendAndReceive<CertificateToken<AssignRelayBlock>, AssignRelayResponse>(token).ConfigureAwait(false);
+            var r = await relayConnection.SendAndReceive<CertificateToken<AssignRelayBlock>, AssignRelayResponse>(token, cancellationToken: cancellationToken).ConfigureAwait(false);
             if (r.IsFailure || r.Value is null)
             {
                 Console.WriteLine(r.Result.ToString());
@@ -97,7 +97,7 @@ public class RelayCommand : ISimpleCommand
             }
 
             var result = await netTerminal.OutgoingCircuit.AddRelay(block, r.Value, relayConnection);
-            await Task.Delay(10);
+            await Task.Delay(10, cancellationToken);
             Console.WriteLine(result.ToString());
             Console.WriteLine($"{netTerminal.OutgoingCircuit.NumberOfRelays} relays");
             Console.WriteLine();

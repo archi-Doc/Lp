@@ -195,7 +195,7 @@ public class RemoteSubcommand : ISimpleCommand<RemoteSubcommand.Options>
             }
 
             this.userInterfaceService.WriteLineError(Hashed.Dialog.Exit);
-            await Task.Delay(LpParameters.ExitDelayMilliseconds);
+            await Task.Delay(LpParameters.ExitDelayMilliseconds, CancellationToken.None); // Also after a cancellation
         }
     }
 }
