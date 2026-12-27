@@ -147,7 +147,11 @@ public sealed partial record class CryptoOwnership : IValidatable, IEquatable<Cr
 
     public bool Validate()
     {
-        if (!this.Credit.Validate())
+        if (!this.Owner.Validate())
+        {
+            return false;
+        }
+        else if (!this.Credit.Validate())
         {
             return false;
         }

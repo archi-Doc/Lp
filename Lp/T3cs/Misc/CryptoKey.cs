@@ -1,6 +1,7 @@
 // Copyright (c) All contributors. All rights reserved. Licensed under the MIT license.
 
 using System.Diagnostics.CodeAnalysis;
+using System.Globalization;
 using System.Runtime.CompilerServices;
 using System.Runtime.InteropServices;
 using Arc.Collections;
@@ -12,7 +13,7 @@ namespace Lp.T3cs;
 #pragma warning disable SA1310 // Field names should not contain underscore
 
 [TinyhandObject]
-public sealed partial record class CryptoKey : IEquatable<CryptoKey>, IStringConvertible<CryptoKey>
+public sealed partial record class CryptoKey : IValidatable, IEquatable<CryptoKey>, IStringConvertible<CryptoKey>
 {// (!raw), (1234!raw), (:encrypted), (1234:encrypted)
     public const int EncryptedDataSize = 32 + 32 + sizeof(uint) + sizeof(uint); // PublicKey, Encrypted, EncryptionSalt, OriginalHash
     public const int SubIdMaxLength = 10;
@@ -62,8 +63,7 @@ public sealed partial record class CryptoKey : IEquatable<CryptoKey>, IStringCon
         var encryptedIndex = source.IndexOf(SeedKeyHelper.PublicKeySeparator);
         if (encryptedIndex > 0)
         {// id:encrypted
-            if (!uint.TryParse(source.Slice(0, encryptedIndex), out subKey) ||
-                !ValidateSubKey(subKey))
+            if (!TryParseSubKey(source.Slice(0, encryptedIndex), out subKey))
             {
                 return false;
             }
@@ -75,8 +75,7 @@ public sealed partial record class CryptoKey : IEquatable<CryptoKey>, IStringCon
         var rawIndex = source.IndexOf(SeedKeyHelper.PublicKeySeparator2);
         if (rawIndex > 0)
         {// id:raw
-            if (!uint.TryParse(source.Slice(0, rawIndex), out subKey) ||
-                !ValidateSubKey(subKey))
+            if (!TryParseSubKey(source.Slice(0, rawIndex), out subKey))
             {
                 return false;
             }
@@ -88,6 +87,13 @@ public sealed partial record class CryptoKey : IEquatable<CryptoKey>, IStringCon
 Failure:
         charsRead = 0;
         return false;
+
+        bool TryParseSubKey(ReadOnlySpan<char> source, out uint subKey)
+        {// Accept only what TryFormat() writes: digits without a sign, a leading zero, or trailing characters.
+            return uint.TryParse(source, NumberStyles.None, CultureInfo.InvariantCulture, out subKey) &&
+                source.Length == BaseHelper.CountDecimalChars(subKey) &&
+                ValidateSubKey(subKey);
+        }
 
         bool TryParseEncrypted(uint subKey, ReadOnlySpan<char> source, [MaybeNullWhen(false)] out CryptoKey? result, IConversionOptions? conversionOptions)
         {
@@ -105,8 +111,9 @@ Failure:
 
         bool TryParseRaw(uint subKey, ReadOnlySpan<char> source, [MaybeNullWhen(false)] out CryptoKey? result, IConversionOptions? conversionOptions)
         {
-            if (!SignaturePublicKey.TryParse(source, out var publicKey, out _, conversionOptions))
-            {
+            if (!SignaturePublicKey.TryParse(source, out var publicKey, out var read, conversionOptions) ||
+                read != source.Length)
+            {// The key must be the whole text before the closing bracket.
                 result = null;
                 return false;
             }
@@ -274,7 +281,7 @@ Failure:
         this.encryptionSalt = salt;
         this.originalHash = (uint)XxHash3Slim.Hash64(originalPublicKeySpan);
 
-        var temporalKey = SeedKey.New(originalSeedKey, new ReadOnlySpan<byte>(&salt, sizeof(uint)));
+        using var temporalKey = SeedKey.New(originalSeedKey, new ReadOnlySpan<byte>(&salt, sizeof(uint)));
         Span<byte> material = stackalloc byte[CryptoBox.SharedSecretSize + sizeof(uint)]; // KeyMaterial + Salt
         temporalKey.DeriveKeyMaterial(mergerPublicKey, material.Slice(0, CryptoBox.SharedSecretSize));
         MemoryMarshal.Write(material.Slice(CryptoBox.SharedSecretSize), salt); // Salt
@@ -318,7 +325,6 @@ Failure:
         this.encryptionSalt = MemoryMarshal.Read<uint>(span);
         span = span.Slice(sizeof(uint));
         this.originalHash = MemoryMarshal.Read<uint>(span);
-        span = span.Slice(sizeof(uint));
     }
 
     public bool TryGetPublicKey(out SignaturePublicKey publicKey)
@@ -350,28 +356,7 @@ Failure:
             return true;
         }
 
-        var publicKey = new EncryptionPublicKey(this.x0, this.x1, this.x2, this.x3);
-        Span<byte> material = stackalloc byte[CryptoBox.SharedSecretSize + sizeof(uint)]; // KeyMaterial + Salt
-        mergerSeedKey.DeriveKeyMaterial(publicKey, material.Slice(0, CryptoBox.SharedSecretSize));
-        MemoryMarshal.Write(material.Slice(CryptoBox.SharedSecretSize), this.encryptionSalt); // Salt
-        Blake3.Get256Span(material, material.Slice(0, Blake3.HashLength));
-
-        Span<byte> plaintext = stackalloc byte[SeedKeyHelper.PublicKeySize];
-        var result = Aegis128L.TryDecrypt(plaintext, this.encrypted, material.Slice(0, Aegis128L.NonceSize), material.Slice(Aegis128L.NonceSize, Aegis128L.KeySize), default, 0);
-        material.Clear();
-
-        if (!result)
-        {
-            return false;
-        }
-
-        if ((uint)XxHash3Slim.Hash64(plaintext) != this.originalHash)
-        {// Original public key hash does not match.
-            return false;
-        }
-
-        this.decrypted = plaintext.ToArray();
-        return true;
+        return this.TryDecryptCore(mergerSeedKey, new(this.x0, this.x1, this.x2, this.x3));
     }
 
     public unsafe bool TryDecrypt(SeedKey originalSeedKey, ref EncryptionPublicKey mergerPublicKey)
@@ -382,40 +367,23 @@ Failure:
         }
 
         var salt = this.encryptionSalt;
-        var temporalKey = SeedKey.New(originalSeedKey, new ReadOnlySpan<byte>(&salt, sizeof(uint)));
-        Span<byte> material = stackalloc byte[CryptoBox.SharedSecretSize + sizeof(uint)]; // KeyMaterial + Salt
-        temporalKey.DeriveKeyMaterial(mergerPublicKey, material.Slice(0, CryptoBox.SharedSecretSize));
-        MemoryMarshal.Write(material.Slice(CryptoBox.SharedSecretSize), salt); // Salt
-        Blake3.Get256Span(material, material.Slice(0, Blake3.HashLength));
-
-        Span<byte> plaintext = stackalloc byte[SeedKeyHelper.PublicKeySize];
-        var result = Aegis128L.TryDecrypt(plaintext, this.encrypted, material.Slice(0, Aegis128L.NonceSize), material.Slice(Aegis128L.NonceSize, Aegis128L.KeySize), default, 0);
-        material.Clear();
-
-        if (!result)
-        {
-            return false;
-        }
-
-        if ((uint)XxHash3Slim.Hash64(plaintext) != this.originalHash)
-        {// Original public key hash does not match.
-            return false;
-        }
-
-        this.decrypted = plaintext.ToArray();
-        return true;
+        using var temporalKey = SeedKey.New(originalSeedKey, new ReadOnlySpan<byte>(&salt, sizeof(uint)));
+        return this.TryDecryptCore(temporalKey, mergerPublicKey);
     }
+
+    /// <summary>
+    /// Checks that a public key is set and that the sub key is valid. The encrypted key is checked only when it is decrypted.
+    /// </summary>
+    /// <returns><see langword="true"/> if this key can identify an owner.</returns>
+    public bool Validate()
+        => this.x0 != 0 && this.ValidateSubKey();
 
     public bool ValidateSubKey()
         => this.subKey == 0 ? true : ValidateSubKey(this.subKey);
 
     public void ClearDecrypted()
-    {
-        if (this.decrypted is not null)
-        {
-            this.decrypted.AsSpan().Clear();
-            this.decrypted = null;
-        }
+    {// Do not overwrite the array: a copy created with a 'with' expression shares it.
+        this.decrypted = null;
     }
 
     public override int GetHashCode()
@@ -482,6 +450,45 @@ Failure:
         return (subId & SubKey_HashMask) == (hash & SubKey_HashMask);
     }
 
+    [TinyhandOnDeserialized]
+    private void OnDeserialized()
+    {// The constructors always create 32 bytes, and the other methods depend on it.
+        if ((this.encrypted is not null && this.encrypted.Length != SeedKeyHelper.PublicKeySize) ||
+            (this.decrypted is not null && this.decrypted.Length != SeedKeyHelper.PublicKeySize))
+        {
+            throw new TinyhandException("The size of the encrypted or decrypted public key is not valid.");
+        }
+    }
+
+    private bool TryDecryptCore(SeedKey seedKey, EncryptionPublicKey publicKey)
+    {
+        Span<byte> material = stackalloc byte[CryptoBox.SharedSecretSize + sizeof(uint)]; // KeyMaterial + Salt
+        if (!seedKey.TryDeriveKeyMaterial(publicKey, material.Slice(0, CryptoBox.SharedSecretSize)))
+        {// Unusable public key.
+            return false;
+        }
+
+        MemoryMarshal.Write(material.Slice(CryptoBox.SharedSecretSize), this.encryptionSalt); // Salt
+        Blake3.Get256Span(material, material.Slice(0, Blake3.HashLength));
+
+        Span<byte> plaintext = stackalloc byte[SeedKeyHelper.PublicKeySize];
+        var result = Aegis128L.TryDecrypt(plaintext, this.encrypted, material.Slice(0, Aegis128L.NonceSize), material.Slice(Aegis128L.NonceSize, Aegis128L.KeySize), default, 0);
+        material.Clear();
+
+        if (!result)
+        {
+            return false;
+        }
+
+        if ((uint)XxHash3Slim.Hash64(plaintext) != this.originalHash)
+        {// Original public key hash does not match.
+            return false;
+        }
+
+        this.decrypted = plaintext.ToArray();
+        return true;
+    }
+
     private void WriteEncryptedSpan(Span<byte> span)
     {
         if (span.Length != EncryptedDataSize ||
@@ -504,7 +511,6 @@ Failure:
         MemoryMarshal.Write(span, this.encryptionSalt);
         span = span.Slice(sizeof(uint));
         MemoryMarshal.Write(span, this.originalHash);
-        span = span.Slice(sizeof(uint));
     }
 }
 
