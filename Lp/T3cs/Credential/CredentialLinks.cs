@@ -46,18 +46,13 @@ public sealed partial class CredentialLinks
         }
     }
 
+    /// <summary>
+    /// Validates and verifies the linkage, and adds it or replaces an older one of the same linker.
+    /// </summary>
+    /// <param name="linkage">The linkage to add.</param>
+    /// <returns><see langword="true"/> if the linkage was added; <see langword="false"/> if it is not valid, not newer than the existing one, or the collection is full.</returns>
     public bool TryAdd(LinkLinkage linkage)
-    {
-        if (!linkage.ValidateAndVerify())
-        {
-            return false;
-        }
-
-        using (this.goshujin.LockObject.EnterScope())
-        {
-            return ((IIntegralityGoshujin)this.goshujin).IntegrateObject(LinkLinkage.Integrality.Default, linkage) == IntegralityResult.Success;
-        }
-    }
+        => LinkLinkage.Integrality.Default.IntegrateObject(this.goshujin, linkage) == IntegralityResult.Success; // Takes the lock, which is not reentrant.
 
     public BytePool.RentedMemory Differentiate(ReadOnlyMemory<byte> memory)
         => LinkLinkage.Integrality.Default.Differentiate(this.goshujin, memory);
@@ -66,10 +61,5 @@ public sealed partial class CredentialLinks
         => LinkLinkage.Integrality.Default.Integrate(this.goshujin, broker);
 
     public LinkLinkage[] ToArray()
-    {
-        using (this.goshujin.LockObject.EnterScope())
-        {
-            return this.goshujin.ToArray();
-        }
-    }
+        => this.goshujin.GetArray();
 }

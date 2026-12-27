@@ -134,6 +134,44 @@ public partial class Linkage
         this.linkerSignature = sign;
     }
 
+    /// <summary>
+    /// Gets the key of the linker that signs this linkage. If both proofs name a linker, it must be the same; a hidden proof names none.
+    /// </summary>
+    /// <param name="linkerPublicKey">The key of the linker, or the default value if the method returns <see langword="false"/>.</param>
+    /// <returns><see langword="true"/> if the proofs name exactly one linker; otherwise, <see langword="false"/>.</returns>
+    internal bool TryGetLinkerPublicKey(out SignaturePublicKey linkerPublicKey)
+    {
+        var p1 = this.Proof1.TryGetLinkerPublicKey(out var publicKey);
+        var p2 = this.Proof2.TryGetLinkerPublicKey(out var publicKey2);
+        if (p1)
+        {
+            if (p2)
+            {
+                if (publicKey.Equals(publicKey2))
+                {
+                    linkerPublicKey = publicKey;
+                    return true;
+                }
+            }
+            else
+            {
+                linkerPublicKey = publicKey;
+                return true;
+            }
+        }
+        else
+        {
+            if (p2)
+            {
+                linkerPublicKey = publicKey2;
+                return true;
+            }
+        }
+
+        linkerPublicKey = default;
+        return false;
+    }
+
     protected static bool TryCreate<TLinkage>(Func<TLinkage> constructor, ContractableEvidence evidence1, ContractableEvidence evidence2, [MaybeNullWhen(false)] out TLinkage linkage)
         where TLinkage : Linkage
     {
@@ -191,6 +229,12 @@ public partial class Linkage
         linkage.MergerSignature21 = evidence2.MergerSignature1;
         linkage.MergerSignature22 = evidence2.MergerSignature2;
 
+        if (!linkage.TryGetLinkerPublicKey(out _))
+        {// No linker can sign it.
+            linkage = default;
+            return false;
+        }
+
         return true;
     }
 
@@ -202,34 +246,6 @@ public partial class Linkage
             return false;
         }
 
-        var p1 = this.Proof1.TryGetLinkerPublicKey(out var publicKey);
-        var p2 = this.Proof2.TryGetLinkerPublicKey(out var publicKey2);
-        if (p1)
-        {
-            if (p2)
-            {
-                if (publicKey.Equals(publicKey2))
-                {
-                    linkerPublicKey = publicKey;
-                    return true;
-                }
-            }
-            else
-            {
-                linkerPublicKey = publicKey;
-                return true;
-            }
-        }
-        else
-        {
-            if (p2)
-            {
-                linkerPublicKey = publicKey2;
-                return true;
-            }
-        }
-
-        linkerPublicKey = default;
-        return false;
+        return this.TryGetLinkerPublicKey(out linkerPublicKey);
     }
 }

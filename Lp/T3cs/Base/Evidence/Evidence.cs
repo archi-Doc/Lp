@@ -32,18 +32,11 @@ public abstract partial class Evidence
     #endregion
 
     public virtual bool Validate(ValidationOption validationOptions)
-        => this.BaseProof.Validate(validationOptions);
+        => this.BaseProof?.Validate(validationOptions) == true; // A received evidence can lack its proof.
 
     public virtual bool ValidateAndVerify(ValidationOption validationOptions = default, int mergerIndex = LpConstants.MaxMergers)
-    {
-        if (!this.BaseProof.TryGetCredit(out _) ||
-            !this.BaseProof.ValidateAndVerify(validationOptions))
-        {
-            return false;
-        }
-
-        return this.ValidateAndVerifyExceptProof(validationOptions, mergerIndex);
-    }
+        => this.ValidateAndVerifyExceptProof(validationOptions, mergerIndex) &&
+        this.BaseProof.ValidateAndVerify(validationOptions);
 
     public bool ValidateAndVerifyExceptProof(ValidationOption validationOptions, int mergerIndex = LpConstants.MaxMergers)
     {

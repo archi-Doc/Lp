@@ -61,18 +61,13 @@ public sealed partial class CredentialNodes
         }
     }
 
+    /// <summary>
+    /// Validates and verifies the evidence, and adds it or replaces an older one with the same key.
+    /// </summary>
+    /// <param name="evidence">The evidence to add.</param>
+    /// <returns><see langword="true"/> if the evidence was added; <see langword="false"/> if it is not valid, not newer than the existing one, or the collection is full.</returns>
     public bool TryAdd(CredentialEvidence evidence)
-    {
-        if (evidence.ValidateAndVerify(default) != true)
-        {
-            return false;
-        }
-
-        using (this.goshujin.LockObject.EnterScope())
-        {
-            return ((IIntegralityGoshujin)this.goshujin).IntegrateObject(CredentialEvidence.Integrality.Default, evidence) == IntegralityResult.Success;
-        }
-    }
+        => CredentialEvidence.Integrality.Default.IntegrateObject(this.goshujin, evidence) == IntegralityResult.Success; // Takes the lock, which is not reentrant.
 
     public BytePool.RentedMemory Differentiate(ReadOnlyMemory<byte> memory)
         => CredentialEvidence.Integrality.Default.Differentiate(this.goshujin, memory);
@@ -81,12 +76,7 @@ public sealed partial class CredentialNodes
         => CredentialEvidence.Integrality.Default.Integrate(this.goshujin, broker);
 
     public CredentialEvidence[] ToArray()
-    {
-        using (this.goshujin.LockObject.EnterScope())
-        {
-            return this.goshujin.ToArray();
-        }
-    }
+        => this.goshujin.GetArray();
 
     internal void Validate()
     {
