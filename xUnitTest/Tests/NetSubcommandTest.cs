@@ -101,7 +101,9 @@ public sealed class NetSubcommandTest : IClassFixture<LpNetworkFixture>, IDispos
         var services = this.fixture.ServiceProvider.GetRequiredService<LpUnit>().NetUnit.Services;
         Assert.True(services.DisableService<IBasalService>());
         try
-        {// The connection succeeds, but the request does not. No other test uses this connection, which remains without the service.
+        {// The connection succeeds, but the request does not. A connection of another test would still have the service, but the command prefers this one, which is open.
+            using var connection = await this.fixture.Client.Connect(this.fixture.ServerNode, Connection.ConnectMode.NoReuse);
+            Assert.NotNull(connection);
             log = await this.GetNodeInformation(this.fixture.ServerNode, ui, this.fixture.Client);
         }
         finally
