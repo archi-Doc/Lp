@@ -1,8 +1,10 @@
 // Copyright (c) All contributors. All rights reserved. Licensed under the MIT license.
 
 using System.Reflection;
+using CrystalData;
 using Lp;
 using Lp.Subcommands;
+using Microsoft.Extensions.DependencyInjection;
 using Netsphere;
 using SimpleCommandLine;
 using Tinyhand;
@@ -14,9 +16,21 @@ namespace xUnitTest;
 [Collection(LpFixtureCollection.Name)]
 public class TestEnvironmentTest
 {
+    private readonly LpFixture fixture;
+
     public TestEnvironmentTest(LpFixture fixture)
     {// The fixture loads the strings.
-        _ = fixture;
+        this.fixture = fixture;
+    }
+
+    [Fact]
+    public void ThePersistentDataIsLoadedFromTheDirectoryOfTheFixture()
+    {// It must not depend on the environment variables of the developer, which may point to real data.
+        Assert.Equal(this.fixture.DataDirectory, this.fixture.ServiceProvider.GetRequiredService<LpBase>().DataDirectory);
+
+        var crystalControl = this.fixture.ServiceProvider.GetRequiredService<CrystalControl>();
+        Assert.True(crystalControl.IsPrepared);
+        Assert.Equal(new LocalDirectoryConfiguration(this.fixture.DataDirectory), crystalControl.Options.GlobalDirectory);
     }
 
     [Fact]

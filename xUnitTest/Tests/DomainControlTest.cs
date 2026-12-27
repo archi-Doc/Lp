@@ -15,24 +15,56 @@ namespace xUnitTest;
 public class DomainControlTest
 {
     private readonly DomainControl domainControl;
+    private readonly BigMachine bigMachine;
 
     public DomainControlTest(LpFixture fixture)
     {
-        // The fixture does not prepare the crystals, so DomainControl is created here. CreditService (a crystal) is not used before a domain is added.
-        this.domainControl = ActivatorUtilities.CreateInstance<DomainControl>(fixture.ServiceProvider, new CreditService(default!));
+        this.domainControl = fixture.ServiceProvider.GetRequiredService<DomainControl>();
+        this.bigMachine = fixture.ServiceProvider.GetRequiredService<BigMachine>();
     }
 
     [Fact]
     public async Task ADomainWithoutItsSeedKeyIsReportedSeparatelyFromInvalidData()
     {// NoData makes the startup skip the domain, while InvalidData terminates it.
-        var publicKey = SeedKey.NewSignature().GetSignaturePublicKey();
-        var value = new Value(publicKey, 1, new Credit(default, [publicKey]));
-        var proof = new CertificateProof(new MergedProof(value), new NetNode());
-        var assignment = new DomainAssignment("test", "missing-authority", proof);
+        var assignment = CreateAssignment("test", SeedKey.NewSignature(), "missing-authority");
 
         Assert.Equal(T3csResult.NoData, await this.domainControl.AddDomain(assignment));
         Assert.Null(this.domainControl.GetDomainData(assignment.GetDomainHash()));
 
         Assert.Equal(T3csResult.InvalidData, await this.domainControl.AddDomain(string.Empty));
+    }
+
+    [Fact]
+    public async Task EachDomainHasItsOwnMachineUntilItIsRemoved()
+    {
+        var seedKey1 = SeedKey.NewSignature();
+        var seedKey2 = SeedKey.NewSignature();
+        var assignment1 = CreateAssignment("domain1", seedKey1, seedKey1.UnsafeToString());
+        var assignment2 = CreateAssignment("domain2", seedKey2, seedKey2.UnsafeToString());
+        var hash1 = assignment1.GetDomainHash();
+        var hash2 = assignment2.GetDomainHash();
+
+        Assert.Equal(T3csResult.Success, await this.domainControl.AddDomain(assignment1));
+        Assert.Equal(T3csResult.Success, await this.domainControl.AddDomain(assignment2));
+        Assert.Same(assignment1, this.domainControl.GetDomainData(hash1)?.DomainAssignment);
+        Assert.Same(assignment2, this.domainControl.GetDomainData(hash2)?.DomainAssignment);
+        Assert.True(this.bigMachine.DomainMachine.TryGet(hash1, out _));
+        Assert.True(this.bigMachine.DomainMachine.TryGet(hash2, out _));
+
+        Assert.True(this.domainControl.TryRemoveDomain("domain1"));
+        Assert.Null(this.domainControl.GetDomainData(hash1));
+        Assert.False(this.bigMachine.DomainMachine.TryGet(hash1, out _));
+        Assert.True(this.bigMachine.DomainMachine.TryGet(hash2, out _));
+
+        Assert.True(this.domainControl.TryRemoveDomain(hash2));
+        Assert.False(this.domainControl.TryRemoveDomain(hash2));
+    }
+
+    private static DomainAssignment CreateAssignment(string name, SeedKey seedKey, string code)
+    {
+        var publicKey = seedKey.GetSignaturePublicKey();
+        var value = new Value(publicKey, 1, new Credit(default, [publicKey]));
+        var proof = new CertificateProof(new MergedProof(value), new NetNode());
+        return new DomainAssignment(name, code, proof);
     }
 }

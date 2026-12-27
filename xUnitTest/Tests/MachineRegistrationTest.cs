@@ -1,5 +1,6 @@
 // Copyright (c) All contributors. All rights reserved. Licensed under the MIT license.
 
+using BigMachines;
 using Lp;
 using Microsoft.Extensions.DependencyInjection;
 using Xunit;
@@ -10,17 +11,29 @@ namespace xUnitTest;
 [Collection(LpFixtureCollection.Name)]
 public class MachineRegistrationTest
 {
+    private readonly IServiceProvider serviceProvider;
     private readonly BigMachine bigMachine;
 
     public MachineRegistrationTest(LpFixture fixture)
     {
+        this.serviceProvider = fixture.ServiceProvider;
         this.bigMachine = fixture.ServiceProvider.GetRequiredService<BigMachine>();
+    }
+
+    public static TheoryData<Type> MachineTypes
+        => new(typeof(LpUnit).Assembly.GetTypes().Where(x => x.IsSubclassOf(typeof(Machine)) && !x.IsAbstract));
+
+    [Theory]
+    [MemberData(nameof(MachineTypes))]
+    public void EveryMachineIsRegisteredAsTransient(Type machineType)
+    {// BigMachines creates every machine instance through the service provider, so a singleton registration makes re-creation throw.
+        var machine = this.serviceProvider.GetRequiredService(machineType);
+        Assert.NotSame(machine, this.serviceProvider.GetRequiredService(machineType));
     }
 
     [Fact]
     public void ATerminatedMachineCanBeCreatedAgain()
-    {// BigMachines creates every machine instance through the service provider, so a singleton registration makes re-creation throw.
-        // (The other machines, including DomainMachine with one instance per domain, depend on crystals that the fixture does not prepare.)
+    {
         var machine = this.bigMachine.RelayPeerMachine.GetOrCreate();
         Assert.True(machine.Terminate());
 

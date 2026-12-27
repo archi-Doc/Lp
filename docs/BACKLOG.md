@@ -4,8 +4,8 @@ Known issues that are not fixed yet. Collected from the review reports in [revie
 
 - **Needs decision**: do not fix these without the owner's decision. The fix would define a specification, or change a data format or a network contract.
 - **Ready**: the correct behavior is clear. These can be started without a decision.
-- Before reporting an issue, check that it is not listed here. Add new issues with the next free number; do not reuse numbers.
-- Remove an item in the same unit of work that resolves it. Git keeps the history.
+- Before reporting an issue, check that it is not listed here. Give a new issue the next number that is not used in either file.
+- When an item is resolved, move it to [BACKLOG-DONE.md](BACKLOG-DONE.md) in the same unit of work, so that this file contains only open items.
 
 # Needs decision
 
@@ -49,9 +49,8 @@ The question is described in [SPEC.md](SPEC.md); this table only records the eff
 
 | ID | Issue |
 | --- | --- |
-| B20 | `LpFixture` does not prepare `CrystalControl`, so `DomainControl` and most machines cannot be resolved in unit tests. Fix this first: it makes B21 and many other changes testable. It needs an isolated data directory. |
-| B21 | There are no tests for network connections, `RobustConnection`, `RemoteBenchControl`, `DomainControl` or the machines. |
-| B22 | All tests in the `LpFixture` collection share one vault, and its state accumulates. |
+| B21 | There are no tests for network connections, `RobustConnection`, `RemoteBenchControl` or the behavior of the machines. `DomainControl` is only tested for adding and removing domains. |
+| B22 | All tests in the `LpFixture` collection share one vault and one set of persistent data, and the state accumulates. |
 | B23 | `LpUnit.Product.Run` catches startup exceptions without logging them. |
 | B24 | BigMachines keep running while the data is saved at shutdown. |
 | B25 | `AuthorityControl.GetAuthority` and the `ReadYesNo`/`ReadPassword` extension methods do not accept a `CancellationToken`, so the input remains after Ctrl+Q. |

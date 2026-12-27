@@ -18,7 +18,7 @@
 - Run the related tests while working, and all tests before finishing. Documentation changes need no build.
 - A defect fix adds a regression test that fails before the fix and passes after it. If a test is not possible, say so and describe how the fix was checked.
 - Never weaken a test to make it pass.
-- `LpFixture` does not prepare `CrystalControl`, so `DomainControl` and most machines cannot be resolved in unit tests. Check startup, shutdown and console input by running `LpConsole`.
+- `LpFixture` loads the persistent data in a temporary directory, so services that depend on it (`DomainControl`, the machines) can be resolved in unit tests. It does not start the unit: the network is inactive and the machines do not run. Check startup, shutdown and console input by running `LpConsole`.
 - Report what was verified and what was not.
 
 # Agents
