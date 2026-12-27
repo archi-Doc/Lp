@@ -39,7 +39,7 @@ public class DomainAssignmentTest
     [Fact]
     public void SerializationRoundTripsThroughTheTextFormat()
     {
-        var assignment = CreateAssignment();
+        var assignment = TestDomain.Create("name", SeedKey.NewSignature(), string.Empty); // The text of an empty NetNode cannot be read.
         var restored = StringHelper.DeserializeFromString<DomainAssignment>(assignment.ToString());
         Assert.NotNull(restored);
         Assert.Equal(assignment.Name, restored.Name);

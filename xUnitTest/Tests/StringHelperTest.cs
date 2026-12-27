@@ -126,4 +126,58 @@ public class StringHelperTest
     [Fact]
     public void MalformedTextDeserializesToNullInsteadOfThrowing()
         => Assert.Null(StringHelper.DeserializeFromString<DomainAssignment>("{ this is not tinyhand"));
+
+    [Fact]
+    public void AnIdentityWithAnInvalidValueIsNotReplacedByAnotherIdentity()
+    {
+        var publicKey = SeedKey.NewSignature().GetSignaturePublicKey();
+        var identity = new CreditIdentity(LpConstants.LpIdentifier, publicKey, [publicKey]);
+        var text = StringHelper.SerializeToString(identity);
+        Assert.Equal(identity, StringHelper.DeserializeFromString<CreditIdentity>(text));
+
+        var identifier = LpConstants.LpIdentifier.ToString();
+        Assert.Contains(identifier, text);
+        var last = identifier[^1] == 'A' ? 'B' : 'A';
+        foreach (var x in new[] { identifier[..^1] + last, identifier[..^1], identifier[1..], identifier + "A", "LpId", "x", string.Empty, })
+        {
+            Assert.Null(StringHelper.DeserializeFromString<CreditIdentity>(text.Replace(identifier, x)));
+        }
+
+        foreach (var x in new[] { publicKey.ToString()[..^2] + ")", "LpKey", "x", string.Empty, })
+        {
+            Assert.Null(StringHelper.DeserializeFromString<CreditIdentity>(text.Replace(publicKey.ToString(), x)));
+        }
+
+        // The default identifier has a text of its own.
+        identity = identity with { SourceIdentifier = default };
+        text = StringHelper.SerializeToString(identity);
+        Assert.Contains("\"*\"", text);
+        Assert.Equal(identity, StringHelper.DeserializeFromString<CreditIdentity>(text));
+    }
+
+    [Fact]
+    public void ProofsRoundTripThroughTheText()
+    {
+        var seedKey = SeedKey.NewSignature();
+        var publicKey = seedKey.GetSignaturePublicKey();
+        var identity = new CreditIdentity(default, publicKey, [publicKey, publicKey]);
+        var value = new Value(publicKey, 1, identity.ToCredit()!);
+        foreach (var linker in new[] { publicKey, default })
+        {
+            foreach (var destination in new Identity?[] { identity, null })
+            {
+                var proof = new EvolProof(linker, value, value, destination);
+                Check(proof);
+                Assert.True(seedKey.TrySign(proof, 60));
+                Check(proof);
+            }
+        }
+
+        static void Check(EvolProof proof)
+        {
+            var restored = StringHelper.DeserializeFromString<EvolProof>(StringHelper.SerializeToString(proof));
+            Assert.NotNull(restored);
+            Assert.True(new Contract(proof).Equals(new Contract(restored)));
+        }
+    }
 }
