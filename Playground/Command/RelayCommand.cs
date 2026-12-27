@@ -65,8 +65,8 @@ public class RelayCommand : ISimpleCommand
                 return;
             }
             else if (r.Value.Result != RelayResult.Success)
-            {
-                Console.WriteLine(r.Result.ToString());
+            {// r.Result is Success here, so show the relay result.
+                Console.WriteLine(r.Value.Result.ToString());
                 return;
             }
 
@@ -93,8 +93,8 @@ public class RelayCommand : ISimpleCommand
                 return;
             }
             else if (r.Value.Result != RelayResult.Success)
-            {
-                Console.WriteLine(r.Result.ToString());
+            {// r.Result is Success here, so show the relay result.
+                Console.WriteLine(r.Value.Result.ToString());
                 return;
             }
 
