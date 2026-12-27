@@ -20,7 +20,7 @@ public partial class MergedProof : Proof
     }
 
     public override SignaturePublicKey GetSignatureKey()
-        => this.Value.Credit.GetMerger(this.MergerIndex);
+        => this.Value?.Credit.GetMerger(this.MergerIndex) ?? default;
 
     public override bool TryGetCredit([MaybeNullWhen(false)] out Credit credit)
     {

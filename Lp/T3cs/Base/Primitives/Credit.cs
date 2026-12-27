@@ -13,7 +13,11 @@ public sealed partial class Credit : IValidatable, IEquatable<Credit>, IStringCo
 {
     public static readonly Credit Default = Credit.UnsafeConstructor();
     public static readonly Credit Max = new Credit(MaxHelper.Identifier, MaxHelper.Merger);
-    public static readonly int MaxBinarySize;
+
+    /// <summary>
+    /// The number of bytes of the largest serialized credit (<see cref="Max"/>).
+    /// </summary>
+    public static readonly int MaxBinarySize = TinyhandSerializer.SerializeObject(Max).Length; // After Max: the initializers run in this order.
 
     public static bool TryCreate(Identifier identifier, SignaturePublicKey[] mergers, [MaybeNullWhen(false)] out Credit credit)
     {
@@ -50,18 +54,8 @@ public sealed partial class Credit : IValidatable, IEquatable<Credit>, IStringCo
             return false;
         }
 
-        var obj = new Credit(creditIdentity.GetIdentifier(), creditIdentity.Mergers);
-
-        if (obj.Validate())
-        {
-            credit = obj;
-            return true;
-        }
-        else
-        {
-            credit = default;
-            return false;
-        }
+        credit = new(creditIdentity.GetIdentifier(), creditIdentity.Mergers); // The validated mergers are all that Validate() checks.
+        return true;
     }
 
     #region IStringConvertible
@@ -70,14 +64,15 @@ public sealed partial class Credit : IValidatable, IEquatable<Credit>, IStringCo
     {// @Originator/Merger1+Merger2
         result = default;
         charsRead = 0;
-        var span = source.Trim();
+        var span = source.TrimEnd();
+        var initialLength = span.Length; // charsRead includes the leading white-space.
+        span = span.TrimStart();
 
         if (span.Length < 1 || span[0] != LpConstants.CreditSymbol)
         {// @
             return false;
         }
 
-        var initialLength = span.Length;
         span = span.Slice(1);
         if (!Identifier.TryParse(span, out var identifier, out var originatorRead, conversionOptions))
         {// Identifier
@@ -171,7 +166,6 @@ public sealed partial class Credit : IValidatable, IEquatable<Credit>, IStringCo
         var span = destination;
         span[0] = LpConstants.CreditSymbol;
         span = span.Slice(1);
-        charsWritten += 1;
 
         if (!this.Identifier.TryFormat(span, out var w, conversionOptions))
         {
@@ -179,7 +173,6 @@ public sealed partial class Credit : IValidatable, IEquatable<Credit>, IStringCo
         }
 
         span = span.Slice(w);
-        charsWritten += w;
 
         /*span[0] = StandardSymbol;
         span = span.Slice(1);
@@ -190,38 +183,12 @@ public sealed partial class Credit : IValidatable, IEquatable<Credit>, IStringCo
 
         span = span.Slice(w);*/
 
-        var isFirst = true;
-        foreach (var x in this.Mergers)
+        if (!TryFormatMergers(this.Mergers, span, out var mergersWritten, conversionOptions))
         {
-            if (span.IsEmpty)
-            {
-                charsWritten = 0;
-                return false;
-            }
-
-            if (isFirst)
-            {
-                isFirst = false;
-                span[0] = LpConstants.MergerSymbol;
-                span = span.Slice(1);
-                charsWritten += 1;
-            }
-            else
-            {
-                span[0] = LpConstants.MergerSeparatorSymbol;
-                span = span.Slice(1);
-                charsWritten += 1;
-            }
-
-            if (!x.TryFormat(span, out w, conversionOptions))
-            {
-                return false;
-            }
-
-            span = span.Slice(w);
-            charsWritten += w;
+            return false;
         }
 
+        charsWritten = 1 + w + mergersWritten;
         return true;
     }
 
@@ -238,16 +205,16 @@ public sealed partial class Credit : IValidatable, IEquatable<Credit>, IStringCo
         this.Mergers = mergers;
     }
 
+    /// <summary>
+    /// Gets the merger at the specified index.
+    /// </summary>
+    /// <param name="index">The index of the merger.</param>
+    /// <returns>The merger. If the index is out of range, <see cref="PrimaryMerger"/>, which is the default key for a credit without mergers.</returns>
     public SignaturePublicKey GetMerger(byte index)
-        => index >= this.Mergers.Length ? this.Mergers[0] : this.Mergers[index];
+        => index < this.Mergers.Length ? this.Mergers[index] : this.PrimaryMerger;
 
     public bool Validate()
     {
-        if (this.Mergers == null)
-        {
-            return false;
-        }
-
         var count = this.Mergers.Length; // MaxMergersCode
         if (count == 1)
         {
@@ -329,6 +296,9 @@ public sealed partial class Credit : IValidatable, IEquatable<Credit>, IStringCo
         return true;
     }
 
+    public override bool Equals(object? obj)
+        => this.Equals(obj as Credit);
+
     public override int GetHashCode()
     {
         // MaxMergersCode
@@ -355,4 +325,48 @@ public sealed partial class Credit : IValidatable, IEquatable<Credit>, IStringCo
     public override string ToString() => this.ConvertToString();
 
     public string ToString(IConversionOptions? conversionOptions) => this.ConvertToString(conversionOptions);
+
+    /// <summary>
+    /// Writes the mergers of a credit (/Merger1+Merger2).
+    /// </summary>
+    /// <param name="mergers">The mergers. The text is empty if there is none.</param>
+    /// <param name="destination">The destination.</param>
+    /// <param name="charsWritten">The number of characters written, or 0 if the method fails.</param>
+    /// <param name="conversionOptions">The options for the public keys.</param>
+    /// <returns><see langword="false"/> if the destination is too short.</returns>
+    internal static bool TryFormatMergers(ReadOnlySpan<SignaturePublicKey> mergers, Span<char> destination, out int charsWritten, IConversionOptions? conversionOptions)
+    {
+        charsWritten = 0;
+        var span = destination;
+        var isFirst = true;
+        foreach (var x in mergers)
+        {
+            if (span.IsEmpty)
+            {
+                return false;
+            }
+
+            if (isFirst)
+            {
+                isFirst = false;
+                span[0] = LpConstants.MergerSymbol;
+                span = span.Slice(1);
+            }
+            else
+            {
+                span[0] = LpConstants.MergerSeparatorSymbol;
+                span = span.Slice(1);
+            }
+
+            if (!x.TryFormat(span, out var w, conversionOptions))
+            {
+                return false;
+            }
+
+            span = span.Slice(w);
+        }
+
+        charsWritten = destination.Length - span.Length;
+        return true;
+    }
 }

@@ -27,9 +27,7 @@ public sealed partial class OwnerToken : ISignAndVerify, IEquatable<OwnerToken>,
         token.SignedMics = MaxHelper.Int64;
         token.Salt = MaxHelper.UInt64;
         token.Credit = Credit.Max;
-        var rentMemory = TinyhandSerializer.SerializeObjectToRentMemory(token);
-        MaxStringLength = FastBase64Url.GetEncodedLength(rentMemory.Length) + 10;
-        rentMemory.Return();
+        MaxStringLength = TokenHelper.CalculateMaxStringLength(token);
     }
 
     public static OwnerToken CreateAndSign(SeedKey seedKey, Connection connection, Credit? credit)
@@ -88,8 +86,15 @@ public sealed partial class OwnerToken : ISignAndVerify, IEquatable<OwnerToken>,
         return this.PublicKey.Equals(other.PublicKey) &&
             this.Signature.AsSpan().SequenceEqual(other.Signature) &&
             this.SignedMics == other.SignedMics &&
-            this.Salt == other.Salt;
+            this.Salt == other.Salt &&
+            EqualityComparer<Credit?>.Default.Equals(this.Credit, other.Credit);
     }
+
+    public override bool Equals(object? obj)
+        => this.Equals(obj as OwnerToken);
+
+    public override int GetHashCode()
+        => HashCode.Combine(this.PublicKey, this.SignedMics, this.Salt);
 
     public override string ToString()
         => TokenHelper.ToBase64(this, Identifier);

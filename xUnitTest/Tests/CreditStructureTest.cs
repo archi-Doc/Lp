@@ -3,7 +3,9 @@
 using Arc;
 using Lp;
 using Lp.T3cs;
+using Netsphere;
 using Netsphere.Crypto;
+using Tinyhand;
 using Xunit;
 
 namespace xUnitTest;
@@ -30,6 +32,19 @@ public class CreditStructureTest
         Assert.Equal(0, Credit.Default.MergerCount);
         Assert.False(Credit.Default.Validate());
         Assert.Equal(default, Credit.Default.PrimaryMerger);
+        Assert.Equal(default, Credit.Default.GetMerger(0));
+        Assert.Equal(default, Credit.Default.GetMerger(byte.MaxValue));
+    }
+
+    [Fact]
+    public void TheMaximumBinarySizeIsTheSizeOfTheLargestCredit()
+    {
+        Assert.NotEqual(0, Credit.MaxBinarySize);
+        Assert.Equal(TinyhandSerializer.SerializeObject(Credit.Max).Length, Credit.MaxBinarySize);
+
+        var keys = Enumerable.Range(0, LpConstants.MaxMergers).Select(_ => SeedKey.NewSignature().GetSignaturePublicKey()).ToArray();
+        var credit = new CreditIdentity(default, keys[0], keys).ToCredit();
+        Assert.InRange(TinyhandSerializer.SerializeObject(credit).Length, 1, Credit.MaxBinarySize);
     }
 
     [Fact]
@@ -107,6 +122,7 @@ public class CreditStructureTest
         var text = credit.ToString();
         Assert.True(length >= text.Length);
         Assert.False(credit.TryFormat(new char[text.Length - 1], out written));
+        Assert.Equal(0, written);
     }
 
     [Theory]
@@ -128,6 +144,7 @@ public class CreditStructureTest
         Assert.True(credit.Equals(new Credit(default, [key1])));
         Assert.False(credit.Equals(new Credit(default, [key2])));
         Assert.False(credit.Equals(new Credit(default, [key1, key2])));
+        Assert.False(credit.Equals(new CreditIdentity(default, key2, [key1]).ToCredit())); // The same merger, but another identifier.
     }
 
     [Fact]
@@ -142,6 +159,43 @@ public class CreditStructureTest
         Assert.True(identity.Validate());
         Assert.NotNull(identity.ToCredit());
         Assert.Null(new CreditIdentity(default, key, []).ToCredit());
+    }
+
+    [Fact]
+    public void CreditIdentitiesAreComparedByContent()
+    {
+        var key1 = SeedKey.NewSignature().GetSignaturePublicKey();
+        var key2 = SeedKey.NewSignature().GetSignaturePublicKey();
+        var identity = new CreditIdentity(LpConstants.LpIdentifier, key1, [key1, key2]);
+
+        foreach (var x in new[]
+        {
+            new CreditIdentity(LpConstants.LpIdentifier, key1, [key1, key2]),
+            TinyhandSerializer.CloneObject(identity)!,
+            TinyhandSerializer.Deserialize<CreditIdentity>(TinyhandSerializer.Serialize(identity))!,
+        })
+        {
+            Assert.True(identity == x);
+            Assert.True(identity.Equals(x));
+            Assert.True(((Identity)identity).Equals(x));
+            Assert.True(identity.Equals((object)x));
+            Assert.Equal(identity.GetHashCode(), x.GetHashCode());
+            Assert.Equal(identity.GetIdentifier(), x.GetIdentifier());
+        }
+
+        foreach (var x in new[]
+        {
+            new CreditIdentity(default, key1, [key1, key2]),
+            new CreditIdentity(LpConstants.LpIdentifier, key2, [key1, key2]),
+            new CreditIdentity(LpConstants.LpIdentifier, key1, [key2, key1]),
+            new CreditIdentity(LpConstants.LpIdentifier, key1, [key1]),
+            new CreditIdentity(LpConstants.LpIdentifier, key1, []),
+        })
+        {
+            Assert.True(identity != x);
+            Assert.False(identity.Equals((object)x));
+            Assert.NotEqual(identity.GetIdentifier(), x.GetIdentifier());
+        }
     }
 
     [Fact]

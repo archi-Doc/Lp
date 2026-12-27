@@ -77,6 +77,19 @@ public class ProofEqualityTest
     }
 
     [Fact]
+    public void MergedProofsWithoutAMergerAreComparedWithoutThrowing()
+    {
+        var publicKey = SeedKey.NewSignature().GetSignaturePublicKey();
+        var bin = TinyhandSerializer.Serialize(new MergedProof(new Value(publicKey, 1, Credit.Default)));
+        var proof = TinyhandSerializer.Deserialize<MergedProof>(bin)!;
+        var copy = TinyhandSerializer.Deserialize<MergedProof>(bin)!;
+
+        Assert.Equal(default, proof.GetSignatureKey());
+        Assert.True(proof.Equals(copy));
+        Assert.False(proof.ValidateAndVerify());
+    }
+
+    [Fact]
     public void OwnerTokenEqualityComparesSignatureContent()
     {
         var token = OwnerToken.UnsafeConstructor();
@@ -99,6 +112,57 @@ public class ProofEqualityTest
 
         other.Signature = [1, 2];
         Assert.False(token.Equals(other));
+    }
+
+    [Fact]
+    public void OwnerTokenEqualityIncludesTheCredit()
+    {
+        var publicKey = SeedKey.NewSignature().GetSignaturePublicKey();
+        var token = Create(1);
+        Assert.False(token.Equals(Create(2)));
+        Assert.False(token.Equals(Create(0)));
+        Assert.False(Create(0).Equals(token));
+        Assert.True(Create(0).Equals(Create(0)));
+
+        var copy = TinyhandSerializer.Deserialize<OwnerToken>(TinyhandSerializer.Serialize(token))!;
+        Assert.NotSame(token.Credit, copy.Credit);
+        Assert.True(token.Equals(copy));
+
+        OwnerToken Create(int mergerCount)
+        {
+            var token = OwnerToken.UnsafeConstructor();
+            token.PublicKey = publicKey;
+            token.Signature = [1, 2, 3];
+            token.SignedMics = 123;
+            token.Salt = 456;
+            if (mergerCount > 0)
+            {
+                typeof(OwnerToken).GetProperty(nameof(OwnerToken.Credit))!.SetValue(token, new Credit(default, Enumerable.Repeat(publicKey, mergerCount).ToArray()));
+            }
+
+            return token;
+        }
+    }
+
+    [Fact]
+    public void TheMaximumStringLengthIsTheLengthOfTheLongestOwnerToken()
+    {
+        var token = OwnerToken.UnsafeConstructor();
+        token.PublicKey = MaxHelper.SignaturePublicKey;
+        token.Signature = MaxHelper.Signature;
+        token.SignedMics = MaxHelper.Int64;
+        token.Salt = MaxHelper.UInt64;
+        typeof(OwnerToken).GetProperty(nameof(OwnerToken.Credit))!.SetValue(token, Credit.Max);
+
+        var text = token.ToString();
+        Assert.Equal(OwnerToken.MaxStringLength, text.Length);
+
+        var destination = new char[OwnerToken.MaxStringLength];
+        Assert.True(token.TryFormat(destination, out var written));
+        Assert.Equal(text, new string(destination, 0, written));
+        Assert.True(OwnerToken.TryParse(text, out var parsed, out var read));
+        Assert.Equal(text.Length, read);
+        Assert.True(token.Equals(parsed));
     }
 
     [Fact]

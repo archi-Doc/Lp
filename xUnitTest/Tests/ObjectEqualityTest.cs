@@ -1,0 +1,124 @@
+// Copyright (c) All contributors. All rights reserved. Licensed under the MIT license.
+
+using Lp;
+using Lp.T3cs;
+using Netsphere.Crypto;
+using Tinyhand;
+using Xunit;
+
+namespace xUnitTest;
+
+public class ObjectEqualityTest
+{// Equals(T), Equals(object) and GetHashCode() must agree.
+    private readonly SeedKey seedKey = SeedKey.NewSignature();
+    private readonly SignaturePublicKey publicKey;
+    private readonly Credit credit;
+    private readonly Value value;
+
+    public ObjectEqualityTest()
+    {
+        this.publicKey = this.seedKey.GetSignaturePublicKey();
+        this.credit = new Credit(default, [this.publicKey]);
+        this.value = new Value(this.publicKey, 1, this.credit);
+    }
+
+    public static TheoryData<ProofKey> ProofKeys => new(Enum.GetValues<ProofKey>());
+
+    [Fact]
+    public void Primitives()
+    {
+        Check(this.credit, new Credit(default, [this.publicKey, this.publicKey]));
+        Check(this.value, new Value(this.publicKey, 2, this.credit));
+        Check(new CodeAndCredit("Code", this.credit), new CodeAndCredit("Code2", this.credit));
+
+        var order = new Order();
+        typeof(Order).GetProperty(nameof(Order.Credit))!.SetValue(order, this.credit);
+        Check(order, new Order());
+    }
+
+    [Fact]
+    public void OwnerTokens()
+    {
+        var token = OwnerToken.UnsafeConstructor();
+        token.PublicKey = this.publicKey;
+        token.Signature = [1, 2, 3];
+        token.SignedMics = 123;
+        token.Salt = 456;
+        typeof(OwnerToken).GetProperty(nameof(OwnerToken.Credit))!.SetValue(token, this.credit);
+        Check(token, OwnerToken.UnsafeConstructor());
+    }
+
+    [Fact]
+    public void Proofs()
+    {
+        var peerProof = new PeerProof(this.publicKey);
+        Assert.True(this.seedKey.TrySign(peerProof, 60));
+        Check(peerProof, new PeerProof(this.publicKey), static (x, y) => x.Equals(y));
+
+        var linkProof = this.CreateLinkProof();
+        Check(linkProof, new LinkProof(this.publicKey, this.value), static (x, y) => x.Equals(y));
+
+        // The linker is compared, too.
+        var otherKey = SeedKey.NewSignature().GetSignaturePublicKey();
+        Check(new LinkProof(this.publicKey, this.value), new LinkProof(otherKey, this.value), static (x, y) => x.Equals(y));
+    }
+
+    [Theory]
+    [MemberData(nameof(ProofKeys))]
+    public void ProofsWithoutMembers(ProofKey key)
+    {// A received proof may lack each of its members, or contain nil instead (the copy in Check).
+        var proof = TinyhandSerializer.Deserialize<Proof>([0x81, (byte)key, 0x90])!; // { key: [] }
+        Assert.Equal(default, proof.GetSignatureKey());
+        Assert.True(proof.Equals((object)proof));
+        Check(proof, new PeerProof(this.publicKey), static (x, y) => x.Equals(y));
+    }
+
+    [Fact]
+    public void Contracts()
+    {
+        var contract = new Contract(this.CreateLinkProof(), 1, 2);
+        Check(contract, new Contract(contract.Proof, 1, 3));
+        Check(contract.StripProof(), contract);
+        Check(default(Contract), contract);
+        Check(new Contract(LinkProof.UnsafeConstructor(), 1, 2), contract);
+    }
+
+    [Fact]
+    public void ADomainAssignmentEqualsItsCopy()
+    {
+        var assignment = TestDomain.Create("name", this.seedKey, "code");
+        Check(assignment, TestDomain.Create("name", SeedKey.NewSignature(), "code"));
+
+        var empty = StringHelper.DeserializeFromString<DomainAssignment>("{}")!; // The certificate has no members.
+        Check(empty, assignment);
+        Check(empty with { CertificateProof = new(MergedProof.UnsafeConstructor(), null!) }, assignment);
+    }
+
+    private static void Check<T>(T value, T other)
+        where T : IEquatable<T>
+        => Check(value, other, static (x, y) => x.Equals(y));
+
+    private static void Check<T>(T value, T other, Func<T, T, bool> equals)
+        where T : notnull
+    {
+        var copy = TinyhandSerializer.Deserialize<T>(TinyhandSerializer.Serialize(value))!;
+        Assert.True(equals(value, copy));
+        Assert.True(value.Equals((object)copy));
+        Assert.Equal(value.GetHashCode(), copy.GetHashCode());
+        Assert.Contains(copy, new HashSet<T> { value });
+
+        Assert.False(equals(value, other));
+        Assert.False(value.Equals((object)other));
+        Assert.DoesNotContain(other, new HashSet<T> { value });
+
+        Assert.False(value.Equals((object?)null));
+        Assert.False(value.Equals(new object()));
+    }
+
+    private LinkProof CreateLinkProof()
+    {
+        var proof = new LinkProof(this.publicKey, this.value);
+        Assert.True(this.seedKey.TrySign(proof, 60));
+        return proof;
+    }
+}

@@ -69,6 +69,25 @@ public class ProofValidationTest
         Assert.False(new ContractSignerProbe(value, signer).Validate(ValidationOption.IgnoreSignatureBeforeSigning));
     }
 
+    [Theory]
+    [InlineData(0)]
+    [InlineData(1)]
+    [InlineData(-1)]
+    public void ProofsWithoutAValueHaveASignatureKeyAndAreEqual(int signer)
+    {// A missing value has no owner and no mergers.
+        var key = signer == 0 ? default : LpConstants.LpPublicKey;
+        Check(new SignerProbe(null!, signer), new SignerProbe(null!, signer), key);
+        Check(new ContractSignerProbe(null!, signer), new ContractSignerProbe(null!, signer), key);
+        Check(new ContractValueProbe(null!), new ContractValueProbe(null!), default);
+
+        static void Check(Proof proof, Proof other, SignaturePublicKey key)
+        {
+            Assert.Equal(key, proof.GetSignatureKey());
+            Assert.True(proof.Equals(other));
+            Assert.True(proof.Equals((object)other));
+        }
+    }
+
     [Fact]
     public void MergedProofRejectsMissingMergerAndInvalidValue()
     {
@@ -151,6 +170,15 @@ public class ProofValidationTest
         }
 
         public override PermittedSigner PermittedSigner => PermittedSigner.Merger | PermittedSigner.LpKey;
+    }
+
+    private sealed class ContractValueProbe : ContractableProofWithValue
+    {
+        public ContractValueProbe(Value value)
+            : base(default, value)
+        {
+            this.ValiditySeconds = 60;
+        }
     }
 
     private sealed class MergedProbe : MergedProof

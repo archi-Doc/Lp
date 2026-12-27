@@ -26,7 +26,7 @@ public partial class EvolProof : ContractableProof
         this.DestinationIdentity = destinationIdentity;
     }
 
-    public override SignaturePublicKey GetSignatureKey() => this.SourceValue.Owner;
+    public override SignaturePublicKey GetSignatureKey() => this.SourceValue?.Owner ?? default;
 
     public override bool Validate(ValidationOption validationOptions)
     {

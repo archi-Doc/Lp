@@ -8,6 +8,11 @@ namespace Lp;
 
 public static class StringHelper
 {
+    private static readonly TinyhandSerializerOptions DeserializeOptions = TinyhandSerializerOptions.ConvertToStrictString with
+    {// By default, a value that cannot be parsed is replaced by the default value.
+        Security = TinyhandSerializerOptions.ConvertToStrictString.Security.WithValidateStringValues(true),
+    };
+
     public static (char[] Rent, int Length) AppendPrefix(ReadOnlySpan<char> prefix, ReadOnlySpan<char> message)
     {
         if (message.IsEmpty)
@@ -48,11 +53,17 @@ public static class StringHelper
         return TinyhandSerializer.SerializeToString<T>(value, TinyhandSerializerOptions.ConvertToStrictString);
     }
 
+    /// <summary>
+    /// Reads an object from the text that <see cref="SerializeToString{T}(T)"/> writes.
+    /// </summary>
+    /// <typeparam name="T">The type of the object.</typeparam>
+    /// <param name="utf16">The text.</param>
+    /// <returns>The object, or the default value if the text, or a value in it such as a key or an identifier, is invalid.</returns>
     public static T? DeserializeFromString<T>(string utf16)
     {
         try
         {
-            return TinyhandSerializer.DeserializeFromString<T>(utf16, TinyhandSerializerOptions.ConvertToStrictString);
+            return TinyhandSerializer.DeserializeFromString<T>(utf16, DeserializeOptions);
         }
         catch
         {
@@ -78,36 +89,8 @@ public static class StringHelper
         }
 
         Span<char> buffer = stackalloc char[Credit.MaxStringLength];
-        var span = buffer;
-
-        var written = 0;
-        var isFirst = true;
-        foreach (var x in mergers)
-        {
-            if (isFirst)
-            {
-                isFirst = false;
-                span[0] = LpConstants.MergerSymbol;
-                span = span.Slice(1);
-                written += 1;
-            }
-            else
-            {
-                span[0] = LpConstants.MergerSeparatorSymbol;
-                span = span.Slice(1);
-                written += 1;
-            }
-
-            if (!x.TryFormat(span, out var w, conversionOptions))
-            {
-                return string.Empty;
-            }
-
-            span = span.Slice(w);
-            written += w;
-        }
-
-        return buffer.Slice(0, written).ToString();
+        Credit.TryFormatMergers(mergers, buffer, out var written, conversionOptions);
+        return buffer.Slice(0, written).ToString(); // Empty if the conversion failed.
     }
 
     /// <summary>
