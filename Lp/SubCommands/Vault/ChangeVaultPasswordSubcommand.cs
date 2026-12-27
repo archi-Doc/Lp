@@ -42,6 +42,7 @@ public class ChangeVaultPasswordSubcommand : ISimpleCommand
         }
 
         this.vaultControl.Root.SetPassword(result.Text);
+        await this.vaultControl.SaveAsync();
         this.logger.GetWriter(LogLevel.Warning)?.Write(Hashed.Dialog.Password.Changed);
     }
 

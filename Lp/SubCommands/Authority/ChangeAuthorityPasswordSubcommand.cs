@@ -9,11 +9,12 @@ namespace Lp.Subcommands.AuthorityCommand;
 [SimpleCommand("change-authority-password")]
 public class ChangeAuthorityPasswordSubcommand : ISimpleCommand<AuthoritySubcommandNameOptions>
 {
-    public ChangeAuthorityPasswordSubcommand(ILogger<ChangeAuthorityPasswordSubcommand> logger, IUserInterfaceService userInterfaceService, AuthorityControl authorityControl)
+    public ChangeAuthorityPasswordSubcommand(ILogger<ChangeAuthorityPasswordSubcommand> logger, IUserInterfaceService userInterfaceService, AuthorityControl authorityControl, VaultControl vaultControl)
     {
         this.logger = logger;
         this.userInterfaceService = userInterfaceService;
         this.authorityControl = authorityControl;
+        this.vaultControl = vaultControl;
     }
 
     public async Task Execute(AuthoritySubcommandNameOptions options, string[] args, CancellationToken cancellationToken)
@@ -56,10 +57,12 @@ public class ChangeAuthorityPasswordSubcommand : ISimpleCommand<AuthoritySubcomm
         }
 
         authority.Vault?.SetPassword(result.Text);
+        await this.vaultControl.SaveAsync();
         this.logger.GetWriter(LogLevel.Warning)?.Write(Hashed.Dialog.Password.Changed);
     }
 
     private readonly ILogger logger;
     private readonly AuthorityControl authorityControl;
     private readonly IUserInterfaceService userInterfaceService;
+    private readonly VaultControl vaultControl;
 }

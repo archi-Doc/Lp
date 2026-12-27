@@ -37,7 +37,7 @@ public class NewVaultSubcommand : ISimpleCommand<NewVaultOptions>
 
         if (!string.IsNullOrEmpty(options.SecretKey))
         {// From private key
-            this.ParseAndAddPrivateKey(options);
+            await this.ParseAndAddPrivateKey(options);
             return;
         }
 
@@ -49,7 +49,7 @@ public class NewVaultSubcommand : ISimpleCommand<NewVaultOptions>
                 text = args[0];
             }
 
-            this.AddByteArray(options.Name, Encoding.UTF8.GetBytes(text));
+            await this.AddByteArray(options.Name, Encoding.UTF8.GetBytes(text));
             return;
         }
 
@@ -64,24 +64,24 @@ public class NewVaultSubcommand : ISimpleCommand<NewVaultOptions>
             var key = SeedKey.NewEncryption(seed);
             this.userInterfaceService.WriteLine(key.UnsafeToString());
             this.logger.GetWriter()?.Write(key.GetEncryptionPublicKey().ToString());
-            this.AddObject(options.Name, key);
+            await this.AddObject(options.Name, key);
         }
         else if (options.Kind == VaultKind.SignatureKey)
         {
             var key = SeedKey.NewSignature(seed);
             this.userInterfaceService.WriteLine(key.UnsafeToString());
             this.logger.GetWriter()?.Write(key.GetSignaturePublicKey().ToString());
-            this.AddObject(options.Name, key);
+            await this.AddObject(options.Name, key);
         }
     }
 
-    private void ParseAndAddPrivateKey(NewVaultOptions options)
+    private async Task ParseAndAddPrivateKey(NewVaultOptions options)
     {
         if ((options.Kind == VaultKind.EncryptionKey || options.Kind == VaultKind.SignatureKey) &&
             SeedKey.TryParse(options.SecretKey, out var seedKey))
         {
             this.userInterfaceService.WriteLine(seedKey.UnsafeToString());
-            this.AddObject(options.Name, seedKey);
+            await this.AddObject(options.Name, seedKey);
         }
         else
         {
@@ -89,17 +89,25 @@ public class NewVaultSubcommand : ISimpleCommand<NewVaultOptions>
         }
     }
 
-    private void AddByteArray(string name, byte[] data)
+    private async Task AddByteArray(string name, byte[] data)
     {
-        if (!this.vaultControl.Root.TryAddByteArray(name, data, out _))
+        if (this.vaultControl.Root.TryAddByteArray(name, data, out _))
+        {
+            await this.vaultControl.SaveAsync();
+        }
+        else
         {
             this.logger.GetWriter(LogLevel.Error)?.Write(Hashed.Vault.AlreadyExists, name);
         }
     }
 
-    private void AddObject(string name, ITinyhandSerializable data)
+    private async Task AddObject(string name, ITinyhandSerializable data)
     {
-        if (!this.vaultControl.Root.TryAddObject(name, data, out _))
+        if (this.vaultControl.Root.TryAddObject(name, data, out _))
+        {
+            await this.vaultControl.SaveAsync();
+        }
+        else
         {
             this.logger.GetWriter(LogLevel.Error)?.Write(Hashed.Vault.AlreadyExists, name);
         }

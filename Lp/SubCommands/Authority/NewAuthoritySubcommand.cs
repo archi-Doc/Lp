@@ -8,11 +8,12 @@ namespace Lp.Subcommands.AuthorityCommand;
 [SimpleCommand("new-authority")]
 public class NewAuthoritySubcommand : ISimpleCommand<AuthoritySubcommandNewOptions>
 {
-    public NewAuthoritySubcommand(ILogger<NewAuthoritySubcommand> logger, IUserInterfaceService userInterfaceService, AuthorityControl authorityControl)
+    public NewAuthoritySubcommand(ILogger<NewAuthoritySubcommand> logger, IUserInterfaceService userInterfaceService, AuthorityControl authorityControl, VaultControl vaultControl)
     {
         this.logger = logger;
         this.userInterfaceService = userInterfaceService;
         this.authorityControl = authorityControl;
+        this.vaultControl = vaultControl;
     }
 
     public async Task Execute(AuthoritySubcommandNewOptions options, string[] args, CancellationToken cancellationToken)
@@ -34,6 +35,7 @@ public class NewAuthoritySubcommand : ISimpleCommand<AuthoritySubcommandNewOptio
 
         if (result)
         {// Success
+            await this.vaultControl.SaveAsync();
             this.logger.GetWriter()?.Write(Hashed.Authority.Created, options.Name);
         }
         else
@@ -45,6 +47,7 @@ public class NewAuthoritySubcommand : ISimpleCommand<AuthoritySubcommandNewOptio
     private readonly ILogger logger;
     private readonly IUserInterfaceService userInterfaceService;
     private readonly AuthorityControl authorityControl;
+    private readonly VaultControl vaultControl;
 }
 
 public record AuthoritySubcommandNewOptions

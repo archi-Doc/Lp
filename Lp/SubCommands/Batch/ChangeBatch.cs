@@ -32,6 +32,7 @@ public partial class Batch
 
             var commands = SplitCommands(options.Command);
             this.vaultControl.Root.Add(name, commands);
+            await this.vaultControl.SaveAsync();
             this.logger.GetWriter()?.Write(Hashed.CommandGroup.Set, options.Name);
             ShowCommands(commands, this.userInterfaceService);
         }
