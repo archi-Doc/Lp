@@ -118,6 +118,24 @@ public class RobustConnectionTest : IClassFixture<LpNetworkFixture>
     }
 
     [Fact]
+    public async Task ASuppressedCallDoesNotExtendTheSuppression()
+    {
+        using var robustConnection = this.fixture.CreateRobustConnection(null);
+        robustConnection.DurationToSuppressReconnection = Mics.FromSeconds(1);
+        Assert.NotNull(await robustConnection.Get());
+        robustConnection.Dispose();
+
+        ClientConnection? connection = default;
+        for (var i = 0; i < 100 && connection is null; i++)
+        {// These calls are suppressed until the suppression of the first one ends.
+            await Task.Delay(TimeSpan.FromMilliseconds(100), TestContext.Current.CancellationToken);
+            connection = await robustConnection.Get();
+        }
+
+        Assert.NotNull(connection);
+    }
+
+    [Fact]
     public async Task CallersThatWaitForAFailedAttemptDoNotRepeatIt()
     {
         var attempts = 0;
