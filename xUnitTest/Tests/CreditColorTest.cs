@@ -18,4 +18,30 @@ public class CreditColorTest
         Assert.True(new OwnerFee().Equals((object)new OwnerFee()));
         Assert.True(new OrderFee().Equals((object)new OrderFee()));
     }
+
+    [Fact]
+    public void ColorsWithDifferentFeesAreDifferent()
+    {
+        var color = CreditColor.NewBoard() with { OwnerFee = new OwnerFee(), OrderFee = new OrderFee(), };
+        Assert.NotEqual(color, color with { OwnerFee = null, });
+        Assert.NotEqual(color, color with { OrderFee = null, });
+        foreach (var x in new[] { nameof(OwnerFee.Type), nameof(OwnerFee.ConstantPerMonth), nameof(OwnerFee.RatioPerMonth), })
+        {
+            Assert.NotEqual(color, color with { OwnerFee = Create<OwnerFee>(x), });
+        }
+
+        foreach (var x in new[] { nameof(OrderFee.Type), nameof(OrderFee.ConstantPerOrder), nameof(OrderFee.RatioPerOrder), })
+        {
+            Assert.NotEqual(color, color with { OrderFee = Create<OrderFee>(x), });
+        }
+    }
+
+    private static TFee Create<TFee>(string name)
+        where TFee : class, new()
+    {// The setters are private.
+        var fee = new TFee();
+        var property = typeof(TFee).GetProperty(name)!;
+        property.SetValue(fee, property.PropertyType.IsEnum ? Enum.ToObject(property.PropertyType, 1) : Convert.ChangeType(1, property.PropertyType));
+        return fee;
+    }
 }

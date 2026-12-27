@@ -130,8 +130,36 @@ public class CreditStructureTest
     [InlineData("@")]
     [InlineData("Originator/Merger")]
     [InlineData("@Originator")]
+    [InlineData("@{0}")]
+    [InlineData("@{0}+{1}")]
+    [InlineData("@{0}/x")]
+    [InlineData("@{0}/{1}/{1}")]
+    [InlineData("@{0}/{1}+")]
+    [InlineData("@{0}/{1}+x")]
+    [InlineData("@{0}/{1}+{1}/{1}")]
+    [InlineData("@{0}/{1}+{1}+x")]
+    [InlineData("@{0}/{1}+{1}+{1}+{1}")] // More than LpConstants.MaxMergers
     public void MalformedTextIsRejected(string text)
-        => Assert.False(Credit.TryParse(text, out _, out _));
+    {// {0} is a valid identifier, and {1} is a valid merger.
+        Assert.False(Credit.TryParse(string.Format(text, LpConstants.LpIdentifier, LpConstants.LpPublicKey), out var credit, out _));
+        Assert.Null(credit);
+    }
+
+    [Theory]
+    [InlineData(1)]
+    [InlineData(2)]
+    [InlineData(3)]
+    public void EveryMergerMustBeValid(int mergerCount)
+    {
+        var keys = Enumerable.Repeat(SeedKey.NewSignature().GetSignaturePublicKey(), mergerCount).ToArray();
+        for (var i = 0; i < mergerCount; i++)
+        {
+            Assert.True(new Credit(default, keys).Validate());
+            var invalidKeys = keys.ToArray();
+            invalidKeys[i] = default;
+            Assert.False(new Credit(default, invalidKeys).Validate());
+        }
+    }
 
     [Fact]
     public void EqualityDistinguishesIdentifiersAndMergerLists()

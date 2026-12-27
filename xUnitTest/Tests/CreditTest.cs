@@ -126,6 +126,97 @@ public class CreditTest
         Assert.False(Value.TryParse(text, out _, out _));
     }
 
+    [Theory]
+    [InlineData("{0}#1{1}", true)]
+    [InlineData("{0}#0{1}", true)]
+    [InlineData("{0}#1000000000000000000{1}", true)]
+    [InlineData("{0}#1000000000000000001{1}", false)] // More than LpConstants.MaxPoint
+    [InlineData("{0}#-1{1}", false)]
+    [InlineData("{0}#9223372036854775808{1}", false)] // Overflow
+    [InlineData("{0}#{1}", false)]
+    [InlineData("{0}#x{1}", false)]
+    [InlineData("{0}#1.5{1}", false)]
+    [InlineData("{0}#1", false)]
+    [InlineData("{0}#1@", false)]
+    [InlineData("{0}{1}", false)]
+    [InlineData("#1{1}", false)]
+    public void AValueNeedsAnOwnerAPermittedPointAndACredit(string format, bool expected)
+    {
+        var publicKey = SeedKey.NewSignature().GetSignaturePublicKey();
+        Assert.Equal(expected, Value.TryParse(string.Format(format, publicKey, new Credit(default, [publicKey])), out var value, out _));
+        Assert.Equal(expected, value is not null);
+        Assert.NotEqual(false, value?.Validate());
+    }
+
+    [Theory]
+    [InlineData("")]
+    [InlineData("Code")]
+    [InlineData("Code@")]
+    [InlineData("Code@x")]
+    public void ACodeWithoutACreditIsRejected(string text)
+    {
+        Assert.False(CodeAndCredit.TryParse(text, out var codeAndCredit, out var read));
+        Assert.Null(codeAndCredit);
+        Assert.Equal(0, read);
+    }
+
+    [Fact]
+    public void ACodeCanBeAsLongAsAPrivateKey()
+    {
+        var seedKey = SeedKey.NewSignature();
+        var credit = new Credit(default, [seedKey.GetSignaturePublicKey()]);
+        Assert.True(new CodeAndCredit(seedKey.UnsafeToString(), credit).Validate());
+        Assert.True(new CodeAndCredit(new('a', CodeAndCredit.MaxCodeLength), credit).Validate());
+        Assert.False(new CodeAndCredit(new('a', CodeAndCredit.MaxCodeLength + 1), credit).Validate());
+    }
+
+    [Theory]
+    [InlineData("{0}{1}", true)]
+    [InlineData("{0}", false)]
+    [InlineData("{1}", false)]
+    [InlineData("{0}@x", false)]
+    [InlineData("{0}x{1}", false)]
+    public void AnOwnershipNeedsAKeyAndACredit(string format, bool expected)
+    {
+        var publicKey = SeedKey.NewSignature().GetSignaturePublicKey();
+        Assert.Equal(expected, CryptoOwnership.TryParse(string.Format(format, new CryptoKey(ref publicKey), new Credit(default, [publicKey])), out var ownership, out _));
+        Assert.Equal(expected, ownership is not null);
+    }
+
+    [Fact]
+    public void ATextWithAliasesIsParsedWithTheSameOptions()
+    {
+        var publicKey = SeedKey.NewSignature().GetSignaturePublicKey();
+        var alias = "T" + Guid.NewGuid().ToString("N").Substring(0, 12);
+        var credit = new Credit(LpConstants.LpIdentifier, [publicKey, LpConstants.LpPublicKey, publicKey]);
+        Alias.Instance.Add(alias, publicKey);
+        try
+        {
+            var creditText = $"@{LpConstants.LpAlias}/{alias}+{LpConstants.LpKeyAlias}+{alias}";
+            Check(credit, creditText, credit.ToString(Alias.Instance));
+
+            var codeAndCredit = new CodeAndCredit("Code", credit);
+            Check(codeAndCredit, "Code" + creditText, codeAndCredit.ToString(Alias.Instance));
+
+            var ownership = new CryptoOwnership(new CryptoKey(ref publicKey), credit);
+            Check(ownership.Owner, $"(!{alias})", ownership.Owner.ToString(Alias.Instance));
+            Check(ownership, $"(!{alias}){creditText}", ownership.ToString(Alias.Instance));
+        }
+        finally
+        {
+            Alias.Instance.Remove(publicKey);
+        }
+
+        static void Check<T>(T value, string expected, string text)
+            where T : class, IStringConvertible<T>, IEquatable<T>
+        {
+            Assert.Equal(expected, text);
+            Assert.True(T.TryParse(text, out var parsed, out var read, Alias.Instance));
+            Assert.Equal(text.Length, read);
+            Assert.True(value.Equals(parsed));
+        }
+    }
+
     [Fact]
     public void AValueIsParsedOnlyIfTheWholeOwnerIsValid()
     {
