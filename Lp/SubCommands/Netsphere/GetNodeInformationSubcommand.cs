@@ -8,6 +8,11 @@ namespace Lp.Subcommands;
 [SimpleCommand("get-node-information")]
 public class GetNodeInformationSubcommand : ISimpleCommand
 {
+    /// <summary>
+    /// The maximum length of the text that is shown. The node decides what it sends.
+    /// </summary>
+    public const int MaxTextLength = 256;
+
     public GetNodeInformationSubcommand(ILogger<GetNodeInformationSubcommand> logger, IUserInterfaceService userInterfaceService, NetTerminal netTerminal)
     {
         this.logger = logger;
@@ -39,7 +44,8 @@ public class GetNodeInformationSubcommand : ISimpleCommand
                 return;
             }
 
-            this.userInterfaceService.WriteLine(result);
+            result = result.CleanupInput();
+            this.userInterfaceService.WriteLine(result.Length > MaxTextLength ? result.Substring(0, MaxTextLength) : result);
         }
     }
 

@@ -52,8 +52,8 @@ public class PingSubcommand : ISimpleCommand<PingOptions>
         sw.Stop();
         if (result.Value is not null)
         {
-            this.logger.GetWriter()?.Write($"Received: {result.ToString()} - {sw.ElapsedMilliseconds} ms");
-            this.logger.GetWriter()?.Write(result.Value.ToString());
+            this.logger.GetWriter()?.Write($"Received: {result.ToString().CleanupInput()} - {sw.ElapsedMilliseconds} ms"); // The response contains the name of the other node.
+            this.logger.GetWriter()?.Write(result.Value.ToString().CleanupInput());
 
             if (result.Value.SourceEndpoint.EndPoint is { } endpoint)
             {

@@ -40,7 +40,7 @@ public class InfoCommand : ISimpleCommand
         var response = await service.GetInformation();
         if (response is { } informationResult)
         {
-            this.logger.GetWriter()?.Write(informationResult.MergerName);
+            this.logger.GetWriter()?.Write(informationResult.MergerName.CleanupInput());
         }
         else
         {
