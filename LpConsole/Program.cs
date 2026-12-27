@@ -13,6 +13,9 @@ using SimplePrompt;
 
 namespace LpConsole;
 
+/// <summary>
+/// The console application of Lp. It locks the data directory, so that only one process uses it, and shuts down in the usual order if the window is closed or the process receives a termination signal.
+/// </summary>
 public class Program
 {
     private static readonly TimeSpan CloseTimeout = TimeSpan.FromSeconds(5); // Windows ends the process about 5 seconds after the window is closed.
@@ -85,7 +88,7 @@ public class Program
     }
 
     /// <summary>
-    /// Requests the termination of the unit, and waits until <see cref="Main"/> has saved the data.<br/>
+    /// Requests the termination of the unit, and waits until <see cref="Main"/> has saved the data, but not longer than <see cref="CloseTimeout"/>.<br/>
     /// The system ends the process when the calling handler returns.
     /// </summary>
     private static void TerminateAndWait()
