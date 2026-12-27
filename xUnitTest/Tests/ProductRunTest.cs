@@ -305,7 +305,7 @@ public sealed class ProductRunTest : IDisposable
 
     [Fact]
     public async Task ADomainWithAnIncompleteCertificateDoesNotPreventTheStartup()
-    {
+    {// At present. It is not decided whether an invalid domain of the option stops the startup.
         this.DisableNtp();
         this.options = this.options with { Domain = "{Name=\"incomplete\", CertificateProof={SignedMics=1, ValiditySeconds=60, NetNode=null}}", };
         await this.Run(_ => { });
@@ -454,7 +454,7 @@ public sealed class ProductRunTest : IDisposable
 
     [Fact]
     public async Task ASpecifiedNodeKeyIsSaved()
-    {
+    {// At present. It is not decided whether the key of an option may replace the stored key.
         await this.Prepare(new ScriptedUserInterfaceService()); // Creates another node key.
         var seedKey = SeedKey.NewEncryption();
         this.options.NodeSecretKey = seedKey.UnsafeToString();

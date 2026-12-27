@@ -47,8 +47,8 @@ public class DomainControlTest : IClassFixture<LpFixture>
     {
         var seedKey1 = SeedKey.NewSignature();
         var seedKey2 = SeedKey.NewSignature();
-        var assignment1 = TestDomain.CreateUnsigned("domain1", seedKey1, seedKey1.UnsafeToString());
-        var assignment2 = TestDomain.CreateUnsigned("domain2", seedKey2, seedKey2.UnsafeToString());
+        var assignment1 = TestDomain.Create("domain1", seedKey1, seedKey1.UnsafeToString());
+        var assignment2 = TestDomain.Create("domain2", seedKey2, seedKey2.UnsafeToString());
         var hash1 = assignment1.GetDomainHash();
         var hash2 = assignment2.GetDomainHash();
 
@@ -199,7 +199,7 @@ public class DomainControlTest : IClassFixture<LpFixture>
         var seedKey = SeedKey.NewSignature();
         var assignment = TestDomain.CreateUnsigned("unsigned", seedKey, seedKey.UnsafeToString());
         var hash = assignment.GetDomainHash();
-        Assert.Equal(T3csResult.Success, await this.domainControl.AddDomain(assignment, cancellationToken: TestContext.Current.CancellationToken));
+        this.domainControl.AddDomainInternal(assignment, seedKey); // Like a domain that is already stored. It is not decided whether AddDomain accepts it.
 
         await this.domainControl.Prepare(this.fixture.Context);
         Assert.Null(this.domainControl.GetDomainData(hash));
