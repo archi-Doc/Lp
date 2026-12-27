@@ -13,7 +13,11 @@ public sealed partial class Credit : IValidatable, IEquatable<Credit>, IStringCo
 {
     public static readonly Credit Default = Credit.UnsafeConstructor();
     public static readonly Credit Max = new Credit(MaxHelper.Identifier, MaxHelper.Merger);
-    public static readonly int MaxBinarySize;
+
+    /// <summary>
+    /// The number of bytes of the largest serialized credit (<see cref="Max"/>).
+    /// </summary>
+    public static readonly int MaxBinarySize = TinyhandSerializer.SerializeObject(Max).Length; // After Max: the initializers run in this order.
 
     public static bool TryCreate(Identifier identifier, SignaturePublicKey[] mergers, [MaybeNullWhen(false)] out Credit credit)
     {

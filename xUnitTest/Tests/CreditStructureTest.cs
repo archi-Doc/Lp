@@ -4,6 +4,7 @@ using Arc;
 using Lp;
 using Lp.T3cs;
 using Netsphere.Crypto;
+using Tinyhand;
 using Xunit;
 
 namespace xUnitTest;
@@ -30,6 +31,17 @@ public class CreditStructureTest
         Assert.Equal(0, Credit.Default.MergerCount);
         Assert.False(Credit.Default.Validate());
         Assert.Equal(default, Credit.Default.PrimaryMerger);
+    }
+
+    [Fact]
+    public void TheMaximumBinarySizeIsTheSizeOfTheLargestCredit()
+    {
+        Assert.NotEqual(0, Credit.MaxBinarySize);
+        Assert.Equal(TinyhandSerializer.SerializeObject(Credit.Max).Length, Credit.MaxBinarySize);
+
+        var keys = Enumerable.Range(0, LpConstants.MaxMergers).Select(_ => SeedKey.NewSignature().GetSignaturePublicKey()).ToArray();
+        var credit = new CreditIdentity(default, keys[0], keys).ToCredit();
+        Assert.InRange(TinyhandSerializer.SerializeObject(credit).Length, 1, Credit.MaxBinarySize);
     }
 
     [Fact]
