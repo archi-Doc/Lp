@@ -164,29 +164,19 @@ public class LpService
     /// <returns>A <see cref="ParseResult"/> containing the parsed data.</returns>
     public async Task<ParseResult> ParseAuthorityAndCredit(string source, CancellationToken cancellationToken = default)
     {
-        int read = default;
-        SeedKey? seedKey;
+        SeedKey? seedKey = default;
+        Authority? authority = default;
         Point point = default;
-        Credit? credit;
 
         var memory = source.AsMemory();
         if (memory.Length > 3 && memory.Span.StartsWith(SeedKeyHelper.PrivateKeyBracket))
         {// SeedKey@Identifier/Mergers
-            if (!SeedKey.TryParse(memory.Span, out seedKey, out read, this.conversionOptions))
+            if (!SeedKey.TryParse(memory.Span, out seedKey, out var read, this.conversionOptions))
             {
                 return new(ParseResultCode.InvalidSeedKey);
             }
 
             memory = memory.Slice(read);
-            if (!TryParsePoint())
-            {
-                return new(ParseResultCode.InvalidFormat);
-            }
-
-            if (!Credit.TryParse(memory.Span, out credit, out read, this.conversionOptions))
-            {
-                return new(ParseResultCode.InvalidCredit);
-            }
         }
         else if (memory.Length > 0 && memory.Span[0] != SeedKeyHelper.PublicKeyOpenBracket)
         {// Authority@Ideitifier/Mergers
@@ -197,30 +187,30 @@ public class LpService
             }
 
             var authorityName = memory.Slice(0, index).ToString();
-            var authority = await this.AuthorityControl.GetAuthority(authorityName, null, cancellationToken).ConfigureAwait(false);
+            authority = await this.AuthorityControl.GetAuthority(authorityName, null, cancellationToken).ConfigureAwait(false);
             if (authority is null)
             {
                 return new(ParseResultCode.InvalidAuthority);
             }
 
             memory = memory.Slice(index);
-            if (!TryParsePoint())
-            {
-                return new(ParseResultCode.InvalidFormat);
-            }
-
-            if (!Credit.TryParse(memory.Span, out credit, out read, this.conversionOptions))
-            {
-                return new(ParseResultCode.InvalidCredit);
-            }
-
-            seedKey = authority.GetSeedKey(credit);
         }
         else
         {
             return new(ParseResultCode.InvalidFormat);
         }
 
+        if (!TryParsePoint())
+        {
+            return new(ParseResultCode.InvalidFormat);
+        }
+
+        if (!Credit.TryParse(memory.Span, out var credit, out _, this.conversionOptions))
+        {
+            return new(ParseResultCode.InvalidCredit);
+        }
+
+        seedKey ??= authority?.GetSeedKey(credit);
         return new(ParseResultCode.Success, seedKey, point, credit);
 
         bool TryParsePoint()
