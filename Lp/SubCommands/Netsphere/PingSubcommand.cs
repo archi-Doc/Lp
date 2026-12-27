@@ -29,7 +29,7 @@ public class PingSubcommand : ISimpleCommand<PingOptions>
                 break;
             }
 
-            await this.Ping(address, options);
+            await this.Ping(address, options, cancellationToken);
 
             if (n < options.Count - 1 &&
                 !await Task.TryDelay(TimeSpan.FromSeconds(options.Interval), cancellationToken))
@@ -39,7 +39,7 @@ public class PingSubcommand : ISimpleCommand<PingOptions>
         }
     }
 
-    public async Task Ping(NetAddress address, PingOptions options)
+    public async Task Ping(NetAddress address, PingOptions options, CancellationToken cancellationToken = default)
     {
         this.logger.GetWriter()?.Write($"Ping: {address.ToString()}");
 
@@ -47,13 +47,13 @@ public class PingSubcommand : ISimpleCommand<PingOptions>
 
         var sw = Stopwatch.StartNew();
         var p = new PingPacket("test56789");
-        var result = await packetTerminal.SendAndReceive<PingPacket, PingPacketResponse>(address, p, 0, default, EndpointResolution.NetAddress);
+        var result = await packetTerminal.SendAndReceive<PingPacket, PingPacketResponse>(address, p, 0, cancellationToken, EndpointResolution.NetAddress);
 
         sw.Stop();
         if (result.Value is not null)
         {
-            this.logger.GetWriter()?.Write($"Received: {result.ToString()} - {sw.ElapsedMilliseconds} ms");
-            this.logger.GetWriter()?.Write(result.Value.ToString());
+            this.logger.GetWriter()?.Write($"Received: {result.ToString().CleanupInput()} - {sw.ElapsedMilliseconds} ms"); // The response contains the name of the other node.
+            this.logger.GetWriter()?.Write(result.Value.ToString().CleanupInput());
 
             if (result.Value.SourceEndpoint.EndPoint is { } endpoint)
             {

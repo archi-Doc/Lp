@@ -24,7 +24,10 @@ public class AddNetNodeSubcommand : ISimpleCommand
                 continue;
             }
 
-            this.netStats.NodeControl.TryAddActiveNode(node);
+            if (!this.netStats.NodeControl.TryAddActiveNode(node))
+            {
+                this.logger.GetWriter(LogLevel.Error)?.Write(Hashed.Error.AddNode, node.ToString());
+            }
         }
 
         _ = this.bigMachine.NodeControlMachine.GetOrCreate().RunAsync(); // Immediately run the machine to quickly obtain nodes.

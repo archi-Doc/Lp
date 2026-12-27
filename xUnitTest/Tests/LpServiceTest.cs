@@ -1,5 +1,6 @@
 ﻿// Copyright (c) All contributors. All rights reserved. Licensed under the MIT license.
 
+using System.Net;
 using System.Xml.Linq;
 using Lp;
 using Lp.Services;
@@ -7,6 +8,7 @@ using Lp.T3cs;
 using Microsoft.Extensions.DependencyInjection;
 using Netsphere;
 using Netsphere.Crypto;
+using Tinyhand;
 using Xunit;
 using xUnitTest.Lp;
 
@@ -44,6 +46,36 @@ public class LpServiceTest : IClassFixture<LpFixture>
         }
 
         Assert.Null(service.ResolveMerger(Credit.Default));
+    }
+
+    [Fact]
+    public async Task OnlyAnUnknownAuthorityIsReportedAsNotFound()
+    {
+        var service = this.serviceProvider.GetRequiredService<LpService>();
+        Assert.Equal(LpService.ParseResultCode.InvalidFormat, (await service.ParseAuthorityAndCredit(this.testAuthorityName, TestContext.Current.CancellationToken)).Code); // The credit is missing.
+        Assert.Equal(LpService.ParseResultCode.InvalidAuthority, (await service.ParseAuthorityAndCredit("unknown" + LpConstants.LpCredit, TestContext.Current.CancellationToken)).Code);
+    }
+
+    [Fact]
+    public void EveryFailureOfTheParserHasItsOwnText()
+    {
+        var texts = Enum.GetValues<LpService.ParseResultCode>().Where(x => x != LpService.ParseResultCode.Success).Select(x => HashedString.FromEnum(x)).ToArray();
+        Assert.All(texts, x => Assert.NotEmpty(x));
+        Assert.DoesNotContain(HashedString.NotFoundMessage, texts);
+        Assert.Distinct(texts);
+    }
+
+    [Fact]
+    public async Task AFailedConnectionToAMergerIsNotReportedAsAMissingNetwork()
+    {// The network of the fixture is inactive, so nothing is sent.
+        var ui = new ScriptedUserInterfaceService();
+        var seedKey = SeedKey.NewSignature();
+        var node = new NetNode(new NetAddress(IPAddress.Parse("8.8.8.8"), 50_000), Alternative.PublicKey);
+        var credentialEvidence = new CredentialEvidence(new(seedKey.GetSignaturePublicKey(), CredentialKind.Merger, new MergerState() { NetNode = node, }));
+        var service = ActivatorUtilities.CreateInstance<LpService>(this.serviceProvider, ui);
+        using var result = await service.ConnectAndAuthenticate<IMergerService>(credentialEvidence, seedKey, default, TestContext.Current.CancellationToken);
+        Assert.Equal(NetResult.Timeout, result.Result); // Not NoNetwork: the user would read that there is no network.
+        Assert.Equal(HashedString.Get(Hashed.Error.Connect, node.ToString()), Assert.Single(ui.Lines));
     }
 
     [Fact]

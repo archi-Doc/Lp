@@ -41,6 +41,7 @@ Error=
   NoDirectConnection="Direct network connection through the specified port number is required"
   NoOwnAddress="Own IP address is not determined"
   NoOnlineNode="No online nodes. Please check your internet connection or add a node to connect (add-netnode)"
+  AddNode="'{0}' を追加できませんでした。グローバルなIPv4アドレスとIPv6アドレスの両方が必要です。また、登録済みのノードは追加できず、アクティブなノードが十分にある場合も追加できません"
 
 Vault=
   AlreadyExists="{0} already exists"
@@ -123,3 +124,10 @@ Linker=
 
 Dogma=
   NoLpCredit="Lpクレジットを利用できません。Evolの処理にはマージャー（MergerCode）が必要です"
+
+ParseResultCode=
+  InvalidFormat="形式が正しくありません"
+  InvalidSeedKey="SeedKeyを解析できませんでした"
+  InvalidCredit="クレジットを解析できませんでした"
+  InvalidAuthority="Authorityが見つかりません"
+  AuthorityNotAvailable="Authorityを取得できませんでした"

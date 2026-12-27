@@ -29,9 +29,6 @@ public class LpLogger
         {
             this.Configure(context =>
             {
-                // Loggers (ConsoleAndFileLogger, BackgroundAndFileLogger, ConsoleLogOutput)
-                context.AddSingleton<ConsoleAndFileLogger>();
-
                 // Filters
                 context.AddSingleton<MachineLogFilter>();
                 context.AddSingleton<TemporaryMemoryLogFilter>();
@@ -41,14 +38,15 @@ public class LpLogger
                 context.AddLogOutputResolver(NetUnit.LowLevelLoggerResolver<FileLogOutput<NetsphereLoggerOptions>>);
                 context.AddLogOutputResolver(context =>
                 {
+                    if (context.LogSourceType == typeof(MemoryLogOutput))
+                    {// TemporaryMemoryLogFilter requests the writers of this source.
+                        context.SetOutput<MemoryLogOutput>();
+                        return;
+                    }
+
                     if (context.LogLevel == LogLevel.Debug)
                     {// Debug -> no output
                         // context.SetOutput<FileLogOutput<NetsphereLoggerOptions>>();
-                        if (context.LogOutputType is null)
-                        {
-                            context.SetOutput<EmptyLogOutput>();
-                        }
-
                         return;
                     }
                     else if (context.LogLevel == LogLevel.Information)
@@ -93,7 +91,7 @@ public class LpLogger
                         return;
                     }*/
 
-                    context.SetOutput<ConsoleAndFileLogger>();
+                    context.SetOutput<ConsoleAndFileLogOutput>();
                 });
             });
         }

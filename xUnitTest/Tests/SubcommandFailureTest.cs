@@ -1,5 +1,6 @@
 // Copyright (c) All contributors. All rights reserved. Licensed under the MIT license.
 
+using System.Net;
 using Arc.Unit;
 using Lp;
 using Lp.Services;
@@ -9,6 +10,7 @@ using Lp.T3cs;
 using Microsoft.Extensions.DependencyInjection;
 using Netsphere;
 using Netsphere.Crypto;
+using Netsphere.Stats;
 using Tinyhand;
 using Xunit;
 using xUnitTest.Lp;
@@ -58,6 +60,7 @@ public class SubcommandFailureTest : IClassFixture<LpFixture>
     [InlineData("show-vault nested", "Vault could not get 'nested'")]
     [InlineData("new-token locked", "Could not get authority 'locked'")]
     [InlineData("new-token unknown", "Authority 'unknown' is not found")]
+    [InlineData("lp-create-credit -Source unknown", "[ERR LpCreateCreditSubcommand]")] // The source of the log is the command.
     public async Task AFailedCommandIsLogged(string command, string expected)
     {
         this.fixture.ServiceProvider.GetRequiredService<VaultControl>().Root.AddVault("nested", out _);
@@ -68,6 +71,26 @@ public class SubcommandFailureTest : IClassFixture<LpFixture>
         Assert.DoesNotContain(expected, await this.fixture.ReadLog());
         await this.fixture.ServiceProvider.GetRequiredService<LpUnit>().Subcommand(command, source.Token);
         Assert.Contains(expected, await this.fixture.ReadLog());
+    }
+
+    [Fact]
+    public async Task ANodeThatIsNotAddedIsReported()
+    {
+        var netStats = this.fixture.ServiceProvider.GetRequiredService<NetStats>();
+        var command = ActivatorUtilities.CreateInstance<AddNetNodeSubcommand>(this.fixture.ServiceProvider); // It also runs the machine, but nothing connects to the nodes, because the network is inactive.
+        var node = new NetNode(new NetAddress(IPAddress.Parse("8.8.8.8"), IPAddress.Parse("2001:4860:4860::8888"), 50_000), Alternative.PublicKey).ToString();
+        var ipv4Node = new NetNode(new NetAddress(IPAddress.Parse("8.8.8.8"), 50_000), Alternative.PublicKey).ToString();
+
+        await command.Execute([ipv4Node, node], TestContext.Current.CancellationToken);
+        Assert.Equal(1, netStats.NodeControl.CountActive);
+        var log = await this.fixture.ReadLog();
+        Assert.Contains(HashedString.Get(Hashed.Error.AddNode, ipv4Node), log);
+        Assert.DoesNotContain(HashedString.Get(Hashed.Error.AddNode, node), log);
+
+        await command.Execute([node], TestContext.Current.CancellationToken); // Already known
+        Assert.Equal(1, netStats.NodeControl.CountActive);
+        Assert.Contains(HashedString.Get(Hashed.Error.AddNode, node), await this.fixture.ReadLog());
+        this.fixture.ServiceProvider.GetRequiredService<BigMachine>().NodeControlMachine.GetOrCreate().Terminate();
     }
 
     [Fact]

@@ -1,0 +1,159 @@
+// Copyright (c) All contributors. All rights reserved. Licensed under the MIT license.
+
+using System.Net;
+using System.Net.Sockets;
+using CrystalData;
+using Lp;
+using Lp.Net;
+using Lp.Services;
+using Lp.Subcommands;
+using Lp.Subcommands.MergerClient;
+using Lp.T3cs;
+using Microsoft.Extensions.DependencyInjection;
+using Netsphere;
+using Netsphere.Crypto;
+using Tinyhand;
+using Xunit;
+using xUnitTest.Lp;
+
+namespace xUnitTest;
+
+[Collection(LpFixtureCollection.Name)]
+public sealed class NetSubcommandTest : IClassFixture<LpNetworkFixture>, IDisposable
+{// The commands that send a request to another node
+    private const string UnsafeName = "\u001b[2J\r\nNode"; // An escape sequence could clear the screen, and a line break could imitate another line of the log.
+    private const string SafeName = "[2JNode";
+
+    private readonly LpNetworkFixture fixture;
+    private readonly NetNode clientNode;
+    private readonly UdpClient silentSocket = new(new IPEndPoint(IPAddress.Loopback, 0));
+    private readonly NetNode silentNode; // Never answers.
+    private readonly bool skipValidation = NetAddress.SkipValidation;
+
+    public NetSubcommandTest(LpNetworkFixture fixture)
+    {
+        this.fixture = fixture;
+        this.clientNode = new(new NetAddress(IPAddress.Loopback, (ushort)fixture.Client.Port), fixture.Client.NodePublicKey);
+        this.silentNode = new(new NetAddress(IPAddress.Loopback, (ushort)((IPEndPoint)this.silentSocket.Client.LocalEndPoint!).Port), Alternative.PublicKey);
+        NetAddress.SkipValidation = true; // The commands accept only public addresses, but the nodes use the loopback address.
+    }
+
+    public void Dispose()
+    {
+        NetAddress.SkipValidation = this.skipValidation;
+        this.silentSocket.Dispose();
+    }
+
+    [Fact]
+    public async Task PunchDoesNotIgnoreAnInvalidRelay()
+    {
+        var log = await this.Execute<PunchSubcommand>(x => x.Execute(new() { DestinationNode = this.silentNode.ToString(), RelayNode = "typo", }, [], TestContext.Current.CancellationToken));
+        Assert.Contains("Could not parse: typo", log);
+        Assert.DoesNotContain(HashedString.Get(Hashed.Error.NoOwnAddress), log); // Ends before it needs its own address.
+    }
+
+    [Fact]
+    public async Task ACanceledPingEndsWithoutWaitingForTheResponse()
+    {
+        using var source = new CancellationTokenSource();
+        var log = await this.Execute<PingSubcommand>(x => Cancel(x.Execute(new() { Node = this.silentNode.Address.ToString(), }, [], source.Token), source));
+        Assert.Contains("[ERR PingSubcommand] (Canceled,", log); // Otherwise, the packet times out.
+    }
+
+    [Fact]
+    public async Task ACanceledPunchEndsWithoutWaitingForTheResponse()
+    {
+        var netStats = this.fixture.ServiceProvider.GetRequiredService<LpUnit>().NetUnit.NetStats;
+        netStats.ReportEndpoint(new(IPAddress.Parse("8.8.8.8"), 50_000)); // The own address
+        using var source = new CancellationTokenSource();
+        var log = await this.Execute<PunchSubcommand>(x => Cancel(x.Execute(new() { DestinationNode = this.silentNode.ToString(), }, [], source.Token), source));
+        netStats.Reset();
+        Assert.Contains("[INF PunchSubcommand] (Canceled,", log);
+    }
+
+    [Fact]
+    public async Task ACanceledConnectionToAMergerIsNotAFailure()
+    {
+        var ui = new ScriptedUserInterfaceService();
+        var seedKey = SeedKey.NewSignature();
+        var credentialEvidence = new CredentialEvidence(new(seedKey.GetSignaturePublicKey(), CredentialKind.Merger, new MergerState() { NetNode = this.silentNode, }));
+        var lpService = ActivatorUtilities.CreateInstance<LpService>(this.fixture.ServiceProvider, ui);
+        using var source = new CancellationTokenSource();
+        using var result = await Cancel(lpService.ConnectAndAuthenticate<IMergerService>(credentialEvidence, seedKey, default, source.Token), source);
+        Assert.Equal(NetResult.Canceled, result.Result);
+        Assert.Empty(ui.Lines);
+    }
+
+    [Fact]
+    public async Task AFailedRequestForTheNodeInformationIsReported()
+    {
+        var ui = new ScriptedUserInterfaceService();
+        var log = await this.GetNodeInformation(this.silentNode, ui);
+        Assert.Contains($"[ERR GetNodeInformationSubcommand] {HashedString.Get(Hashed.Error.Connect, this.silentNode.ToString())}", log);
+
+        var services = this.fixture.ServiceProvider.GetRequiredService<LpUnit>().NetUnit.Services;
+        Assert.True(services.DisableService<IBasalService>());
+        try
+        {// The connection succeeds, but the request does not. No other test uses this connection, which remains without the service.
+            log = await this.GetNodeInformation(this.fixture.ServerNode, ui, this.fixture.Client);
+        }
+        finally
+        {
+            services.EnableNetService<IBasalService>();
+        }
+
+        Assert.Contains($"[ERR GetNodeInformationSubcommand] {HashedString.Get(Hashed.Error.Connect, this.fixture.ServerNode.ToString())}", log);
+        Assert.Empty(ui.Lines);
+    }
+
+    [Fact]
+    public async Task TheInformationOfANodeIsShownAsOneShortLine()
+    {
+        this.fixture.ClientContext.ServiceProvider.GetRequiredService<LpBase>().Initialize(this.fixture.DataDirectory, new() { NodeName = UnsafeName + new string('a', 5_000), }, false, string.Empty);
+        var ui = new ScriptedUserInterfaceService();
+        await this.GetNodeInformation(this.clientNode, ui);
+        Assert.Equal(SafeName + new string('a', GetNodeInformationSubcommand.MaxTextLength - SafeName.Length), Assert.Single(ui.Lines));
+    }
+
+    [Fact]
+    public async Task TheNameInAPingResponseHasNoControlCharacters()
+    {
+        this.fixture.ClientContext.ServiceProvider.GetRequiredService<NetBase>().NetOptions.NodeName = UnsafeName;
+        var log = await this.Execute<PingSubcommand>(x => x.Execute(new() { Node = this.clientNode.Address.ToString(), }, [], TestContext.Current.CancellationToken));
+        Assert.Contains($"[INF PingSubcommand] {SafeName}", log);
+        Assert.DoesNotContain(UnsafeName, log);
+    }
+
+    [Fact]
+    public async Task TheNameOfAMergerHasNoControlCharacters()
+    {
+        var merger = this.fixture.ServiceProvider.GetRequiredService<Merger>();
+        merger.Initialize(this.fixture.ServiceProvider.GetRequiredService<CrystalControl>(), SeedKey.NewSignature());
+        merger.Configuration!.Name = UnsafeName;
+        this.fixture.ServiceProvider.GetRequiredService<LpUnit>().NetUnit.Services.EnableNetService<IMergerService>();
+
+        using var robustConnection = new RobustConnection.Factory(this.fixture.Client).Create(this.fixture.ServerNode, null);
+        var session = ActivatorUtilities.CreateInstance<NestedCommand>(this.fixture.ServiceProvider);
+        session.RobustConnection = robustConnection;
+        var log = await this.Execute<InfoCommand>(x => x.Execute([], TestContext.Current.CancellationToken), session);
+        Assert.Contains($"[INF InfoCommand] {SafeName}", log);
+        Assert.DoesNotContain(UnsafeName, log);
+    }
+
+    private static TTask Cancel<TTask>(TTask task, CancellationTokenSource source)
+        where TTask : Task
+    {// The method has returned the task, so it is waiting for the response.
+        source.Cancel();
+        return task;
+    }
+
+    private Task<string> GetNodeInformation(NetNode node, params object[] parameters)
+        => this.Execute<GetNodeInformationSubcommand>(x => x.Execute([node.ToString()], TestContext.Current.CancellationToken), parameters);
+
+    private async Task<string> Execute<TCommand>(Func<TCommand, Task> execute, params object[] parameters)
+    {// Returns the log of the command.
+        var length = (await this.fixture.ReadLog()).Length;
+        await execute(ActivatorUtilities.CreateInstance<TCommand>(this.fixture.ServiceProvider, parameters));
+        return (await this.fixture.ReadLog())[length..];
+    }
+}

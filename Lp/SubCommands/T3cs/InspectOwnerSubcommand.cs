@@ -9,10 +9,9 @@ namespace Lp.Subcommands.T3cs;
 [SimpleCommand("inspect-owner")]
 public class InspectOwnerSubcommand : ISimpleCommand<InspectOwnerOptions>
 {
-    public InspectOwnerSubcommand(IUserInterfaceService userInterfaceService, ILogger<InspectOwnerOptions> logger, LpService lpService)
+    public InspectOwnerSubcommand(IUserInterfaceService userInterfaceService, LpService lpService)
     {
         this.userInterfaceService = userInterfaceService;
-        this.logger = logger;
         this.lpService = lpService;
     }
 
@@ -36,7 +35,7 @@ public class InspectOwnerSubcommand : ISimpleCommand<InspectOwnerOptions>
         this.userInterfaceService.WriteLine($"Credit:{r.Credit}");
         this.userInterfaceService.WriteLine($"{credential.Proof.State}");
 
-        using (var connectionAndService = await this.lpService.ConnectAndAuthenticate<IMergerService>(credential, r.SeedKey, r.Credit, default))
+        using (var connectionAndService = await this.lpService.ConnectAndAuthenticate<IMergerService>(credential, r.SeedKey, r.Credit, cancellationToken))
         {
             if (connectionAndService.IsFailure)
             {
@@ -47,7 +46,6 @@ public class InspectOwnerSubcommand : ISimpleCommand<InspectOwnerOptions>
     }
 
     private readonly IUserInterfaceService userInterfaceService;
-    private readonly ILogger logger;
     private readonly LpService lpService;
 }
 

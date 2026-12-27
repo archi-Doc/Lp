@@ -30,5 +30,5 @@ internal readonly struct VisceralOperation<T> : IVisceralOperation<T>
     }
 
     private readonly VisceralOperator<T> ope;
-    private readonly T instance;
+    private readonly object? instance; // A structure is boxed once, so the operation keeps the values that are written to it.
 }

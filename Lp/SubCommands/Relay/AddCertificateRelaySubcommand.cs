@@ -11,13 +11,11 @@ namespace Lp.Subcommands.Relay;
 [SimpleCommand("add-certificate-relay")]
 public class AddCertificateRelaySubcommand : ISimpleCommand<AddCertificateRelayOptions>
 {
-    public AddCertificateRelaySubcommand(ILogger<AddCertificateRelaySubcommand> logger, IUserInterfaceService userInterfaceService, NetTerminal netTerminal, AuthorityControl authorityControl, VaultControl vaultControl, LpService lpService)
+    public AddCertificateRelaySubcommand(ILogger<AddCertificateRelaySubcommand> logger, IUserInterfaceService userInterfaceService, NetTerminal netTerminal, LpService lpService)
     {
         this.logger = logger;
         this.userInterfaceService = userInterfaceService;
         this.netTerminal = netTerminal;
-        this.authorityControl = authorityControl;
-        this.vaultControl = vaultControl;
         this.lpService = lpService;
     }
 
@@ -49,7 +47,14 @@ public class AddCertificateRelaySubcommand : ISimpleCommand<AddCertificateRelayO
             relayCircuit.AllowUnknownIncoming = true;
         }
 
-        using (var relayConnection = await this.netTerminal.ConnectForRelay(netNode, true, 0))
+        var canAdd = relayCircuit.CanAddRelay(0, default);
+        if (canAdd != RelayResult.Success)
+        {// The circuit is full. Otherwise, the relay node would assign an exchange that remains until it expires.
+            this.userInterfaceService.WriteLine($"AddRelay: {canAdd.ToString()}");
+            return;
+        }
+
+        using (var relayConnection = await this.netTerminal.ConnectForRelay(netNode, options.Incoming, relayCircuit.NumberOfRelays))
         {
             if (relayConnection is null)
             {
@@ -59,7 +64,7 @@ public class AddCertificateRelaySubcommand : ISimpleCommand<AddCertificateRelayO
 
             var block = relayCircuit.NewAssignRelayBlock();
             var token = new CertificateToken<AssignRelayBlock>(block);
-            seedKey.SignWithSalt(token, relayConnection.EmbryoSalt);
+            relayConnection.SignWithSalt(token, seedKey);
             var r = await relayConnection.SendAndReceive<CertificateToken<AssignRelayBlock>, AssignRelayResponse>(token, cancellationToken: cancellationToken).ConfigureAwait(false);
             if (r.IsFailure || r.Value is null)
             {
@@ -95,8 +100,6 @@ public class AddCertificateRelaySubcommand : ISimpleCommand<AddCertificateRelayO
     private readonly ILogger logger;
     private readonly IUserInterfaceService userInterfaceService;
     private readonly NetTerminal netTerminal;
-    private readonly AuthorityControl authorityControl;
-    private readonly VaultControl vaultControl;
     private readonly LpService lpService;
 }
 

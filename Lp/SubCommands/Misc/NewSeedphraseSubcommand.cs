@@ -7,11 +7,10 @@ namespace Lp.Subcommands;
 [SimpleCommand("new-seedphrase")]
 public class NewSeedphraseSubcommand : ISimpleCommand
 {
-    public NewSeedphraseSubcommand(ILogger<NewSeedphraseSubcommand> logger, IUserInterfaceService userInterfaceService, LpUnit lpUnit)
+    public NewSeedphraseSubcommand(ILogger<NewSeedphraseSubcommand> logger, IUserInterfaceService userInterfaceService)
     {
         this.logger = logger;
         this.userInterfaceService = userInterfaceService;
-        this.lpUnit = lpUnit;
     }
 
     public async Task Execute(string[] args, CancellationToken cancellationToken)
@@ -27,5 +26,4 @@ public class NewSeedphraseSubcommand : ISimpleCommand
 
     private readonly ILogger logger;
     private IUserInterfaceService userInterfaceService;
-    private LpUnit lpUnit;
 }

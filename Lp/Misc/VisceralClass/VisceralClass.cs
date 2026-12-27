@@ -8,6 +8,12 @@ public sealed class VisceralClass
     {
     }
 
+    /// <summary>
+    /// Gets the operation that reads and writes the public members of an instance by name.
+    /// </summary>
+    /// <typeparam name="T">The type of the instance.</typeparam>
+    /// <param name="instance">The instance. A structure is copied: the operation changes only its own copy.</param>
+    /// <returns>The operation.</returns>
     public static IVisceralOperation<T>? TryGet<T>(T instance)
     {
         return new VisceralOperation<T>(Cached<T>.ope, instance);
