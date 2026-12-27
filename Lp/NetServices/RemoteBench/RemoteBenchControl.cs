@@ -46,51 +46,51 @@ public class RemoteBenchControl
     /// <returns>The task that aggregates the records, or <see langword="null"/> if the aggregation is already running.</returns>
     public Task? Start(Subcommands.RemoteBenchOptions options, CancellationToken cancellationToken)
     {
-        ClientConnection[] array;
-        lock (this.syncObject)
-        {
-            this.records.Clear();
-            array = this.connections.ToArray();
-            this.connections.Clear();
-            foreach (var x in array)
-            {
-                this.records[x] = default;
-            }
-        }
-
-        for (var i = 0; i < array.Length; i++)
-        {
-            _ = Process(i, array[i]);
-        }
-
-        async Task Process(int index, ClientConnection clientConnection)
-        {
-            var service = clientConnection.GetService<IRemoteBenchRunner>();
-            var remoteNode = index == 0 ? null : options.Node;
-            var remotePrivateKey = index == 0 ? null : options.RemotePrivateKey;
-            var result = await service.Start(options.Total, options.Concurrent, remoteNode, remotePrivateKey);
-            if (result == NetResult.Success)
-            {
-                this.logger.GetWriter()?.Write($"Start: {clientConnection}");
-            }
-            else
-            {
-                lock (this.syncObject)
-                {// Do not wait for a record that will never be reported.
-                    this.records.Remove(clientConnection);
-                }
-
-                this.logger.GetWriter()?.Write($"Unregistered: {clientConnection}");
-            }
-        }
-
-        if (this.fileLogger is not null)
-        {// Reset
-            this.fileLogger.DeleteAllLogs();
-        }
-
         return this.singleTask.TryRun(async () =>
-        {
+        {// A rejected call must not change the current run, so everything is done here.
+            ClientConnection[] array;
+            lock (this.syncObject)
+            {
+                this.records.Clear();
+                array = this.connections.ToArray();
+                this.connections.Clear();
+                foreach (var x in array)
+                {
+                    this.records[x] = default;
+                }
+            }
+
+            for (var i = 0; i < array.Length; i++)
+            {
+                _ = Process(i, array[i]);
+            }
+
+            async Task Process(int index, ClientConnection clientConnection)
+            {
+                var service = clientConnection.GetService<IRemoteBenchRunner>();
+                var remoteNode = index == 0 ? null : options.Node;
+                var remotePrivateKey = index == 0 ? null : options.RemotePrivateKey;
+                var result = await service.Start(options.Total, options.Concurrent, remoteNode, remotePrivateKey);
+                if (result == NetResult.Success)
+                {
+                    this.logger.GetWriter()?.Write($"Start: {clientConnection}");
+                }
+                else
+                {
+                    lock (this.syncObject)
+                    {// Do not wait for a record that will never be reported.
+                        this.records.Remove(clientConnection);
+                    }
+
+                    this.logger.GetWriter()?.Write($"Unregistered: {clientConnection}");
+                }
+            }
+
+            if (this.fileLogger is not null)
+            {// Reset
+                this.fileLogger.DeleteAllLogs();
+            }
+
             var sw = Stopwatch.StartNew();
             while (await Task.TryDelay(1_000, cancellationToken))
             {

@@ -83,6 +83,28 @@ public class RemoteBenchControlTest : IClassFixture<LpNetworkFixture>
         Assert.Contains("No record", await this.ReadLog());
     }
 
+    [Fact]
+    public async Task ARejectedStartChangesNothing()
+    {
+        using var connection1 = await this.Register();
+        ClientConnection? connection2 = default;
+        var options = new RemoteBenchOptions() { Total = TestBenchRunner.NoReport, };
+        var log = await this.Run(options, async () =>
+        {
+            await this.WaitForLog("Start: ");
+            connection2 = await this.Register();
+            Assert.Null(this.control.Start(options, TestContext.Current.CancellationToken));
+            await connection1.GetService<IRemoteBenchHost>().Report(new() { SuccessCount = 1, });
+            await this.WaitForLog("ecord"); // Record or records
+        });
+
+        Assert.Contains("1 Records:", log);
+        using (connection2)
+        {
+            await this.Run(options, () => this.WaitForLog("Start: ")); // The second runner is still registered.
+        }
+    }
+
     private async Task<string> Run(RemoteBenchOptions options, Func<Task> action)
     {// Starts the runners, cancels the aggregation after the action, and returns the log.
         this.position = (await this.fixture.ReadLog()).Length;
