@@ -29,9 +29,6 @@ public class LpLogger
         {
             this.Configure(context =>
             {
-                // Loggers (ConsoleAndFileLogger, BackgroundAndFileLogger, ConsoleLogOutput)
-                context.AddSingleton<ConsoleAndFileLogger>();
-
                 // Filters
                 context.AddSingleton<MachineLogFilter>();
                 context.AddSingleton<TemporaryMemoryLogFilter>();
@@ -93,7 +90,7 @@ public class LpLogger
                         return;
                     }*/
 
-                    context.SetOutput<ConsoleAndFileLogger>();
+                    context.SetOutput<ConsoleAndFileLogOutput>();
                 });
             });
         }
