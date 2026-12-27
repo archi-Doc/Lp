@@ -36,10 +36,14 @@ public class ChangeAuthorityPasswordSubcommand : ISimpleCommand<AuthoritySubcomm
                 return;
             }
 
-            authority = await this.authorityControl.GetAuthority(options.AuthorityName, result.Text, cancellationToken);
-            if (authority is not null)
+            if (this.authorityControl.TryGetAuthority(options.AuthorityName, result.Text, out authority, out var vaultResult))
             {
                 break;
+            }
+            else if (vaultResult != VaultResult.PasswordMismatch)
+            {// No password can open it (e.g. the item is not an authority).
+                this.logger.GetWriter(LogLevel.Warning)?.Write(Hashed.Authority.NotAvailable, options.AuthorityName);
+                return;
             }
 
             this.userInterfaceService.WriteLineWarning(Hashed.Dialog.Password.NotMatch);

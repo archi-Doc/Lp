@@ -1,5 +1,6 @@
 ﻿// Copyright (c) All contributors. All rights reserved. Licensed under the MIT license.
 
+using System.Diagnostics.CodeAnalysis;
 using System.Runtime.CompilerServices;
 using Netsphere.Crypto;
 
@@ -87,10 +88,7 @@ public class AuthorityControl
         Authority? authority = default;
         if (password is not null)
         {// Password is specified.
-            if (!this.vaultControl.Root.TryGetVault(vaultName, password, out vault, out var result))
-            {
-                return default;
-            }
+            return this.TryGetAuthority(name, password, out authority, out _) ? authority : default;
         }
         else
         {// Not specified.
@@ -174,6 +172,33 @@ public class AuthorityControl
         {
             return false;
         }
+    }
+
+    /// <summary>
+    /// Tries to get an <see cref="Authority"/> with the specified password, without asking the user.
+    /// </summary>
+    /// <param name="name">The name of the authority to retrieve.</param>
+    /// <param name="password">The password of the authority.</param>
+    /// <param name="authority">The retrieved authority if successful.</param>
+    /// <param name="result">The result of the operation. Another password can succeed only if it is <see cref="VaultResult.PasswordMismatch"/>.</param>
+    /// <returns><see langword="true"/> if the authority is found and the password matches; otherwise, <see langword="false"/>.</returns>
+    internal bool TryGetAuthority(string name, string password, [MaybeNullWhen(false)] out Authority authority, out VaultResult result)
+    {
+        if (!this.vaultControl.Root.TryGetVault(GetVaultName(name), password, out var vault, out result))
+        {
+            authority = default;
+            return false;
+        }
+
+        authority = Authority.GetFromVault(vault);
+        if (authority is null)
+        {// The vault does not hold an authority.
+            result = VaultResult.NotFound;
+            return false;
+        }
+
+        authority.ResetExpirationMics();
+        return true;
     }
 
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
