@@ -14,7 +14,7 @@ public partial record class LpDogma
     public const string Filename = "LpDogma";
 
     /// <summary>
-    /// Converts points of the Lp credit (<paramref name="LpPoint"/>) to points of the credit defined by the originator and the merger (<paramref name="DestinationPoint"/>). The linker signs the linkage between the two credits.
+    /// Defines a conversion of points of the Lp credit (<paramref name="LpPoint"/>) to points of the credit defined by the originator and the merger (<paramref name="DestinationPoint"/>). The linker is to sign the linkage between the two credits.
     /// </summary>
     [TinyhandObject(ImplicitMemberNameAsKey = true)]
     public partial record class Evol(
