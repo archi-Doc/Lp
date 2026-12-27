@@ -6,6 +6,9 @@ using Tinyhand;
 
 namespace Benchmark;
 
+/// <summary>
+/// A model of a credit whose mergers are an array. <see cref="CreditBenchmark"/> compares it with <see cref="CreditB"/>.
+/// </summary>
 [TinyhandObject]
 public sealed partial class Credit
 {
@@ -38,6 +41,9 @@ public sealed partial class Credit
     public SignaturePublicKey Standard { get; private set; } = default!;
 }
 
+/// <summary>
+/// A model of a credit whose only merger is a property. <see cref="CreditBenchmark"/> compares it with <see cref="Credit"/>.
+/// </summary>
 [TinyhandObject]
 public sealed partial class CreditB
 {
@@ -80,6 +86,9 @@ public sealed partial class CreditB
     public Lp.T3cs.PublicKey? Merger3 { get; private set; } = default!;*/
 }
 
+/// <summary>
+/// Compares the serialization of credits whose mergers are an array (<see cref="Credit"/>) or a property (<see cref="CreditB"/>).
+/// </summary>
 [Config(typeof(BenchmarkConfig))]
 public class CreditBenchmark
 {

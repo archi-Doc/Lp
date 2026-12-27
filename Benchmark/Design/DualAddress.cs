@@ -7,6 +7,9 @@ using Tinyhand;
 
 namespace Netsphere;
 
+/// <summary>
+/// The fields of <see cref="DualAddress"/> in a record struct, for which the compiler generates the equality.
+/// </summary>
 [TinyhandObject]
 public readonly partial record struct DualAddressRecord
 {
@@ -41,6 +44,9 @@ public readonly partial record struct DualAddressRecord
     }
 }
 
+/// <summary>
+/// The fields of <see cref="DualAddress"/> in a struct that implements the equality itself.
+/// </summary>
 [TinyhandObject]
 public readonly partial struct DualAddressImplemented : IEquatable<DualAddressImplemented>
 {
@@ -88,8 +94,8 @@ public readonly partial struct DualAddressImplemented : IEquatable<DualAddressIm
 }
 
 /// <summary>
-/// Represents ipv4/ipv6 address information.<br/>
-/// Determine if the address is valid based on whether the port number is greater than zero.
+/// An IPv4 address and an IPv6 address, each with its port and relay ID.<br/>
+/// An address is valid only if its port is not zero.
 /// </summary>
 [TinyhandObject]
 public readonly partial struct DualAddress : IStringConvertible<DualAddress>

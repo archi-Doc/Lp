@@ -9,6 +9,9 @@ using BenchmarkDotNet.Attributes;
 
 namespace Benchmark;
 
+/// <summary>
+/// Compares AES encryption with a new, a shared and a pooled <see cref="System.Security.Cryptography.Aes"/> instance.
+/// </summary>
 [Config(typeof(BenchmarkConfig))]
 public class AesBenchmark
 {

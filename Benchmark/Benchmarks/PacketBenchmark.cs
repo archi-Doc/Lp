@@ -7,6 +7,9 @@ using Tinyhand;
 
 namespace Benchmark;
 
+/// <summary>
+/// Measures the operations on a packet: hash, decryption and compression.
+/// </summary>
 [Config(typeof(BenchmarkConfig))]
 public class PacketBenchmark
 {

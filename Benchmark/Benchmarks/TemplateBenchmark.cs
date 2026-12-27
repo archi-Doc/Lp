@@ -4,6 +4,9 @@ using BenchmarkDotNet.Attributes;
 
 namespace Benchmark;
 
+/// <summary>
+/// A template for a new benchmark. A copy of it has to be added to the list in <see cref="Program.Main(string[])"/>.
+/// </summary>
 [Config(typeof(BenchmarkConfig))]
 public class TemplateBenchmark
 {

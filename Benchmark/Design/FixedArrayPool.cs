@@ -6,7 +6,7 @@ using System.Runtime.CompilerServices;
 namespace Lp;
 
 /// <summary>
-/// A thread-safe pool of fixed-length (1 kbytes or more) byte arrays (uses <see cref="ConcurrentQueue{T}"/>).<br/>
+/// A thread-safe pool of fixed-length (1 kbytes or more) byte arrays (uses <see cref="ConcurrentQueue{T}"/>).
 /// </summary>
 public class FixedArrayPool
 {
@@ -20,7 +20,7 @@ public class FixedArrayPool
         /// Initializes a new instance of the <see cref="Owner"/> class from a byte array.<br/>
         /// This is a feature for compatibility with <see cref="FixedArrayPool"/>, and the byte array will not be returned when <see cref="Return"/> is called.
         /// </summary>
-        /// <param name="byteArray">A byte array (other than <see cref="FixedArrayPool"/>).</param>
+        /// <param name="byteArray">A byte array that does not belong to a <see cref="FixedArrayPool"/>.</param>
         public Owner(byte[] byteArray)
         {
             this.Pool = null;
@@ -36,9 +36,9 @@ public class FixedArrayPool
         }
 
         /// <summary>
-        ///  Increment the reference count.
+        /// Increments the reference count.
         /// </summary>
-        /// <returns><see cref="Owner"/> instance (<see langword="this"/>).</returns>
+        /// <returns>This instance.</returns>
         public Owner IncrementAndShare()
         {
             Interlocked.Increment(ref this.count);
@@ -52,10 +52,10 @@ public class FixedArrayPool
         }
 
         /// <summary>
-        /// Decrement the reference count. When it reaches zero, it returns the byte array to the pool.<br/>
-        /// Failure to return a rented array is not a fatal error (eventually be garbage-collected).
+        /// Decrements the reference count. When it reaches zero, the byte array is returned to the pool, unless the pool is full.<br/>
+        /// Failure to return a rented array is not a fatal error (it is eventually garbage-collected).
         /// </summary>
-        /// <returns><see langword="null"></see>.</returns>
+        /// <returns>Always <see langword="null"/>.</returns>
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
         public Owner? Return()
         {
@@ -80,12 +80,12 @@ public class FixedArrayPool
         internal void SetCount1() => Volatile.Write(ref this.count, 1);
 
         /// <summary>
-        /// Gets a <see cref="FixedArrayPool"/> instance.
+        /// Gets the pool to which the byte array is returned, or <see langword="null"/> if it does not belong to a pool.
         /// </summary>
         public FixedArrayPool? Pool { get; }
 
         /// <summary>
-        /// Gets a fixed-length byte array.
+        /// Gets the byte array.
         /// </summary>
         public byte[] ByteArray { get; }
 
@@ -97,13 +97,16 @@ public class FixedArrayPool
         private int count;
     }
 
+    /// <summary>
+    /// The memory of a rented byte array, or a part of it. It shares the reference count of its <see cref="FixedArrayPool.Owner"/>.
+    /// </summary>
     public readonly struct MemoryOwner : IDisposable
     {
         /// <summary>
         /// Initializes a new instance of the <see cref="MemoryOwner"/> struct from a byte array.<br/>
         /// This is a feature for compatibility with <see cref="FixedArrayPool"/>, and the byte array will not be returned when <see cref="Return"/> is called.
         /// </summary>
-        /// <param name="byteArray">A byte array (other than <see cref="FixedArrayPool"/>).</param>
+        /// <param name="byteArray">A byte array that does not belong to a <see cref="FixedArrayPool"/>.</param>
         public MemoryOwner(byte[] byteArray)
         {
             this.Owner = new(byteArray);
@@ -129,9 +132,10 @@ public class FixedArrayPool
         }
 
         /// <summary>
-        ///  Increment the reference count.
+        /// Increments the reference count of the owner.
         /// </summary>
-        /// <returns><see cref="Owner"/> instance (<see langword="this"/>).</returns>
+        /// <returns>A <see cref="MemoryOwner"/> with the same owner and memory, which has to be returned separately.</returns>
+        /// <exception cref="InvalidOperationException">This instance is the default value and has no owner.</exception>
         public MemoryOwner IncrementAndShare()
         {
             if (this.Owner == null)
@@ -156,7 +160,7 @@ public class FixedArrayPool
         /// Forms a slice out of the current memory that begins at a specified index.
         /// </summary>
         /// <param name="start">The index at which to begin the slice.</param>
-        /// <returns><see cref="MemoryOwner"/>.</returns>
+        /// <returns>The slice, which has the same owner. The reference count does not change.</returns>
         public MemoryOwner Slice(int start)
             => new(this.Owner!, this.Memory.Slice(start));
 
@@ -165,7 +169,7 @@ public class FixedArrayPool
         /// </summary>
         /// <param name="start">The index at which to begin the slice.</param>
         /// <param name="length">The number of elements to include in the slice.</param>
-        /// <returns><see cref="MemoryOwner"/>.</returns>
+        /// <returns>The slice, which has the same owner. The reference count does not change.</returns>
         public MemoryOwner Slice(int start, int length)
             => new(this.Owner!, this.Memory.Slice(start, length));
 
@@ -182,9 +186,9 @@ public class FixedArrayPool
     }
 
     /// <summary>
-    /// Initializes a new instance of the <see cref="FixedArrayPool"/> class.<br/>
+    /// Initializes a new instance of the <see cref="FixedArrayPool"/> class.
     /// </summary>
-    /// <param name="arrayLength">The length of fixed-length byte array.</param>
+    /// <param name="arrayLength">The length of the byte arrays.</param>
     /// <param name="maxPool">The maximum number of pooled arrays (0 for unlimited).</param>
     public FixedArrayPool(int arrayLength, int maxPool = 0)
     {
@@ -193,9 +197,9 @@ public class FixedArrayPool
     }
 
     /// <summary>
-    /// Gets a fixed-length byte array from the pool or create a new byte array if not available.<br/>
+    /// Gets a byte array from the pool, or creates a new one if none is available.
     /// </summary>
-    /// <returns>A fixed-length byte array.</returns>
+    /// <returns>The owner of the byte array, which is not cleared. The reference count is 1.</returns>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     public Owner Rent()
     {
@@ -210,7 +214,7 @@ public class FixedArrayPool
     }
 
     /// <summary>
-    /// Gets the length of fixed-length byte array.
+    /// Gets the length of the byte arrays.
     /// </summary>
     public int ArrayLength { get; }
 

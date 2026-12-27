@@ -5,6 +5,9 @@ using BenchmarkDotNet.Attributes;
 
 namespace Benchmark;
 
+/// <summary>
+/// Compares integer and floating-point arithmetic for the conversion of a <see cref="Stopwatch"/> timestamp to microseconds.
+/// </summary>
 [Config(typeof(BenchmarkConfig))]
 public class MicsBenchmark
 {

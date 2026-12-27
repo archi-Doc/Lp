@@ -7,9 +7,15 @@ using BenchmarkDotNet.Attributes;
 
 namespace Benchmark;
 
+/// <summary>
+/// Compares <see cref="Queue{T}"/> and <see cref="ConcurrentQueue{T}"/> as the queue of the packets to be sent.
+/// </summary>
 [Config(typeof(BenchmarkConfig))]
 public class NetSenderBenchmark
 {
+    /// <summary>
+    /// A packet in the queue: its destination and its buffer.
+    /// </summary>
     public readonly struct Item
     {
         public Item(IPEndPoint endPoint, BytePool.RentedMemory toBeShared)
