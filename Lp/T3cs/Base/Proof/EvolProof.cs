@@ -43,6 +43,11 @@ public partial class EvolProof : ContractableProof
 
         if (this.DestinationIdentity is not null)
         {
+            if (!this.DestinationIdentity.Validate())
+            {
+                return false;
+            }
+
             var identifier = this.DestinationIdentity.GetIdentifier();
             if (!this.DestinationValue.Credit.Identifier.Equals(ref identifier))
             {

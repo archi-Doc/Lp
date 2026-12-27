@@ -244,6 +244,34 @@ public class ProofValidationTest
         }
     }
 
+    [Theory]
+    [InlineData(true, true, true)]
+    [InlineData(false, true, false)]
+    [InlineData(true, false, false)]
+    public void AnEvolProofFollowsItsDestinationIdentity(bool hasOriginator, bool hasMerger, bool expected)
+    {// No credit can be created from an invalid identity.
+        var owner = SeedKey.NewSignature();
+        var publicKey = owner.GetSignaturePublicKey();
+        var identity = new CreditIdentity(default, hasOriginator ? publicKey : default, hasMerger ? [publicKey] : []);
+        Assert.Equal(expected, identity.Validate());
+        Assert.Equal(expected, Credit.TryCreate(identity, out _));
+
+        var value = new Value(publicKey, 1, new Credit(identity.GetIdentifier(), [publicKey]));
+        Assert.True(owner.TrySignAndValidate(new EvolProof(default, value, value, null), 60));
+        Assert.Equal(expected, owner.TrySignAndValidate(new EvolProof(default, value, value, identity), 60));
+    }
+
+    [Theory]
+    [InlineData(true, true)]
+    [InlineData(false, false)]
+    public void AMergerProofOfTheLpKeyFollowsItsMerger(bool hasMerger, bool expected)
+    {// A merger that signs its own proof is checked by the signature.
+        var lpPublicKey = LpConstants.LpPublicKey;
+        var proof = new MergerProof(hasMerger ? SeedKey.NewSignature().GetSignaturePublicKey() : default, true);
+        Assert.True(proof.PrepareForSigning(ref lpPublicKey, 60));
+        Assert.Equal(expected, proof.Validate(default));
+    }
+
     [Fact]
     public void TheBaseClassesWithoutARegisteredProofRequireAValue()
     {// The proofs of the union are tested in ProofUnionTest.
