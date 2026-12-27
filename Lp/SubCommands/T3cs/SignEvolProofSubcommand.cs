@@ -10,13 +10,11 @@ namespace Lp.Subcommands.T3cs;
 public class SignEvolProofSubcommand : ISimpleCommand<SignOptions>
 {
     private readonly IUserInterfaceService userInterfaceService;
-    private readonly ILogger logger;
     private readonly LpService lpService;
 
-    public SignEvolProofSubcommand(IUserInterfaceService userInterfaceService, ILogger<SignEvolProofSubcommand> logger, LpService lpService)
+    public SignEvolProofSubcommand(IUserInterfaceService userInterfaceService, LpService lpService)
     {
         this.userInterfaceService = userInterfaceService;
-        this.logger = logger;
         this.lpService = lpService;
     }
 
