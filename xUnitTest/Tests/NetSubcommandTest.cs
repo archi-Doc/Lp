@@ -52,6 +52,25 @@ public sealed class NetSubcommandTest : IClassFixture<LpNetworkFixture>, IDispos
     }
 
     [Fact]
+    public async Task ACanceledPingEndsWithoutWaitingForTheResponse()
+    {
+        using var source = new CancellationTokenSource();
+        var log = await this.Execute<PingSubcommand>(x => Cancel(x.Execute(new() { Node = this.silentNode.Address.ToString(), }, [], source.Token), source));
+        Assert.Contains("[ERR PingSubcommand] (Canceled,", log); // Otherwise, the packet times out.
+    }
+
+    [Fact]
+    public async Task ACanceledPunchEndsWithoutWaitingForTheResponse()
+    {
+        var netStats = this.fixture.ServiceProvider.GetRequiredService<LpUnit>().NetUnit.NetStats;
+        netStats.ReportEndpoint(new(IPAddress.Parse("8.8.8.8"), 50_000)); // The own address
+        using var source = new CancellationTokenSource();
+        var log = await this.Execute<PunchSubcommand>(x => Cancel(x.Execute(new() { DestinationNode = this.silentNode.ToString(), }, [], source.Token), source));
+        netStats.Reset();
+        Assert.Contains("[INF PunchSubcommand] (Canceled,", log);
+    }
+
+    [Fact]
     public async Task AFailedRequestForTheNodeInformationIsReported()
     {
         var ui = new ScriptedUserInterfaceService();
@@ -105,6 +124,12 @@ public sealed class NetSubcommandTest : IClassFixture<LpNetworkFixture>, IDispos
         var log = await this.Execute<InfoCommand>(x => x.Execute([], TestContext.Current.CancellationToken), session);
         Assert.Contains($"[INF InfoCommand] {SafeName}", log);
         Assert.DoesNotContain(UnsafeName, log);
+    }
+
+    private static Task Cancel(Task task, CancellationTokenSource source)
+    {// The command has returned the task, so it is waiting for the response.
+        source.Cancel();
+        return task;
     }
 
     private Task<string> GetNodeInformation(NetNode node, params object[] parameters)

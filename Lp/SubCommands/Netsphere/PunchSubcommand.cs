@@ -63,7 +63,7 @@ public class PunchSubcommand : ISimpleCommand<PunchOptions>
 
         var packetTerminal = this.netUnit.NetTerminal.PacketTerminal;
         var p = new PunchPacket(relayEndpoint, ownEndpoint);
-        var result = await packetTerminal.SendAndReceive<PunchPacket, PunchPacketResponse>(node.Address, p);
+        var result = await packetTerminal.SendAndReceive<PunchPacket, PunchPacketResponse>(node.Address, p, cancellationToken: cancellationToken);
         this.logger.GetWriter()?.Write(result.ToString());
     }
 
