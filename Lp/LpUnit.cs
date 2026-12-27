@@ -888,6 +888,7 @@ public class LpUnit
             DisplayUsage = false,
             DisplayCommandListAsHelp = true,
             GenerateAliases = true,
+            ReadCommandFromEnvironment = false, // Otherwise, a variable named Command replaces an unknown or empty command.
         };
 
     private async Task Main(UnitContext unitContext)

@@ -8,6 +8,7 @@ using Lp.Services;
 using Microsoft.Extensions.DependencyInjection;
 using Netsphere;
 using Netsphere.Crypto;
+using SimpleCommandLine;
 using Tinyhand;
 using Xunit;
 using xUnitTest.Lp;
@@ -126,6 +127,25 @@ public class RemoteConsoleTest : IClassFixture<LpNetworkFixture>
         finally
         {
             ui.WaitsForCancellation = false;
+        }
+    }
+
+    [Fact]
+    public async Task AnUnknownRemoteCommandIsNotReplacedByAnEnvironmentVariable()
+    {
+        Environment.SetEnvironmentVariable(SimpleParser.CommandEnvironmentVariableName, "freeze");
+        try
+        {
+            var (connection, sender, receiver, _) = await this.Connect(this.fixture.RemoteSeedKey, CommandTimeout);
+            using (connection)
+            {
+                await this.Run(sender, receiver, "unknown-command");
+                await this.WaitForLine(x => x.Contains("Specify the command name"));
+            }
+        }
+        finally
+        {
+            Environment.SetEnvironmentVariable(SimpleParser.CommandEnvironmentVariableName, null);
         }
     }
 
