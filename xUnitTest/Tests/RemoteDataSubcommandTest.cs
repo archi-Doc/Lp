@@ -48,7 +48,7 @@ public class RemoteDataStub : IRemoteData
 }
 
 /// <summary>
-/// Tests <see cref="RemoteDataSubcommand"/>: the data and the network log are sent, and a canceled upload is not an error.
+/// Tests <see cref="RemoteDataSubcommand"/>: the data and the network log are sent, a canceled upload is not an error, and only an omitted option is replaced by the environment.
 /// </summary>
 [Collection(LpFixtureCollection.Name)]
 public sealed class RemoteDataSubcommandTest : IClassFixture<LpNetworkFixture>, IDisposable
@@ -68,6 +68,7 @@ public sealed class RemoteDataSubcommandTest : IClassFixture<LpNetworkFixture>, 
         this.retransmissionTimeout = fixture.Client.PacketTerminal.RetransmissionTimeoutMics;
         this.networkLogPath = fixture.ServiceProvider.GetRequiredService<FileLogOutput<NetsphereLoggerOptions>>().GetCurrentPath();
         fixture.ServiceProvider.GetRequiredService<LpUnit>().NetUnit.Services.EnableNetService<IRemoteData>();
+        fixture.ClientContext.ServiceProvider.GetRequiredService<NetBase>().AllowUnsafeConnection = true; // As in LpUnit. Otherwise, an address is not resolved.
         RemoteDataStub.Lengths.Clear();
         RemoteDataStub.OnPut = _ => NetResult.Success;
         RemoteDataStub.OnUpdateAgreement = () => NetResult.Success;
@@ -98,10 +99,47 @@ public sealed class RemoteDataSubcommandTest : IClassFixture<LpNetworkFixture>, 
     }
 
     [Theory]
-    [InlineData(true)] // The failure is not reported after the cancellation.
-    [InlineData(false)]
-    public async Task ACommandThatIsCanceledWhileItConnectsDoesNotStartTheUpload(bool cut)
+    [InlineData("typo", null)]
+    [InlineData("127.0.0.1:0(key)", null)] // It can be parsed, but its text form is not valid.
+    [InlineData(null, "typo")]
+    public async Task AnInvalidOptionIsNotReplacedByTheEnvironment(string? node, string? remotePrivateKey)
+    {// Otherwise, the data is sent to another node, or with another key.
+        var serverNode = this.fixture.ServerNode.ToString();
+        var seedKey = SeedKey.NewSignature().UnsafeToString();
+        using var environment = new RemoteEnvironmentScope(serverNode, seedKey);
+        File.WriteAllText(this.networkLogPath, "Previous");
+        node = node?.Replace("(key)", this.fixture.ServerNode.PublicKey.ToString());
+
+        var error = node is null ? HashedString.Get(Hashed.Error.InvalidPrivateKey) : HashedString.Get(Hashed.Error.Connect, node);
+        var log = await this.Execute(TestContext.Current.CancellationToken, node ?? serverNode, remotePrivateKey ?? seedKey);
+        Assert.Empty(RemoteDataStub.Lengths);
+        Assert.EndsWith($"[ERR {nameof(RemoteDataSubcommand)}] {error}", log);
+        Assert.True(File.Exists(this.networkLogPath)); // The command did nothing.
+    }
+
+    [Fact]
+    public async Task AnOmittedOptionIsReplacedByTheEnvironment()
     {
+        using var environment = new RemoteEnvironmentScope(this.fixture.ServerNode.ToString(), SeedKey.NewSignature().UnsafeToString());
+        Assert.DoesNotContain("[ERR", await this.Execute(TestContext.Current.CancellationToken, string.Empty, string.Empty));
+        Assert.Equal(DataLength, RemoteDataStub.Lengths[Data]);
+    }
+
+    [Fact]
+    public async Task TheNodeOfAnAddressIsRequested()
+    {
+        using var environment = new RemoteEnvironmentScope("typo", null);
+        Assert.DoesNotContain("[ERR", await this.Execute(TestContext.Current.CancellationToken, this.fixture.ServerNode.Address.ToString()));
+        Assert.Equal(DataLength, RemoteDataStub.Lengths[Data]);
+    }
+
+    [Theory]
+    [InlineData(true, false)] // The failure is not reported after the cancellation.
+    [InlineData(false, false)]
+    [InlineData(true, true)]
+    [InlineData(false, true)]
+    public async Task ACommandThatIsCanceledWhileItConnectsDoesNotStartTheUpload(bool cut, bool onlyAddress)
+    {// The command requests the public key first if the option is only an address.
         this.fixture.Client.PacketTerminal.RetransmissionTimeoutMics = cut ? Mics.FromMilliseconds(10) : this.retransmissionTimeout;
         using var source = new CancellationTokenSource();
         using var proxy = new UdpProxy(this.fixture.ServerNode.Address.Port); // Its own address, so the command cannot reuse a connection.
@@ -114,7 +152,8 @@ public sealed class RemoteDataSubcommandTest : IClassFixture<LpNetworkFixture>, 
             }
         };
 
-        var log = await this.Execute(source.Token, new(new NetAddress(IPAddress.Loopback, (ushort)proxy.Port), this.fixture.ServerNode.PublicKey));
+        var address = new NetAddress(IPAddress.Loopback, (ushort)proxy.Port);
+        var log = await this.Execute(source.Token, onlyAddress ? address.ToString() : new NetNode(address, this.fixture.ServerNode.PublicKey).ToString());
         Assert.True(source.IsCancellationRequested);
         Assert.EndsWith($"[INF {nameof(RemoteDataSubcommand)}] RemoteData", log); // The first message is the only one.
         Assert.Empty(RemoteDataStub.Lengths);
@@ -169,10 +208,10 @@ public sealed class RemoteDataSubcommandTest : IClassFixture<LpNetworkFixture>, 
         return NetResult.Success;
     }
 
-    private Task<string> Execute(CancellationToken cancellationToken, NetNode? node = null)
+    private Task<string> Execute(CancellationToken cancellationToken, string? node = null, string? remotePrivateKey = null)
     {// Returns the log of the command.
         var command = ActivatorUtilities.CreateInstance<RemoteDataSubcommand>(this.fixture.ServiceProvider, this.fixture.Client);
-        var options = new RemoteDataOptions() { Node = (node ?? this.fixture.ServerNode).ToString(), RemotePrivateKey = SeedKey.NewSignature().UnsafeToString(), };
+        var options = new RemoteDataOptions() { Node = node ?? this.fixture.ServerNode.ToString(), RemotePrivateKey = remotePrivateKey ?? SeedKey.NewSignature().UnsafeToString(), };
         return this.fixture.ReadLog(() => command.Execute(options, [], cancellationToken).WaitAsync(TimeSpan.FromSeconds(20), TestContext.Current.CancellationToken));
     }
 }

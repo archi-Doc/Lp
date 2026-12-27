@@ -21,12 +21,17 @@ internal class RemoteDataSubcommand : ISimpleCommand<RemoteDataOptions>
     {
         this.logger.GetWriter()?.Write($"RemoteData");
 
+        if (await this.netTerminal.ResolveNode(options.Node, options.RemotePrivateKey, this.logger, cancellationToken) is not { } node)
+        {
+            return;
+        }
+
         if (this.fileLogger is not null)
         {// Reset
             this.fileLogger.DeleteAllLogs();
         }
 
-        var r = await NetHelper.TryGetStreamService<IRemoteData>(this.netTerminal, options.Node, options.RemotePrivateKey, 100_000_000);
+        var r = await NetHelper.TryGetStreamService<IRemoteData>(this.netTerminal, node, options.RemotePrivateKey, 100_000_000);
         if (cancellationToken.IsCancellationRequested)
         {// Canceled while connecting. Do not start the upload.
             r.Connection?.Dispose();
@@ -35,7 +40,7 @@ internal class RemoteDataSubcommand : ISimpleCommand<RemoteDataOptions>
 
         if (r.Connection is null ||
             r.Service is null)
-        {// Invalid node or key, or the connection failed.
+        {// Invalid node or key of the environment, or the connection failed.
             this.logger.GetWriter(LogLevel.Error)?.Write(Hashed.Error.Connect, options.Node);
             return;
         }
