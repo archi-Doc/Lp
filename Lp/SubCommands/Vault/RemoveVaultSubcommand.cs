@@ -33,8 +33,10 @@ public class RemoveVaultSubcommand : ISimpleCommand<SimpleVaultOptions>
 
         if (this.vaultControl.Root.Remove(options.Name))
         {
-            await this.vaultControl.SaveAsync().ConfigureAwait(false);
-            this.userInterfaceService.WriteLine(HashedString.Get(Hashed.Vault.Removed, options.Name));
+            if (await this.vaultControl.TrySaveAsync().ConfigureAwait(false))
+            {
+                this.userInterfaceService.WriteLine(HashedString.Get(Hashed.Vault.Removed, options.Name));
+            }
         }
         else
         {

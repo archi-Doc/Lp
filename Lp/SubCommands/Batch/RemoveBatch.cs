@@ -21,8 +21,10 @@ public partial class Batch
             var name = GetName(options.Name);
             if (this.vaultControl.Root.Remove(name))
             {
-                await this.vaultControl.SaveAsync();
-                this.logger.GetWriter()?.Write(Hashed.CommandGroup.Removed, options.Name);
+                if (await this.vaultControl.TrySaveAsync())
+                {
+                    this.logger.GetWriter()?.Write(Hashed.CommandGroup.Removed, options.Name);
+                }
             }
             else
             {

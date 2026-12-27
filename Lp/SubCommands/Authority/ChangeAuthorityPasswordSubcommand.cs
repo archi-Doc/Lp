@@ -57,8 +57,10 @@ public class ChangeAuthorityPasswordSubcommand : ISimpleCommand<AuthoritySubcomm
         }
 
         authority.Vault?.SetPassword(result.Text);
-        await this.vaultControl.SaveAsync();
-        this.logger.GetWriter(LogLevel.Warning)?.Write(Hashed.Dialog.Password.Changed);
+        if (await this.vaultControl.TrySaveAsync())
+        {
+            this.logger.GetWriter(LogLevel.Warning)?.Write(Hashed.Dialog.Password.Changed);
+        }
     }
 
     private readonly ILogger logger;

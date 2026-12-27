@@ -278,6 +278,15 @@ public class LpUnit
             return sb.ToString();
         }
 
+        /// <summary>
+        /// Builds the unit with command-line arguments. The elements are joined with spaces and parsed again, so a value that contains a space, a quote or a separator such as <c>,</c> or <c>|</c> is cut, and the options after it can be lost.<br/>
+        /// <c>Build(JoinArguments(args))</c> keeps each element exact (see <see cref="JoinArguments(string[])"/>).
+        /// </summary>
+        /// <param name="args">The arguments. A value must be quoted as on a command line.</param>
+        /// <returns>The product, which runs the unit.</returns>
+        public override Product Build(string[] args)
+            => base.Build(args);
+
         private static void ConfigureRelay(IUnitConfigurationContext context)
         {
             var options = context.GetOrCreateOptions<LpOptions>();

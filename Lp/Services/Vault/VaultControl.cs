@@ -13,6 +13,7 @@ public partial class VaultControl
     private const int MinimumFileSize = PasswordEncryption.SaltSize + PasswordEncryption.TagSize;
     private const int RetryCount = 5;
     private const int LockRetryCount = 100;
+    private const int MaxLinks = 40; // The limit of Linux.
 
     public VaultControl(ILogger<VaultControl> logger, IUserInterfaceService userInterfaceService, LpBase lpBase, CrystalOptions options)
     {// Vault cannot use CrystalControl due to its dependency on IStorageKey.
@@ -28,6 +29,7 @@ public partial class VaultControl
             this.path = PathHelper.GetRootedFile(this.lpBase.DataDirectory, options.GlobalDirectory.CombineFile(Filename).Path);
         }
 
+        this.path = ResolveLink(this.path);
         this.Root = new(this);
     }
 
@@ -59,7 +61,14 @@ public partial class VaultControl
     /// If another process has saved the vault with other items in the meantime, its file is kept under another name, unless a file that was kept before holds the same items.
     /// </summary>
     /// <returns>A <see cref="Task"/> that completes when the changes made before the call have been written, or when the save has failed.</returns>
-    public async Task SaveAsync()
+    public Task SaveAsync()
+        => this.TrySaveAsync();
+
+    /// <summary>
+    /// Saves the vault in the same way as <see cref="SaveAsync"/>, for a caller that reports the success to the user.
+    /// </summary>
+    /// <returns><see langword="true"/> if the vault is saved; <see langword="false"/> if the save has failed, which is already logged.</returns>
+    internal async Task<bool> TrySaveAsync()
     {
         await this.saveSemaphore.WaitAsync().ConfigureAwait(false); // A save uses one temporary file.
         try
@@ -68,7 +77,7 @@ public partial class VaultControl
             {
                 if (await this.IsFileUnchanged().ConfigureAwait(false))
                 {
-                    return;
+                    return true;
                 }
 
                 data = this.Root.SerializeVault(); // The file is missing, or another process has saved the vault.
@@ -125,11 +134,14 @@ public partial class VaultControl
             {
                 this.userInterfaceService.WriteLineWarning(Hashed.Vault.OtherVersion, preservedPath);
             }
+
+            return true;
         }
         catch (Exception e)
         {
             this.Root.SetModifiedFlag(); // The changes are not in the file yet.
             this.logger.GetWriter(LogLevel.Error)?.Write(Hashed.Error.Save, this.path, e.Message);
+            return false;
         }
         finally
         {
@@ -225,6 +237,104 @@ public partial class VaultControl
 
         this.NewlyCreated = true;
         this.Root.SetPassword(password);
+    }
+
+    /// <summary>
+    /// Gets the file that a symbolic link refers to. A save replaces the vault, so it would replace the link by a file, or fail on Windows.<br/>
+    /// A link whose target is missing or cannot be found is kept, so that loading fails. A new vault would hide the missing one (e.g. its volume is not mounted).
+    /// </summary>
+    /// <param name="path">The path of the vault, which may be missing.</param>
+    /// <returns>The path of the target, or <paramref name="path"/> itself if it is not a link.</returns>
+    private static string ResolveLink(string path)
+    {
+        var fullPath = Path.GetFullPath(path);
+        try
+        {
+            if (new FileInfo(fullPath).LinkTarget is null)
+            {// Not a link, or missing.
+                return path;
+            }
+
+            var target = OperatingSystem.IsWindows() ? GetFinalPath(fullPath) : GetRealPath(fullPath);
+            return File.Exists(target) ? target : path;
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+        {// Only on Windows, e.g. if the link refers to itself or to a directory. Loading reports that the vault cannot be read.
+            return path;
+        }
+    }
+
+    /// <summary>
+    /// Gets the file that Windows opens for a link. The prefix <c>\\?\</c> is necessary for a target on a network share:
+    /// without it, <see cref="File.ResolveLinkTarget(string, bool)"/> returns a wrong path.
+    /// </summary>
+    /// <param name="fullPath">The full path of the link.</param>
+    /// <returns>The path of the target without the prefix, or <see langword="null"/> if the target is missing.</returns>
+    private static string? GetFinalPath(string fullPath)
+    {
+        const string Prefix = @"\\?\";
+        const string SharePrefix = @"\\?\UNC\";
+
+        if (!fullPath.StartsWith(Prefix, StringComparison.Ordinal))
+        {
+            fullPath = fullPath.StartsWith(@"\\", StringComparison.Ordinal) ? SharePrefix + fullPath[2..] : Prefix + fullPath;
+        }
+
+        var target = File.ResolveLinkTarget(fullPath, true)?.FullName;
+        if (!File.Exists(target))
+        {// Check it with the prefix: if the target is missing, the path contains the text of the link (e.g. with '..' or '/'), which could refer to another file without the prefix.
+            return null;
+        }
+
+        if (target.StartsWith(SharePrefix, StringComparison.Ordinal))
+        {
+            return @"\\" + target[SharePrefix.Length..];
+        }
+
+        return target.StartsWith(Prefix, StringComparison.Ordinal) ? target[Prefix.Length..] : target;
+    }
+
+    /// <summary>
+    /// Follows the links of a path name by name, as Unix does. There, <c>..</c> after a link to a directory is the parent of its target.<br/>
+    /// <see cref="File.ResolveLinkTarget(string, bool)"/> removes <c>..</c> from the text of the path instead, so it can return another file.
+    /// </summary>
+    /// <param name="fullPath">The full path.</param>
+    /// <returns>The path without links, or <see langword="null"/> if there are too many of them (e.g. a link refers to itself).</returns>
+    private static string? GetRealPath(string fullPath)
+    {
+        var realPath = "/";
+        var remainingLinks = MaxLinks;
+        var names = new List<string>(fullPath.Split('/'));
+        for (var i = 0; i < names.Count; i++)
+        {
+            if (names[i] is "" or ".")
+            {
+                continue;
+            }
+
+            if (names[i] == "..")
+            {
+                realPath = Path.GetDirectoryName(realPath) ?? realPath;
+                continue;
+            }
+
+            var path = Path.Combine(realPath, names[i]);
+            if (new FileInfo(path).LinkTarget is not { } target)
+            {
+                realPath = path;
+                continue;
+            }
+
+            if (remainingLinks-- == 0)
+            {
+                return null;
+            }
+
+            realPath = target.StartsWith('/') ? "/" : realPath;
+            names.InsertRange(i + 1, target.Split('/'));
+        }
+
+        return realPath;
     }
 
     /// <summary>

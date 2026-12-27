@@ -41,8 +41,10 @@ public class NewAuthoritySubcommand : ISimpleCommand<AuthoritySubcommandNewOptio
 
         if (result)
         {// Success
-            await this.vaultControl.SaveAsync();
-            this.logger.GetWriter()?.Write(Hashed.Authority.Created, options.Name);
+            if (await this.vaultControl.TrySaveAsync())
+            {
+                this.logger.GetWriter()?.Write(Hashed.Authority.Created, options.Name);
+            }
         }
         else
         {// Failed

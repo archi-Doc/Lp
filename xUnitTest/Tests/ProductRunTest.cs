@@ -335,6 +335,18 @@ public sealed class ProductRunTest : IDisposable
     }
 
     [Fact]
+    public async Task TheDataIsSavedAlthoughAMachineDoesNotStop()
+    {// The machine only ends when the data is saved, so a shutdown that waits for it does not end.
+        this.DisableNtp();
+        await this.Run(context => AddUnit<StuckMachineUnit>(context)); // Ends after the lifespan.
+
+        Assert.True(StuckMachineUnit.HasSaved);
+        var log = this.ReadLog();
+        Assert.Contains(HashedString.Get(Hashed.Error.MachineNotStopped), log);
+        Assert.EndsWith("Terminated", log.TrimEnd());
+    }
+
+    [Fact]
     public async Task TheMachineOfADomainIsCreatedAfterItsData()
     {// A machine that runs before the data exists terminates, and the domain has no machine.
         this.DisableNtp();
@@ -547,6 +559,63 @@ public sealed class ProductRunTest : IDisposable
 
         async Task IUnitPersistable.SaveAsync(UnitContext unitContext, CancellationToken cancellationToken)
             => CompletedRunsWhenSaving = SlowMachine.CompletedRuns;
+    }
+
+    private class StuckMachineUnit : UnitBase, IUnitExecutable, IUnitPersistable
+    {
+        private readonly BigMachine bigMachine;
+
+        public StuckMachineUnit(UnitContext context, BigMachine bigMachine)
+            : base(context)
+        {
+            this.bigMachine = bigMachine;
+        }
+
+        public static bool HasSaved { get; private set; }
+
+        async Task IUnitExecutable.StartAsync(UnitContext unitContext, CancellationToken cancellationToken)
+        {
+            _ = this.bigMachine.ManualControl.GetOrCreate<StuckMachine>().RunAsync();
+            await StuckMachine.Started.WaitAsync(Timeout, cancellationToken);
+        }
+
+        async Task IUnitExecutable.StopAsync(UnitContext unitContext, CancellationToken cancellationToken)
+        {
+        }
+
+        async Task IUnitExecutable.TerminateAsync(UnitContext unitContext, CancellationToken cancellationToken)
+        {
+        }
+
+        async Task IUnitPersistable.LoadAsync(UnitContext unitContext, CancellationToken cancellationToken)
+        {
+        }
+
+        async Task IUnitPersistable.SaveAsync(UnitContext unitContext, CancellationToken cancellationToken)
+        {
+            HasSaved = true;
+            StuckMachine.End();
+        }
+    }
+}
+
+[MachineObject]
+public partial class StuckMachine : Machine
+{// Ignores the request to stop until End() is called.
+    private static readonly TaskCompletionSource StartedSource = new(TaskCreationOptions.RunContinuationsAsynchronously);
+    private static readonly TaskCompletionSource EndSource = new(TaskCreationOptions.RunContinuationsAsynchronously);
+
+    public static Task Started => StartedSource.Task;
+
+    public static void End()
+        => EndSource.TrySetResult();
+
+    [StateMethod(0)]
+    protected async Task<StateResult> Initial(StateParameter parameter)
+    {
+        StartedSource.TrySetResult();
+        await EndSource.Task;
+        return StateResult.Terminate;
     }
 }
 

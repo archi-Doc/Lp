@@ -17,6 +17,7 @@ namespace xUnitTest;
 [Collection(LpFixtureCollection.Name)]
 public sealed class VaultControlTest : IClassFixture<LpFixture>, IDisposable
 {
+    private const int PrivilegeNotHeld = unchecked((int)0x80070522);
     private static readonly TimeSpan ShortInterval = TimeSpan.FromMilliseconds(1); // For a file that remains in use, so every retry fails.
 
     private readonly LpFixture fixture;
@@ -164,6 +165,91 @@ public sealed class VaultControlTest : IClassFixture<LpFixture>, IDisposable
         }
 
         Assert.False(File.Exists(vaultPath + ".tmp"));
+    }
+
+    [Fact]
+    public async Task AVaultThatIsALinkIsSavedToItsTarget()
+    {
+        var targetPath = Path.Combine(this.directory, "Target", "Keys.th");
+        await this.CreateVault(targetPath, "Key1");
+        var vaultPath = Path.Combine(this.directory, "Vault.th");
+        CreateLink(Path.Combine(this.directory, "Link.th"), Path.Combine("Target", "Keys.th"));
+        CreateLink(vaultPath, "Link.th"); // A link to a link
+
+        var control = this.CreateVaultControl(new ScriptedUserInterfaceService(), vaultPath, "Data", "pass");
+        await control.LoadAsync();
+        Assert.Equal(["Key1"], control.Root.GetNames());
+        control.Root.AddByteArray("Key2", [2]);
+        await control.SaveAsync();
+
+        Assert.Equal("Link.th", new FileInfo(vaultPath).LinkTarget);
+        Assert.Equal(["Key1", "Key2"], await this.ReadNames(targetPath));
+        Assert.Equal([targetPath], Directory.GetFiles(Path.GetDirectoryName(targetPath)!));
+        Assert.Equal(2, Directory.GetFiles(this.directory).Length); // Only the links
+    }
+
+    [Theory]
+    [InlineData("Link/Vault.th", "../Keys/Keys.th")] // The directory of the vault is a link.
+    [InlineData("Vault.th", "Link/../Keys/Keys.th")] // The target is reached through a link.
+    public async Task AVaultThatIsALinkIsTheFileThatTheSystemOpens(string path, string target)
+    {// The parent of 'Link' is 'Disk' for Unix, but the test directory according to the path. Windows decides differently for the second link.
+        string[] files = [Path.Combine(this.directory, "Disk", "Keys", "Keys.th"), Path.Combine(this.directory, "Keys", "Keys.th")];
+        await this.CreateVault(files[0], "Key1");
+        await this.CreateVault(files[1], "Key2");
+        var linkedDirectory = Directory.CreateDirectory(Path.Combine(this.directory, "Disk", "Data")).FullName;
+        CreateLink(Path.Combine(this.directory, "Link"), linkedDirectory);
+        var vaultPath = Path.Combine(this.directory, path);
+        CreateLink(vaultPath, target.Replace('/', Path.DirectorySeparatorChar));
+
+        var data = await File.ReadAllBytesAsync(vaultPath, TestContext.Current.CancellationToken);
+        var otherFile = files.Single(x => !File.ReadAllBytes(x).AsSpan().SequenceEqual(data));
+        var otherData = await File.ReadAllBytesAsync(otherFile, TestContext.Current.CancellationToken);
+
+        var control = this.CreateVaultControl(new ScriptedUserInterfaceService(), vaultPath, "Data", "pass");
+        await control.LoadAsync();
+        control.Root.AddByteArray("Added", [3]);
+        Assert.True(await control.TrySaveAsync());
+
+        Assert.NotNull(new FileInfo(vaultPath).LinkTarget);
+        Assert.Contains("Added", await this.ReadNames(files.Single(x => x != otherFile)));
+        Assert.Equal(otherData, await File.ReadAllBytesAsync(otherFile, TestContext.Current.CancellationToken));
+    }
+
+    [Theory]
+    [InlineData("Target/Keys.th")] // For example, the volume of the target is not mounted.
+    [InlineData("Vault.th")] // The link refers to itself.
+    public async Task AVaultWhoseLinkHasNoTargetIsNotReplacedByANewOne(string target)
+    {
+        var targetDirectory = Directory.CreateDirectory(Path.Combine(this.directory, "Target")).FullName;
+        var vaultPath = Path.Combine(this.directory, "Vault.th");
+        CreateLink(vaultPath, target.Replace('/', Path.DirectorySeparatorChar));
+
+        var ui = new ScriptedUserInterfaceService();
+        var control = this.CreateVaultControl(ui, vaultPath, "Data", "pass");
+        control.RetryInterval = ShortInterval;
+        await Assert.ThrowsAsync<PanicException>(control.LoadAsync);
+        Assert.False(control.NewlyCreated);
+        Assert.Empty(ui.Lines);
+        Assert.NotNull(new FileInfo(vaultPath).LinkTarget);
+        Assert.Empty(Directory.GetFiles(targetDirectory));
+    }
+
+    [Theory]
+    [InlineData("Link/Vault.th", "../Keys/Keys.th")] // The target is 'Disk/Keys/Keys.th'.
+    [InlineData("Vault.th", "Keys/Keys.th.")] // Windows removes the last dot from a path, but not from the target of a link.
+    public async Task AMissingTargetIsNotReplacedByTheFileAtThePathOfTheLink(string path, string target)
+    {
+        var otherFile = Path.Combine(this.directory, "Keys", "Keys.th");
+        await this.CreateVault(otherFile, "Key1");
+        var linkedDirectory = Directory.CreateDirectory(Path.Combine(this.directory, "Disk", "Data")).FullName;
+        CreateLink(Path.Combine(this.directory, "Link"), linkedDirectory);
+        var vaultPath = Path.Combine(this.directory, path);
+        CreateLink(vaultPath, target.Replace('/', Path.DirectorySeparatorChar));
+        Assert.ThrowsAny<IOException>(() => File.ReadAllBytes(vaultPath));
+
+        var control = this.CreateVaultControl(new ScriptedUserInterfaceService(), vaultPath, "Data", "pass");
+        control.RetryInterval = ShortInterval;
+        await Assert.ThrowsAsync<PanicException>(control.LoadAsync);
     }
 
     [Fact]
@@ -566,6 +652,18 @@ public sealed class VaultControlTest : IClassFixture<LpFixture>, IDisposable
         await Assert.ThrowsAsync<PanicException>(control.LoadAsync);
         Assert.False(control.NewlyCreated);
         Assert.False(File.Exists(vaultPath));
+    }
+
+    private static void CreateLink(string path, string target)
+    {
+        try
+        {
+            _ = Directory.Exists(target) ? Directory.CreateSymbolicLink(path, target) : File.CreateSymbolicLink(path, target); // Windows distinguishes them.
+        }
+        catch (IOException e) when (e.HResult == PrivilegeNotHeld)
+        {// Windows without the developer mode
+            Assert.Skip(e.Message);
+        }
     }
 
     private async Task<VaultControl> CreateVault(string path, string name)

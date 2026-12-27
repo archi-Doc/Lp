@@ -52,6 +52,31 @@ public sealed class DataDirectoryLockTest : IDisposable
     }
 
     [Fact]
+    public void ABackupCanReadTheFileOfALockedDirectory()
+    {
+        Assert.SkipUnless(OperatingSystem.IsWindows(), "On Unix, the lock only concerns programs that ask for it.");
+
+        using var first = DataDirectoryLock.TryCreate(this.directory);
+        Assert.NotNull(first);
+        using var reader = this.OpenForReading();
+        Assert.Null(DataDirectoryLock.TryCreate(this.directory));
+    }
+
+    [Fact]
+    public void AReaderOfTheFileDoesNotLockTheDirectory()
+    {
+        Assert.SkipUnless(OperatingSystem.IsWindows(), "On Unix, the lock only concerns programs that ask for it.");
+
+        DataDirectoryLock.TryCreate(this.directory)!.Dispose(); // Creates the file.
+        using var reader = this.OpenForReading();
+        using var first = DataDirectoryLock.TryCreate(this.directory);
+        Assert.NotNull(first);
+    }
+
+    [Fact]
     public void AnotherFailureIsNotReportedAsAUsedDirectory()
         => Assert.ThrowsAny<IOException>(() => DataDirectoryLock.TryCreate(Path.Combine(this.directory, "missing")));
+
+    private FileStream OpenForReading()
+        => new(Path.Combine(this.directory, DataDirectoryLock.Filename), FileMode.Open, FileAccess.Read, FileShare.ReadWrite);
 }
