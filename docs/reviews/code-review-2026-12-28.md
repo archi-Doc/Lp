@@ -55,14 +55,13 @@
 
 | 対象 | 変更前 | 変更後 |
 | --- | ---: | ---: |
-| リモートコンソールへの100行の出力（片道 25 ms） | 6.2 s | 0.12 s |
-| 同（ループバック） | 164〜200 ms・506 KB | 4 ms・60 KB |
-| 起動時と終了時の Vault の保存（変更がない場合） | 46〜51 ms | 4 ms |
+| リモートコンソールへの100行の出力（片道 25 ms） | 1.54 s | 0.06 s |
+| 同（ループバック） | 42 ms・513 KB | 16 ms・62 KB |
 | 終了 | 93〜97 ms | 40〜44 ms |
 | マスターキーからの鍵の導出（起動時） | 24.4 ms・645〜744 KB | 9.8 ms・140 KB |
 | `Contract.GetHashCode` | 55 ns・40 B | 4.4 ns・0 B |
 
-起動から Running までの時間は、測定の誤差の範囲で変わらない。空のディレクトリでの最初の起動だけは、作った鍵を使う前に保存するため、Running まで約 50 ms 長い（終了は約 50 ms 短い）。`Contract.Equals` は内容を比べるようになり、5 ns から 677 ns になった（呼び出し元の `Linkage.TryCreate` は約 220 µs）。
+起動から Running までの時間は、測定の誤差の範囲で変わらない（起動の準備のあとに加えた Vault の保存は、変更がなければ約 4 ms）。空のディレクトリでの最初の起動だけは、作った鍵を使う前に保存するため、Running まで約 50 ms 長い（終了は約 50 ms 短い）。`Contract.Equals` は内容を比べるようになり、5 ns から 677 ns になった（呼び出し元の `Linkage.TryCreate` は約 220 µs）。
 
 `LpSignatureBenchmark` を追加し、`LpAllocationBenchmark` を広げた。
 
@@ -74,14 +73,14 @@
 
 ## XMLドキュメントコメント
 
-公開のクラス、構造体、レコード、インターフェースは 469件中 52件にしか説明がなかった。現在の 489件すべてに付けた（partial の型は、主な宣言だけ）。既存のコメントはコードと照合し、事実と違うもの、足りないものを直した。
+公開のクラス、構造体、レコード、インターフェースは 432件中 48件にしか説明がなかった。現在の 489件すべてに付けた（partial の型は、主な宣言だけ）。既存のコメントはコードと照合し、事実と違うもの、足りないものを直した。
 
 ## テスト
 
 | | 修正前 | 修正後 |
 | --- | ---: | ---: |
-| テスト | 272件 | 984件 |
-| Lp の手書きコードの行カバレッジ | 3,738 / 6,523 = 57.30% | 6,197 / 6,787 = 91.31% |
+| テスト | 272件 | 988件 |
+| Lp の手書きコードの行カバレッジ | 3,738 / 6,523 = 57.30% | 6,206 / 6,801 = 91.25% |
 
 残りは、Lp の実際の鍵が必要な処理、開発者用のコマンド（`test`、`benchmark`、`mics` など）、判断待ちのコード、呼び出し元のないコード、単純なプロパティ。
 
@@ -93,7 +92,15 @@
 - データディレクトリに `Lock` ファイルができる。旧版と新版の二重起動は検出できない。
 - `MergerConfiguration.MaxCredits` が 0 の構成は、既定値の 1,000,000 になる。
 - `new-vault` などが、未定義の番号の `-kind` と `-lifetime` を拒否する。鍵と識別子の後ろに余分な文字があると拒否する。
-- `CreateEquityCredit` と `PingSubcommand.Ping` に省略可能な引数が増えたため、呼び出し側の再ビルドが必要。
+- `MasterKey` の後ろに余分な文字があると、エラーを表示し、マスターキーなしで起動する（従来は余分な文字を無視した）。
+- シェルが外さない引用符（cmd.exe や `launchSettings.json` の一重引用符など）は、値の一部になる。`-VaultPass 'abc'` のパスワードは、`abc` ではなく引用符を含む。`-DataDirectory 'C:\My data'` や、引用符で囲まない `-Domain {Name=a, Code=b}` は空白で切れるので、二重引用符で囲む。
+- SIGTERM と SIGHUP で終わったときの終了コードは、143 と 129 ではなく 0 になる。終了の確認はしない。
+- `Vault.th.<UTC時刻>` には、その時点の鍵とパスワードが残る。あとで鍵を削除してもパスワードを変えても反映されないため、不要になったら手で削除する。
+- 旧版が1つのコマンドにつないで保存したバッチは、そのまま残る。`change-batch` で入れ直す。
+- `sign-evolproof` は、証明を複数行ではなく1行で出力する。
+- `restart-remote-container` は、指定した鍵が無効なら中断する（従来は環境変数の鍵を使った）。オーソリティと Vault の名前も指定できる。
+- `IMergerAdministration.AssignDomain` は未実装なので、`Success` ではなく `NotSupported` を返す。
+- `CreateEquityCredit`、`PingSubcommand.Ping`、`NetsphereHelper.Get` に省略可能な引数が増えたため、呼び出し側の再ビルドが必要。約30のコマンドとマシンは、公開コンストラクタの引数が変わった（依存性の注入で作る場合は影響しない）。
 
 ## 判断が必要な点
 
@@ -106,12 +113,12 @@
 - `Order.Validate` は、範囲外の数量と未定義の種類を受け入れる。`MergedEvidence` は、範囲外の数量を受け入れる。
 - `Proof` のユニオンに登録していない型は定数として署名され、署名が内容を保証しない。パッケージの利用者が型を追加した場合だけ起きる。
 - `NodeProof.IsAuthorized` はノード自身が署名するため、自分で「承認済み」と名乗れる。
-- 証明と `OwnerToken` の `Equals` は内容の一部を比べない。数量だけが違う未署名の証明は等しい。
+- 証明の `Equals` は内容の一部を比べない。数量だけが違う未署名の証明は等しい。
 - ドメインのルートは、発行者をマージャーとみなした Credit を管理する。ドメインが別の発行者を指定していれば、別の Credit になる。
 - 暗号化した `CryptoKey` は、元の公開鍵の 32ビットのハッシュを含む。候補の鍵の一覧があれば、持ち主を特定できる。
 - 期限の切れた Credential は、再起動まで有効なままになる。2つのノードで順序が違うとハッシュが一致せず、毎回すべての一覧を交換する。
 - `CryptoTransferProof` の元の鍵には、署名から外すレベルが付いているが、直列化されて相手に渡る。
-- `FlatCredit` は `CreditBase` のユニオンに登録されておらず、保存すると失われる。`OwnerData` のコレクションには、コメントが求めるロックがない。
+- `FlatCredit` は `CreditBase` のユニオンに登録されておらず、保存すると失われる。`OwnerData` の2つのコレクションにはロックがなく、変更と、保存や列挙が重なりうる（今は変更するコードがない）。
 - `LpDogmaMachine` は Evol の数量をマージャーに渡す。コメントと `lp-create-credit` では発行者に渡す。
 - リンカーだけのノードは Lp の管理サービスを提供しないが、`SignLinkage` を実行できるのはリンカーだけである。
 - `Authority` は 32バイトより長いシードを受け入れるが、`GetSeedKey()` が例外を投げる。
@@ -132,11 +139,13 @@
 
 ### 未使用の公開メンバー
 
-`Product.Run(LpOptions)`、`LpBase.Initialize` の `defaultMode`、`LpBoardService.CreateBoard`、`MergerBase.lpBase`、`Proof.Account`、`TruncateExpirationMics`、`Credit.MaxBinarySize`、`OrderFeeType`（`OrderFee.Type` は `OwnerFeeType` を使う）、`test -count`、`show-domain-machine`、`InfoSubcommandLp`（登録されていない）、`TestOnlyFilter`、`MergerOrTestFilter`、`TemporaryMemoryLogFilter`、クリスタル `Mono`（毎回読み書きするが使わない）、`NodeControlMachine` のコマンド `ShowStatus`、`Batch.ShowCommands(string[], ILogger)`（コマンドをログファイルにも書く。今は使われない）、`strings-*.tinyhand` の 13 の文字列（`Success.Deserialized`、`Success.NodeAdded`、`Error.KeyVault`、`Error.Authorization`、`Vault.NotAvailable`、`Vault.AddSuccess`、`Subcommands.NodeKey.Changed`、`Subcommands.NodeKey.InvalidKey`、`Peer.ParseFailure`、`Peer.CodeFailure`、`Peer.Confirmation`、`Dogma.NoLpKey`、`Domain.ServiceEnabled`）。
+`LpBase` の `IsFirstRun`、`IsConsole`、`TryLoadUtf8Async`、`SaveUtf8Async`、`ModestLogger.SetLogger`、`StringHelper.UnwrapQuote`、`LpConstants.SeparatorSymbol`、`Merger.GetEquityCreditPoint`、`LpDogmaMachine.Count`、`MergerRemote.NestedCommand.RemoteKey`、`RemoteUserInterfaceReceiverAgent.CancellationToken`、`BenchmarkSubcommand.CurveName`、`GCSubcommand` と `MicsSubcommand` の `LpUnit`、`operate-credit` の `NestedCommand` の `SeedKey` と `CreditIdentity`、`CryptoKey.SubIdMaxLength`、`NodeProof.DefaultValidMics`、`TruncateExpirationSeconds`、`DomainControl.Prepare` の `unitContext`、空のクラス `LinkagePoint`、`Product.Run(LpOptions)`、`LpBase.Initialize` の `defaultMode`、`LpBoardService.CreateBoard`、`MergerBase.lpBase`、`Proof.Account`、`TruncateExpirationMics`、`Credit.MaxBinarySize`、`OrderFeeType`（`OrderFee.Type` は `OwnerFeeType` を使う）、`test -count`、`show-domain-machine`、`InfoSubcommandLp`（登録されていない）、`TestOnlyFilter`、`MergerOrTestFilter`、`TemporaryMemoryLogFilter`、クリスタル `Mono`（毎回読み書きするが使わない）、`NodeControlMachine` のコマンド `ShowStatus`、`Batch.ShowCommands(string[], ILogger)`（コマンドをログファイルにも書く。今は使われない）、`strings-*.tinyhand` の 13 の文字列（`Success.Deserialized`、`Success.NodeAdded`、`Error.KeyVault`、`Error.Authorization`、`Vault.NotAvailable`、`Vault.AddSuccess`、`Subcommands.NodeKey.Changed`、`Subcommands.NodeKey.InvalidKey`、`Peer.ParseFailure`、`Peer.CodeFailure`、`Peer.Confirmation`、`Dogma.NoLpKey`、`Domain.ServiceEnabled`）。
+
+`Benchmark` と `Playground` の `NodeAddress`、`ByteArrayPoolObsolete`、`FixedArrayPoolObsolete`、`NullFilter`、`Program.DebugRun` などは、コメントアウトされたコードから使われるか、まったく使われない。使う場合は、先に `DualAddress.TryParse`（不正な文字列でも `true` を返す）と `NodeAddress.TryParse`（IPv6 のポートが 0 になる）を直す。
 
 ### 依存ライブラリ
 
-- SimpleCommandLine: 型付きのオプション（`operate-credit` の `CreditIdentity` など）のメンバー名を間違えても、既定値のまま受け入れる。列挙型は未定義の番号を受け入れる。
+- SimpleCommandLine: 型付きのオプション（`operate-credit` の `CreditIdentity` など）のメンバー名を間違えても、識別子などの値が読めなくても、エラーにせず既定値を使う。そのため、別の Credit を操作することがある。列挙型は未定義の番号を受け入れる。
 - Netsphere: `Connect`、`SetAuthenticationToken` と一部の呼び出しに取り消しのトークンがない。Linux では、`NtpCorrection` の名前解決を取り消せない。
 - Tinyhand: `MaxLength` が、復元時に init 専用のメンバーに適用されない。
 

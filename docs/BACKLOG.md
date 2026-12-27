@@ -43,7 +43,7 @@ The question is described in [SPEC.md](SPEC.md); this table only records the eff
 | B17 | `DomainAssignment.ToString()` includes `Code`, which can be a private key. | Whether the text form is for display or for storage. |
 | B35 | A start with `NodeSecretKey` or `MasterKey` replaces the node key in the vault, so the original identity of the node is lost. | Whether the options import a key or apply only to this run. |
 | B36 | A seed phrase in another case, or with an invisible character, gives another key without a warning. A `MasterKey` with one wrong character does the same, because it has no checksum. | Reject, normalize or warn. Keys created in this way must remain reachable. |
-| B37 | `remotebench` sends the remote private key to every registered runner, and with `-Test` any node can register. | Who may register, and which key a runner gets. |
+| B37 | `remotebench` sends the remote private key to every registered runner except the first. With `-Test`, any node can register, and can raise the limits of its connection. | Who may register, and which key a runner gets. |
 | B38 | Two processes that share one vault (`VaultPath`) lose no key, but the vault holds only the keys of the last one; the others are in a preserved file. | Whether the versions are merged. |
 | B39 | An option file that cannot be read is only reported, and the node starts with default options and new keys. | Whether the start ends. |
 
