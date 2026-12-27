@@ -73,7 +73,7 @@ public sealed class NetSubcommandTest : IClassFixture<LpNetworkFixture>, IDispos
         using var source = new CancellationTokenSource();
         var log = await this.Execute<PunchSubcommand>(x => Cancel(x.Execute(new() { DestinationNode = this.silentNode.ToString(), }, [], source.Token), source));
         netStats.Reset();
-        Assert.Contains("[INF PunchSubcommand] (Canceled,", log);
+        Assert.Contains("[ERR PunchSubcommand] (Canceled,", log);
     }
 
     [Fact]

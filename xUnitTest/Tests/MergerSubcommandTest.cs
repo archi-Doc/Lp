@@ -76,6 +76,13 @@ public class MergerSubcommandTest : IClassFixture<LpNetworkFixture>
     }
 
     [Fact]
+    public async Task ACreditThatIsNotCreatedIsAnError()
+    {
+        var log = await this.CreateCredit(this.NewCreditIdentity(), async x => true, TestContext.Current.CancellationToken);
+        Assert.EndsWith($"[ERR {nameof(CreateCreditSubcommand)}] {T3csResult.NotAuthenticated}", log);
+    }
+
+    [Fact]
     public async Task TheReasonOfAFailedAuthenticationIsLogged()
     {
         var services = this.fixture.ServiceProvider.GetRequiredService<NetUnit>().Services;

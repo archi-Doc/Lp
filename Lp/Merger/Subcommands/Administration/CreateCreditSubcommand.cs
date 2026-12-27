@@ -38,6 +38,6 @@ public class CreateCreditSubcommand : ISimpleCommand
 
         var service = connection.GetService<IMergerAdministration>();
         var r = await service.CreateCredit(creditIdentity);
-        this.logger.GetWriter()?.Write($"{r.ToString()}");
+        this.logger.GetWriter(r == T3csResult.Success ? LogLevel.Information : LogLevel.Error)?.Write($"{r.ToString()}");
     }
 }
