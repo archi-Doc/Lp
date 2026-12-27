@@ -138,6 +138,6 @@ public class ProofEqualityTest
 
         var now = Mics.GetCorrected();
         var evidence = new ContractableEvidence(true, proof, proof, now, now + Mics.FromSeconds(60));
-        Assert.Contains(publicKey.ToString(), evidence.ToString());
+        Assert.Equal($"{{{proof}}}/{publicKey}", evidence.ToString()); // The proof, then the merger, which has the same key.
     }
 }
