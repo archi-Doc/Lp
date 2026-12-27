@@ -11,12 +11,14 @@ public class RemoveAuthoritySubcommand : ISimpleCommand<AuthoritySubcommandNameO
     private readonly AuthorityControl authorityControl;
     private readonly ILogger logger;
     private readonly IUserInterfaceService userInterfaceService;
+    private readonly VaultControl vaultControl;
 
-    public RemoveAuthoritySubcommand(ILogger<RemoveAuthoritySubcommand> logger, AuthorityControl authorityControl, IUserInterfaceService userInterfaceService)
+    public RemoveAuthoritySubcommand(ILogger<RemoveAuthoritySubcommand> logger, AuthorityControl authorityControl, IUserInterfaceService userInterfaceService, VaultControl vaultControl)
     {
         this.authorityControl = authorityControl;
         this.logger = logger;
         this.userInterfaceService = userInterfaceService;
+        this.vaultControl = vaultControl;
     }
 
     public async Task Execute(AuthoritySubcommandNameOptions options, string[] args, CancellationToken cancellationToken)
@@ -38,6 +40,7 @@ public class RemoveAuthoritySubcommand : ISimpleCommand<AuthoritySubcommandNameO
 
         if (result)
         {// Success
+            await this.vaultControl.SaveAsync();
             this.logger.GetWriter()?.Write(Hashed.Authority.Removed, options.AuthorityName);
         }
         else

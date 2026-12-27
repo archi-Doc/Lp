@@ -53,4 +53,13 @@ public class SeedphraseTest
         Assert.Equal(Seedphrase.DefaultNumberOfWords, phrase.Split(' ').Length);
         Assert.Equal(32, Seedphrase.TryGetSeed(phrase)!.Length);
     }
+
+    [Fact]
+    public void EveryGeneratedPhraseIsValid()
+    {// The commands that create a key rely on it.
+        for (var i = 0; i < 1_000; i++)
+        {
+            Assert.NotNull(Seedphrase.TryGetSeed(Seedphrase.Create()));
+        }
+    }
 }

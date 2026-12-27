@@ -1,7 +1,6 @@
 ﻿// Copyright (c) All contributors. All rights reserved. Licensed under the MIT license.
 
 using System.Diagnostics;
-using CrossChannel;
 using Lp.Services;
 using Lp.T3cs;
 using Netsphere.Crypto;
@@ -12,20 +11,16 @@ namespace Lp.Subcommands;
 [SimpleCommand("test")]
 public class TestSubcommand : ISimpleCommand<TestOptions>
 {
-    private readonly LocalRadio radio;
     private readonly ILogger logger;
-    private readonly LpUnit lpUnit;
     private readonly IUserInterfaceService userInterfaceService;
     private readonly AuthorityControl authorityControl;
     private readonly LpBoardService lpBoardService;
     private readonly CreditService creditService;
 
-    public TestSubcommand(LocalRadio radio, ILogger<TestSubcommand> logger, IUserInterfaceService userInterfaceService, LpUnit lpUnit, AuthorityControl authorityControl, LpBoardService lpBoardService, LpService lpService, CreditService creditService)
+    public TestSubcommand(ILogger<TestSubcommand> logger, IUserInterfaceService userInterfaceService, AuthorityControl authorityControl, LpBoardService lpBoardService, CreditService creditService)
     {
-        this.radio = radio;
         this.logger = logger;
         this.userInterfaceService = userInterfaceService;
-        this.lpUnit = lpUnit;
         this.authorityControl = authorityControl;
         this.lpBoardService = lpBoardService;
         this.creditService = creditService;
@@ -38,17 +33,7 @@ public class TestSubcommand : ISimpleCommand<TestOptions>
         var r = await this.creditService.CreateEquityCredit(LpConstants.LpIdentity, cancellationToken);
         r.Dispose();
 
-        try
-        {
-            var nn = Alternative.NetNode;
-            var st = TinyhandSerializer.SerializeToString(nn);
-            var mx = SeedKeyHelper.MaxPrivateKeyLengthInBase64;
-            // var creditIdentity = TinyhandSerializer.DeserializeFromString<CreditIdentity>(args[0].TrimQuotesAndBracket());
-            var creditIdentity = TinyhandSerializer.DeserializeFromString<CreditIdentity>(args[0]);
-        }
-        catch
-        {
-        }
+        // var creditIdentity = TinyhandSerializer.DeserializeFromString<CreditIdentity>(args[0].TrimQuotesAndBracket());
 
         this.userInterfaceService.WriteLine(LpConstants.LpPublicKey.ToString());
         this.userInterfaceService.WriteLine(LpConstants.LpCredit.ToString());

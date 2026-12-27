@@ -45,6 +45,7 @@ Error=
 
 Vault=
   AlreadyExists="{0} already exists"
+  InvalidName="名前 '{0}' は無効です"
   NoVault="{0} does not exist"
   AskNew="Do you want to create new Vault?"
   Create="Creating new Vault"

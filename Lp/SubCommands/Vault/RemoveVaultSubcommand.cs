@@ -19,7 +19,7 @@ public class RemoveVaultSubcommand : ISimpleCommand<SimpleVaultOptions>
     {
         if (!this.vaultControl.Root.Contains(options.Name))
         {// Not found
-            this.logger.GetWriter()?.Write(Hashed.Vault.NotFound, options.Name);
+            this.logger.GetWriter(LogLevel.Error)?.Write(Hashed.Vault.NotFound, options.Name);
             return;
         }
         else
@@ -33,6 +33,7 @@ public class RemoveVaultSubcommand : ISimpleCommand<SimpleVaultOptions>
 
         if (this.vaultControl.Root.Remove(options.Name))
         {
+            await this.vaultControl.SaveAsync().ConfigureAwait(false);
             this.userInterfaceService.WriteLine(HashedString.Get(Hashed.Vault.Removed, options.Name));
         }
         else

@@ -19,7 +19,7 @@ public partial class Batch
         [SimpleOption("Name", Description = "Batch name", IsRequired = true)]
         public string Name { get; init; } = string.Empty;
 
-        [SimpleOption("Command", Description = "Command content. To specify multiple commands, use the multiline delimiter \"\"\".", IsRequired = true)]
+        [SimpleOption("Command", Description = "Command content. To specify multiple commands, use the multiline delimiter \"\"\".", IsRequired = true, ArgumentProcessing = ArgumentProcessing.AsIs)]
         public string Command { get; init; } = string.Empty;
     }
 
@@ -42,4 +42,25 @@ public partial class Batch
             logger.GetWriter()?.Write(x);
         }
     }
+
+    /// <summary>
+    /// Shows the commands to the user only: they can contain secrets, and a logger also writes to the log file.
+    /// </summary>
+    /// <param name="commands">The commands.</param>
+    /// <param name="userInterfaceService">The user interface.</param>
+    internal static void ShowCommands(string[] commands, IUserInterfaceService userInterfaceService)
+    {
+        foreach (var x in commands)
+        {
+            userInterfaceService.WriteLine(x);
+        }
+    }
+
+    /// <summary>
+    /// Splits the option <see cref="Options.Command"/> into commands, one for each line that is not blank.
+    /// </summary>
+    /// <param name="text">The text as it was entered (<see cref="ArgumentProcessing.AsIs"/>, since the parser would otherwise join the lines). Escaped quotes are unescaped here.</param>
+    /// <returns>The commands.</returns>
+    internal static string[] SplitCommands(string text)
+        => text.Replace("\\\"", "\"").Replace("\\'", "'").Split('\n', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
 }

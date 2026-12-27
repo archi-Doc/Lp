@@ -26,6 +26,7 @@ public class AuthorityLifecycleTest
         var withoutSeed = new Authority(null, AuthorityLifecycle.Application, 0);
         var withShortSeed = new Authority([1, 2, 3], AuthorityLifecycle.Application, 0);
         Assert.NotEqual(withoutSeed.GetSignaturePublicKey(), withShortSeed.GetSignaturePublicKey());
+        Assert.NotEqual(new Authority([1, 2, 3], AuthorityLifecycle.Application, 0).GetSignaturePublicKey(), withShortSeed.GetSignaturePublicKey()); // Not derived from the short seed.
         Assert.NotEqual(0, withoutSeed.GetHashCode());
     }
 

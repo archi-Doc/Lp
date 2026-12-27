@@ -1,6 +1,5 @@
 // Copyright (c) All contributors. All rights reserved. Licensed under the MIT license.
 
-using Arc.Unit;
 using Lp;
 using Lp.Services;
 using Microsoft.Extensions.DependencyInjection;
@@ -23,7 +22,7 @@ public class AuthorityControlTest : IClassFixture<LpFixture>
     [Fact]
     public async Task AnAuthorityIsRetrievedWithAndWithoutItsPassword()
     {
-        var ui = new StubUserInterfaceService("pass");
+        var ui = new ScriptedUserInterfaceService("pass");
         var control = new AuthorityControl(ui, this.vaultControl);
         var name = Guid.NewGuid().ToString("N");
 
@@ -48,7 +47,7 @@ public class AuthorityControlTest : IClassFixture<LpFixture>
     [Fact]
     public async Task AnExpiredAuthorityIsRenewedAfterTheUserSuppliesThePassword()
     {
-        var ui = new StubUserInterfaceService("pass");
+        var ui = new ScriptedUserInterfaceService("pass");
         var control = new AuthorityControl(ui, this.vaultControl);
         var name = Guid.NewGuid().ToString("N");
 
@@ -72,15 +71,15 @@ public class AuthorityControlTest : IClassFixture<LpFixture>
     [Fact]
     public async Task AWrongPasswordIsRetriedUntilTheUserGivesUp()
     {
-        var ui = new StubUserInterfaceService(null);
+        var ui = new ScriptedUserInterfaceService("wrong", "wrong") { WaitsForCancellation = true, };
         var control = new AuthorityControl(ui, this.vaultControl);
         var name = Guid.NewGuid().ToString("N");
 
         var authority = new Authority(new byte[32], AuthorityLifecycle.Duration, Mics.FromMinutes(10));
         Assert.True(control.NewAuthority(name, "pass", authority));
 
-        Assert.Null(await control.GetAuthority(name, null, TestContext.Current.CancellationToken));
-        Assert.Equal(1, ui.PasswordRequests);
+        Assert.Null(await control.GetAuthority(name, null, new CancellationToken(true))); // The third prompt is canceled.
+        Assert.Equal(3, ui.PasswordRequests);
 
         Assert.True(control.RemoveAuthority(name));
     }
@@ -117,67 +116,10 @@ public class AuthorityControlTest : IClassFixture<LpFixture>
     [Fact]
     public async Task AnUnknownNameYieldsNoAuthority()
     {
-        var control = new AuthorityControl(new StubUserInterfaceService("pass"), this.vaultControl);
+        var control = new AuthorityControl(new ScriptedUserInterfaceService("pass"), this.vaultControl);
         var name = Guid.NewGuid().ToString("N");
         Assert.Null(await control.GetAuthority(name, null, TestContext.Current.CancellationToken));
         Assert.Null(await control.GetAuthority(name, "pass", TestContext.Current.CancellationToken));
         Assert.DoesNotContain(name, control.GetNames());
-    }
-
-    private sealed class StubUserInterfaceService : IUserInterfaceService
-    {
-        private readonly string? password;
-
-        public StubUserInterfaceService(string? password)
-        {
-            this.password = password;
-        }
-
-        public int PasswordRequests { get; private set; }
-
-        public Task<InputResult> ReadPassword(bool cancelOnEscape, string? description, CancellationToken cancellationToken = default)
-        {
-            this.PasswordRequests++;
-            return Task.FromResult(this.password is null ? new InputResult(InputResultKind.Canceled) : new InputResult(this.password));
-        }
-
-        public Task<InputResult> ReadLine(bool cancelOnEscape, string? description, CancellationToken cancellationToken = default)
-            => Task.FromResult(new InputResult(InputResultKind.Canceled));
-
-        public Task<InputResultKind> ReadYesNo(bool cancelOnEscape, string? description, CancellationToken cancellationToken = default)
-            => Task.FromResult(InputResultKind.Canceled);
-
-        public void EnqueueLine(string? message = null)
-        {
-        }
-
-        public void WriteLine(LogLevel logLevel, string? message)
-        {
-        }
-
-        public void Write(string? message = null, ConsoleColor color = ConsoleColor.Gray)
-        {
-        }
-
-        public void Write(ReadOnlySpan<char> message, ConsoleColor color = ConsoleColor.Gray)
-        {
-        }
-
-        public void WriteLine(string? message = null, ConsoleColor color = ConsoleColor.Gray)
-        {
-        }
-
-        public void WriteLine(ReadOnlySpan<char> message, ConsoleColor color = ConsoleColor.Gray)
-        {
-        }
-
-        public Task<InputResult> ReadLineAsync(CancellationToken cancellationToken = default)
-            => Task.FromResult(new InputResult(InputResultKind.Canceled));
-
-        public ConsoleKeyInfo ReadKey(bool intercept) => default;
-
-        public bool EnableColor { get; set; }
-
-        public bool KeyAvailable => false;
     }
 }

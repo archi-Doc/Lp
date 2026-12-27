@@ -18,34 +18,13 @@ public class NewEncryptionKeySubcommand : ISimpleCommand<Subcommand.NewKeyOption
     {
         this.logger.GetWriter()?.Write("New encryption key");
 
-        SeedKey key;
-        var phrase = options.Seedphrase?.Trim();
-        if (string.IsNullOrEmpty(phrase))
+        var seed = Subcommand.GetOrCreateSeed(this.userInterfaceService, options.Seedphrase);
+        if (seed is null)
         {
-            phrase = Seedphrase.Create();
-            var seed = Seedphrase.TryGetSeed(phrase);
-            if (seed is not null)
-            {
-                this.userInterfaceService.WriteLine($"Seedphrase: {phrase}");
-                key = SeedKey.New(seed, KeyOrientation.Encryption);
-            }
-            else
-            {
-                key = SeedKey.NewEncryption();
-            }
-        }
-        else
-        {
-            var seed = Seedphrase.TryGetSeed(phrase);
-            if (seed == null)
-            {
-                this.userInterfaceService.WriteLine(Hashed.Seedphrase.Invalid, phrase);
-                return;
-            }
-
-            key = SeedKey.New(seed, KeyOrientation.Encryption);
+            return;
         }
 
+        var key = SeedKey.New(seed, KeyOrientation.Encryption);
         this.userInterfaceService.WriteLine(key.UnsafeToString());
         this.logger.GetWriter()?.Write(key.GetEncryptionPublicKey().ToString());
     }

@@ -33,6 +33,11 @@ internal sealed class ScriptedUserInterfaceService : IUserInterfaceService
     /// </summary>
     public bool WaitsForCancellation { get; set; }
 
+    /// <summary>
+    /// Gets or sets a value indicating whether a yes/no prompt is answered with yes.
+    /// </summary>
+    public bool AnswersYes { get; set; }
+
     public bool EnableColor { get; set; }
 
     public bool KeyAvailable => false;
@@ -55,7 +60,7 @@ internal sealed class ScriptedUserInterfaceService : IUserInterfaceService
     public async Task<InputResultKind> ReadYesNo(bool cancelOnEscape, string? description, CancellationToken cancellationToken = default)
     {
         this.InputTokens.Enqueue(cancellationToken);
-        return (await this.NoInput(cancellationToken)).Kind;
+        return this.AnswersYes ? InputResultKind.Success : (await this.NoInput(cancellationToken)).Kind;
     }
 
     public Task<InputResult> ReadLineAsync(CancellationToken cancellationToken = default)

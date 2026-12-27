@@ -8,11 +8,12 @@ namespace Lp.Subcommands.AuthorityCommand;
 [SimpleCommand("new-authority")]
 public class NewAuthoritySubcommand : ISimpleCommand<AuthoritySubcommandNewOptions>
 {
-    public NewAuthoritySubcommand(ILogger<NewAuthoritySubcommand> logger, IUserInterfaceService userInterfaceService, AuthorityControl authorityControl)
+    public NewAuthoritySubcommand(ILogger<NewAuthoritySubcommand> logger, IUserInterfaceService userInterfaceService, AuthorityControl authorityControl, VaultControl vaultControl)
     {
         this.logger = logger;
         this.userInterfaceService = userInterfaceService;
         this.authorityControl = authorityControl;
+        this.vaultControl = vaultControl;
     }
 
     public async Task Execute(AuthoritySubcommandNewOptions options, string[] args, CancellationToken cancellationToken)
@@ -20,7 +21,7 @@ public class NewAuthoritySubcommand : ISimpleCommand<AuthoritySubcommandNewOptio
         byte[]? seed = default;
         if (options.Seedphrase is not null)
         {
-            seed = Seedphrase.TryGetSeed(options.Seedphrase);
+            seed = Seedphrase.TryGetSeed(options.Seedphrase.Trim());
             if (seed is null)
             {// Write to the console only; the logger also writes to the log file, and the phrase may be almost valid.
                 this.userInterfaceService.WriteLine(Hashed.Seedphrase.Invalid, options.Seedphrase);
@@ -34,17 +35,19 @@ public class NewAuthoritySubcommand : ISimpleCommand<AuthoritySubcommandNewOptio
 
         if (result)
         {// Success
+            await this.vaultControl.SaveAsync();
             this.logger.GetWriter()?.Write(Hashed.Authority.Created, options.Name);
         }
         else
         {// Failed
-            this.logger.GetWriter()?.Write(Hashed.Authority.AlreadyExists, options.Name);
+            this.logger.GetWriter(LogLevel.Error)?.Write(Hashed.Authority.AlreadyExists, options.Name);
         }
     }
 
     private readonly ILogger logger;
     private readonly IUserInterfaceService userInterfaceService;
     private readonly AuthorityControl authorityControl;
+    private readonly VaultControl vaultControl;
 }
 
 public record AuthoritySubcommandNewOptions

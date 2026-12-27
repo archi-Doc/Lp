@@ -55,6 +55,6 @@ public class TemplateSubcommand : ISimpleCommand<TemplateSubcommand.Options>
         }
 
         this.logger.GetWriter()?.Write(seedKey.GetSignaturePublicKey().ToString());
-        this.logger.GetWriter()?.Write(options.ToString());
+        this.logger.GetWriter()?.Write(options.Credit.ToString()); // Not all options: the code can be a private key.
     }
 }

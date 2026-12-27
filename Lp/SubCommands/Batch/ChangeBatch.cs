@@ -11,11 +11,13 @@ public partial class Batch
     public class ChangeBatch : ISimpleCommand<Options>
     {
         private readonly ILogger logger;
+        private readonly IUserInterfaceService userInterfaceService;
         private readonly VaultControl vaultControl;
 
-        public ChangeBatch(ILogger<ChangeBatch> logger, VaultControl vaultControl)
+        public ChangeBatch(ILogger<ChangeBatch> logger, IUserInterfaceService userInterfaceService, VaultControl vaultControl)
         {
             this.logger = logger;
+            this.userInterfaceService = userInterfaceService;
             this.vaultControl = vaultControl;
         }
 
@@ -28,10 +30,11 @@ public partial class Batch
                 return;
             }*/
 
-            var commands = BaseHelper.SplitLines(options.Command);
+            var commands = SplitCommands(options.Command);
             this.vaultControl.Root.Add(name, commands);
+            await this.vaultControl.SaveAsync();
             this.logger.GetWriter()?.Write(Hashed.CommandGroup.Set, options.Name);
-            ShowCommands(commands, this.logger);
+            ShowCommands(commands, this.userInterfaceService);
         }
     }
 }

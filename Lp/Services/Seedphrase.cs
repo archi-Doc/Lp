@@ -79,10 +79,10 @@ public static class Seedphrase
     /// Creates a new seed phrase.
     /// </summary>
     /// <returns>A new seed phrase as a string.</returns>
-    /// <exception cref="PanicException">Thrown when the words array or dictionary is not initialized.</exception>
+    /// <exception cref="PanicException">Thrown when the list of words could not be loaded.</exception>
     public static string Create()
     {
-        if (divisor == 0 || dictionary == null)
+        if (divisor == 0)
         {
             throw new PanicException();
         }
@@ -98,7 +98,7 @@ public static class Seedphrase
 
     public static string Create(ReadOnlySpan<ushort> seedSpan)
     {
-        if (divisor == 0 || dictionary == null)
+        if (divisor == 0)
         {
             throw new PanicException();
         }
@@ -138,10 +138,10 @@ public static class Seedphrase
     /// </summary>
     /// <param name="seedphrase">The seed phrase.</param>
     /// <returns>A 32-byte seed (SHA3-256) if the phrase is valid; otherwise, null.</returns>
-    /// <exception cref="PanicException">Thrown when the words array or dictionary is not initialized.</exception>
+    /// <exception cref="PanicException">Thrown when the list of words could not be loaded.</exception>
     public static byte[]? TryGetSeed(string seedphrase)
     {
-        if (words.Length == 0 || dictionary is null)
+        if (words.Length == 0)
         {
             throw new PanicException();
         }

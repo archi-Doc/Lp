@@ -10,7 +10,7 @@ public partial class Batch
     [SimpleCommand("remove-batch")]
     public class RemoveBatch : ISimpleCommand<ExecuteOptions>
     {
-        public RemoveBatch(ILogger<ExecuteOptions> logger, VaultControl vaultControl)
+        public RemoveBatch(ILogger<RemoveBatch> logger, VaultControl vaultControl)
         {
             this.vaultControl = vaultControl;
             this.logger = logger;
@@ -21,6 +21,7 @@ public partial class Batch
             var name = GetName(options.Name);
             if (this.vaultControl.Root.Remove(name))
             {
+                await this.vaultControl.SaveAsync();
                 this.logger.GetWriter()?.Write(Hashed.CommandGroup.Removed, options.Name);
             }
             else

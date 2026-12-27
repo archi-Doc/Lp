@@ -9,18 +9,19 @@ namespace Lp.Subcommands.AuthorityCommand;
 [SimpleCommand("change-authority-password")]
 public class ChangeAuthorityPasswordSubcommand : ISimpleCommand<AuthoritySubcommandNameOptions>
 {
-    public ChangeAuthorityPasswordSubcommand(ILogger<ChangeAuthorityPasswordSubcommand> logger, IUserInterfaceService userInterfaceService, AuthorityControl authorityControl)
+    public ChangeAuthorityPasswordSubcommand(ILogger<ChangeAuthorityPasswordSubcommand> logger, IUserInterfaceService userInterfaceService, AuthorityControl authorityControl, VaultControl vaultControl)
     {
         this.logger = logger;
         this.userInterfaceService = userInterfaceService;
         this.authorityControl = authorityControl;
+        this.vaultControl = vaultControl;
     }
 
     public async Task Execute(AuthoritySubcommandNameOptions options, string[] args, CancellationToken cancellationToken)
     {
         if (!this.authorityControl.Exists(options.AuthorityName))
         {// Not found
-            this.logger.GetWriter()?.Write(Hashed.Authority.NotFound, options.AuthorityName);
+            this.logger.GetWriter(LogLevel.Error)?.Write(Hashed.Authority.NotFound, options.AuthorityName);
             return;
         }
 
@@ -36,10 +37,14 @@ public class ChangeAuthorityPasswordSubcommand : ISimpleCommand<AuthoritySubcomm
                 return;
             }
 
-            authority = await this.authorityControl.GetAuthority(options.AuthorityName, result.Text, cancellationToken);
-            if (authority is not null)
+            if (this.authorityControl.TryGetAuthority(options.AuthorityName, result.Text, out authority, out var vaultResult))
             {
                 break;
+            }
+            else if (vaultResult != VaultResult.PasswordMismatch)
+            {// No password can open it (e.g. the item is not an authority).
+                this.logger.GetWriter(LogLevel.Warning)?.Write(Hashed.Authority.NotAvailable, options.AuthorityName);
+                return;
             }
 
             this.userInterfaceService.WriteLineWarning(Hashed.Dialog.Password.NotMatch);
@@ -52,10 +57,12 @@ public class ChangeAuthorityPasswordSubcommand : ISimpleCommand<AuthoritySubcomm
         }
 
         authority.Vault?.SetPassword(result.Text);
+        await this.vaultControl.SaveAsync();
         this.logger.GetWriter(LogLevel.Warning)?.Write(Hashed.Dialog.Password.Changed);
     }
 
     private readonly ILogger logger;
     private readonly AuthorityControl authorityControl;
     private readonly IUserInterfaceService userInterfaceService;
+    private readonly VaultControl vaultControl;
 }
