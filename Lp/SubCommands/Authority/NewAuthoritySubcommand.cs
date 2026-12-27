@@ -20,7 +20,7 @@ public class NewAuthoritySubcommand : ISimpleCommand<AuthoritySubcommandNewOptio
         byte[]? seed = default;
         if (options.Seedphrase is not null)
         {
-            seed = Seedphrase.TryGetSeed(options.Seedphrase);
+            seed = Seedphrase.TryGetSeed(options.Seedphrase.Trim());
             if (seed is null)
             {// Write to the console only; the logger also writes to the log file, and the phrase may be almost valid.
                 this.userInterfaceService.WriteLine(Hashed.Seedphrase.Invalid, options.Seedphrase);
