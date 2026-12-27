@@ -29,6 +29,10 @@ using SimplePrompt;
 
 namespace Lp;
 
+/// <summary>
+/// Connects the services of a node, and controls its startup, the console loop and the shutdown.<br/>
+/// It depends on the persistent data. Get it from <see cref="Product.LpUnit"/>, because it cannot be resolved before the data has been loaded.
+/// </summary>
 public class LpUnit
 {
     public static readonly Type[] RemoteSubcommands = [
@@ -45,6 +49,10 @@ public class LpUnit
 
     #region Builder
 
+    /// <summary>
+    /// Registers the services, machines and commands of Lp, and reads <see cref="LpOptions"/> from the option file and the arguments.<br/>
+    /// An application adds its own services and commands before it builds the unit.
+    /// </summary>
     public class Builder : UnitBuilder<Product>
     {
         public Builder()
@@ -450,6 +458,9 @@ public class LpUnit
 
     #region Product
 
+    /// <summary>
+    /// Runs a built unit: loads the vault and the persistent data, starts the services, processes the console input, and saves the data at the end.
+    /// </summary>
     public class Product : UnitProduct
     {
         public Product(UnitContext context)
@@ -1002,7 +1013,7 @@ public class LpUnit
     }
 
     /// <summary>
-    /// Logs the public keys of the options that cannot be parsed. They have been ignored without a message, because the log is not available while the unit is built.
+    /// Logs the names of the options whose public key cannot be parsed. These keys have been ignored without a message, because the log is not available while the unit is built.
     /// </summary>
     private void ReportInvalidPublicKeys()
     {
