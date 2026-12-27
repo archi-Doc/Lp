@@ -28,6 +28,12 @@ public partial class NodeControlMachine : Machine
     private int count = 0;
     private long resetLifelineMics;
 
+    /// <summary>
+    /// Gets a value indicating whether the machine or the network is being stopped; either can come first.<br/>
+    /// The pings and connections are then canceled, and their results say nothing about the nodes.
+    /// </summary>
+    private bool IsStopping => this.CancellationToken.IsCancellationRequested || !this.netUnit.NetTerminal.IsActive;
+
     #endregion
 
     public NodeControlMachine(ILogger<NodeControlMachine> logger, NetUnit netUnit, NodeControl nodeControl, LpBase lpBase, Credentials credentials)
@@ -179,6 +185,10 @@ public partial class NodeControlMachine : Machine
         var ipv6Task = this.PingNetNode(netNode, true);
         var ipv4Task = this.PingNetNode(netNode, false);
         var result = await Task.WhenAll(ipv6Task, ipv4Task);
+        if (this.IsStopping)
+        {// Do not report a failure.
+            return;
+        }
 
         if ((result[0] ?? result[1]) is { } endpoint)
         {// Ipv6 is preferred if both are available.
@@ -227,6 +237,11 @@ public partial class NodeControlMachine : Machine
 
         // this.logger.GetWriter()?.Write($"Ping{(isIpv6 ? "Ipv6" : "Ipv4")}: {netNode.ToString()}");
         var result = await this.PingNetNode(netNode, isIpv6);
+        if (this.IsStopping)
+        {// Do not report a failure.
+            return;
+        }
+
         this.netStats.ReportEndpoint(isIpv6, result);
         if (result is not null)
         {
@@ -295,9 +310,18 @@ public partial class NodeControlMachine : Machine
         }
 
         await this.PingActiveNode(netNode);
+        if (this.IsStopping)
+        {// Do not start a connection, which could not be canceled.
+            return;
+        }
 
         using (var connection = await this.netUnit.NetTerminal.Connect(netNode))
         {
+            if (this.IsStopping)
+            {// Do not report a failure.
+                return;
+            }
+
             if (connection is null)
             {
                 this.nodeControl.ReportActiveNodeConnection(netNode, ConnectionResult.Failure);
