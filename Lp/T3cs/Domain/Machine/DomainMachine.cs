@@ -1,7 +1,6 @@
 ﻿// Copyright (c) All contributors. All rights reserved. Licensed under the MIT license.
 
 using System.Diagnostics.CodeAnalysis;
-using Lp.Services;
 
 namespace Lp.T3cs.Domain;
 
@@ -9,29 +8,19 @@ namespace Lp.T3cs.Domain;
 public partial class DomainMachine : Machine<ulong>
 {
     private readonly ILogger logger;
-    private readonly IUserInterfaceService userInterfaceService;
-    private readonly LpService lpService;
-    private readonly CreditService creditService;
     private readonly NetUnit netUnit;
     private readonly DomainControl domainControl;
     private DomainData? domainData;
 
     public ulong DomainHash => this.Identifier;
 
-    public DomainMachine(ILogger<DomainMachine> logger, IUserInterfaceService userInterfaceService, LpService lpService, CreditService creditService, NetUnit netUnit, DomainControl domainControl)
+    public DomainMachine(ILogger<DomainMachine> logger, NetUnit netUnit, DomainControl domainControl)
     {
         this.logger = logger;
-        this.userInterfaceService = userInterfaceService;
-        this.lpService = lpService;
-        this.creditService = creditService;
         this.netUnit = netUnit;
         this.domainControl = domainControl;
 
         this.DefaultInterval = TimeSpan.FromSeconds(1);
-    }
-
-    protected override void OnCreate(object? createParameter)
-    {
     }
 
     [StateMethod(0)]
@@ -65,7 +54,14 @@ public partial class DomainMachine : Machine<ulong>
             return StateResult.Terminate;
         }
 
-        await this.domainData.MaintainRoot(this.CancellationToken);
+        try
+        {
+            await this.domainData.MaintainRoot(this.CancellationToken);
+        }
+        catch (IOException e)
+        {// The credit cannot be read at the moment. An exception that leaves this method would terminate the machine, so try again at the next run.
+            this.logger.GetWriter(LogLevel.Error)?.Write(Hashed.Error.Unexpected, e);
+        }
 
         this.TimeUntilRun = TimeSpan.FromSeconds(5);
         return StateResult.Continue;

@@ -164,10 +164,11 @@ LpService=
   CredentialNotFound="No Credential corresponding to the Credit was found"
 
 Domain=
-  ParseError="The specified domain format is invalid: {0}"
+  ParseError="The specified domain format is invalid"
   ServiceEnabled="DomainService has been activated: {0}"
   Removed="Domain '{0}' is successfully removed"
   NotFound="Domain '{0}' is not found"
+  Invalid="Domain '{0}' is removed because its certificate is not valid"
   FailedToRetrieveSeedKey="Domain '{0}' will not be registered since the SeedKey could not be retrieved"
   Added="Domain '{0}' is successfully registered"
   RootAssigned="Root role has been assigned to domain '{0}'"

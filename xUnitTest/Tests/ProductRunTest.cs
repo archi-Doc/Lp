@@ -7,6 +7,7 @@ using Lp;
 using Lp.Data;
 using Lp.Services;
 using Lp.T3cs;
+using Lp.T3cs.Domain;
 using Microsoft.Extensions.DependencyInjection;
 using Netsphere;
 using Netsphere.Crypto;
@@ -113,6 +114,22 @@ public sealed class ProductRunTest : IDisposable
         Assert.Contains("Terminated", log);
         Assert.DoesNotContain(HashedString.Get(Hashed.Error.MachineNotStopped), log);
         Assert.DoesNotContain($" {nameof(NtpCorrection)}]", log); // No access to the NTP servers
+    }
+
+    [Fact]
+    public async Task TheMachineOfADomainIsCreatedAfterItsData()
+    {// A machine that runs before the data exists terminates, and the domain has no machine.
+        this.DisableNtp();
+        var seedKey = SeedKey.NewSignature();
+        this.options = this.options with { Domain = TestDomain.Create("test", seedKey, seedKey.UnsafeToString()).ToString(), };
+        var numberOfDomains = new List<int>();
+        await this.Run(context => context.Services.AddTransient<DomainMachine>(x =>
+        {
+            numberOfDomains.Add(x.GetRequiredService<DomainControl>().DomainDataArray.Length);
+            return ActivatorUtilities.CreateInstance<DomainMachine>(x);
+        }));
+
+        Assert.Equal([1], numberOfDomains);
     }
 
     [Fact]

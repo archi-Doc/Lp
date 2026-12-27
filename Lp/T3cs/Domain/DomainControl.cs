@@ -72,16 +72,21 @@ public partial class DomainControl
             var domainAssignment = x.Value.DomainAssignment;
             if (!domainAssignment.Validate(ValidationOption.IgnoreExpiration))
             {
+                this.logger.GetWriter(LogLevel.Error)?.Write(Hashed.Domain.Invalid, domainAssignment.Name);
                 toDelete ??= new();
                 toDelete.Add(x.Key);
                 continue;
             }
 
-            var seedKey = await this.lpService.GetSeedKeyForStartup(domainAssignment.Code).ConfigureAwait(false);
-            if (seedKey is null)
+            SeedKey? seedKey = default;
+            if (!string.IsNullOrEmpty(domainAssignment.Code))
             {
-                this.logger.GetWriter(LogLevel.Error)?.Write(Hashed.Domain.FailedToRetrieveSeedKey, domainAssignment.Name);
-                continue;
+                seedKey = await this.lpService.GetSeedKeyForStartup(domainAssignment.Code).ConfigureAwait(false);
+                if (seedKey is null)
+                {
+                    this.logger.GetWriter(LogLevel.Error)?.Write(Hashed.Domain.FailedToRetrieveSeedKey, domainAssignment.Name);
+                    continue;
+                }
             }
 
             this.AddDomainInternal(domainAssignment, seedKey);
@@ -111,7 +116,7 @@ public partial class DomainControl
         {
             if (verbose)
             {
-                this.logger.GetWriter(LogLevel.Error)?.Write(Hashed.Domain.ParseError, text);
+                this.logger.GetWriter(LogLevel.Error)?.Write(Hashed.Domain.ParseError); // Not the text: its code can be a private key, and the logger also writes to the log file.
                 this.userInterfaceService.WriteLine(StringHelper.SerializeToString(Example.DomainAssignment));
             }
 
@@ -121,6 +126,13 @@ public partial class DomainControl
         return this.AddDomain(domainAssignment, verbose, cancellationToken);
     }
 
+    /// <summary>
+    /// Adds a domain, or updates the domain with the same certificate, and creates its machine.
+    /// </summary>
+    /// <param name="domainAssignment">The domain. Without a code, it is added without its seed key.</param>
+    /// <param name="verbose"><see langword="true"/> to log an error if the seed key is not found.</param>
+    /// <param name="cancellationToken">The token to end the password prompt.</param>
+    /// <returns><see cref="T3csResult.Success"/>, <see cref="T3csResult.NoData"/> if there is no key for the code, or <see cref="T3csResult.NotAuthenticated"/> if the password was not entered.</returns>
     public async Task<T3csResult> AddDomain(DomainAssignment domainAssignment, bool verbose = true, CancellationToken cancellationToken = default)
     {
         SeedKey? seedKey = default;
@@ -129,7 +141,11 @@ public partial class DomainControl
             seedKey = await this.lpService.GetSeedKeyFromCode(domainAssignment.Code, cancellationToken).ConfigureAwait(false);
             if (seedKey is null)
             {
-                this.logger.GetWriter(LogLevel.Error)?.Write(Hashed.Domain.FailedToRetrieveSeedKey, domainAssignment.Name);
+                if (verbose)
+                {
+                    this.logger.GetWriter(LogLevel.Error)?.Write(Hashed.Domain.FailedToRetrieveSeedKey, domainAssignment.Name);
+                }
+
                 return this.lpService.AuthorityControl.Exists(domainAssignment.Code) ? T3csResult.NotAuthenticated : T3csResult.NoData; // NotAuthenticated: the password was not entered.
             }
         }
@@ -156,16 +172,15 @@ public partial class DomainControl
             hash =>
             {
                 var domainData = new DomainData(this.creditService, this.logService.GetLogger<DomainData>(), domainAssignment, domainSeedKey);
-                this.bigMachine.DomainMachine.GetOrCreate(domainHash);
                 return domainData;
             },
             (hash, original) =>
             {
                 original.Initialize(this.creditService, this.logService.GetLogger<DomainData>(), domainAssignment, domainSeedKey);
-                this.bigMachine.DomainMachine.GetOrCreate(domainHash);
                 return original;
             });
 
+        this.bigMachine.DomainMachine.GetOrCreate(domainHash); // After the data has been stored: a machine that finds no data terminates.
         return serviceClass;
     }
 

@@ -7,14 +7,10 @@ namespace Lp.T3cs.Domain;
 [SimpleCommand("show-domain-machine")]
 public class ShowDomainMachineSubcommand : ISimpleCommand<ShowDomainMachineOptions>
 {// DomainMachine: CreditPeer, RelayPeer, DataPeer
-    private readonly ILogger logger;
-    private readonly IUserInterfaceService userInterfaceService;
     private readonly BigMachine bigMachine;
 
-    public ShowDomainMachineSubcommand(ILogger<ShowDomainMachineSubcommand> logger, IUserInterfaceService userInterfaceService, BigMachine bigMachine)
+    public ShowDomainMachineSubcommand(BigMachine bigMachine)
     {
-        this.logger = logger;
-        this.userInterfaceService = userInterfaceService;
         this.bigMachine = bigMachine;
     }
 
