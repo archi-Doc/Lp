@@ -191,6 +191,23 @@ public class ProofValidationTest
         Assert.Equal(expected, owner.TrySignAndValidate(new TransferProof2(credit, new CryptoKey(ref publicKey), new CryptoKey(ref publicKey)), 60));
     }
 
+    [Theory]
+    [InlineData(true, true, true, true)]
+    [InlineData(false, true, true, false)]
+    [InlineData(true, false, true, false)]
+    [InlineData(true, true, false, false)]
+    public void ATransferRequiresEveryMember(bool hasCredit, bool hasSender, bool hasRecipient, bool expected)
+    {// The deserializer leaves a missing member null, also if its type is not nullable.
+        var publicKey = SeedKey.NewSignature().GetSignaturePublicKey();
+        var proof = new TransferProof2(
+            hasCredit ? new Credit(default, [publicKey]) : default!,
+            hasSender ? new CryptoKey(ref publicKey) : default!,
+            hasRecipient ? new CryptoKey(ref publicKey) : default!);
+        var signatureKey = proof.GetSignatureKey();
+        Assert.True(proof.PrepareForSigning(ref signatureKey, 60));
+        Assert.Equal(expected, proof.Validate(default));
+    }
+
     [Fact]
     public void TheBaseClassesWithoutARegisteredProofRequireAValue()
     {// The proofs of the union are tested in ProofUnionTest.
