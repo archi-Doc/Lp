@@ -5,7 +5,8 @@ using Netsphere.Crypto;
 namespace Lp.T3cs;
 
 /// <summary>
-/// The address of a node, signed with a key of the node, to register it in a domain. So far, only commented-out code uses it.
+/// Announces the address of a node, to register it in a domain. So far, only commented-out code uses it.<br/>
+/// Any key can sign it, so it does not prove that the key belongs to the node.
 /// </summary>
 [TinyhandObject]
 [ValueLinkObject(Isolation = IsolationLevel.Serializable)]

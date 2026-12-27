@@ -5,7 +5,8 @@ using Netsphere.Crypto;
 namespace Lp.T3cs;
 
 /// <summary>
-/// Shows that the signer is a peer of a domain. It is valid for one day at most.
+/// Announces the signer as a peer of a domain. It is valid for one day at most.<br/>
+/// Any key can sign it, and it does not name the domain, so it does not prove membership.
 /// </summary>
 [TinyhandObject]
 [ValueLinkObject(Isolation = IsolationLevel.Serializable)]
@@ -14,7 +15,7 @@ public partial class PeerProof : ProofWithPublicKey
     private const int MaxRandom = 100;
 
     /// <summary>
-    /// The peers of a domain, with one proof for each key.
+    /// The announced peers of a domain, with one proof for each key.
     /// </summary>
     [TinyhandObject(External = true)]
     public partial class GoshujinClass

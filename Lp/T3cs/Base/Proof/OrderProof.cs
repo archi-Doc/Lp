@@ -5,7 +5,7 @@ using Netsphere.Crypto;
 namespace Lp.T3cs;
 
 /// <summary>
-/// An order to exchange points of <see cref="SourceCredit"/> for <see cref="DestinationCredit"/>. Not used yet.
+/// An order to exchange points of <see cref="SourceCredit"/> for <see cref="DestinationCredit"/>. Any key can sign it. Not used yet.
 /// </summary>
 [TinyhandObject]
 public partial class OrderProof : ProofWithPublicKey
