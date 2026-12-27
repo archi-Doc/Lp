@@ -158,7 +158,7 @@ Dogma=
 ParseResultCode=
   InvalidFormat="Invalid format"
   InvalidSeedKey="Failed to parse SeedKey"
-  InvalidCredit="Failed to parse SeedKey"
+  InvalidCredit="Failed to parse Credit"
   InvalidAuthority="Authority not found"
 
 LpService=

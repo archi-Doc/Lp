@@ -49,6 +49,15 @@ public class LpServiceTest : IClassFixture<LpFixture>
     }
 
     [Fact]
+    public void EveryFailureOfTheParserHasItsOwnText()
+    {
+        var texts = Enum.GetValues<LpService.ParseResultCode>().Where(x => x != LpService.ParseResultCode.Success).Select(x => HashedString.FromEnum(x)).ToArray();
+        Assert.All(texts, x => Assert.NotEmpty(x));
+        Assert.DoesNotContain(HashedString.NotFoundMessage, texts);
+        Assert.Distinct(texts);
+    }
+
+    [Fact]
     public async Task AFailedConnectionToAMergerIsNotReportedAsAMissingNetwork()
     {// The network of the fixture is inactive, so nothing is sent.
         var ui = new ScriptedUserInterfaceService();

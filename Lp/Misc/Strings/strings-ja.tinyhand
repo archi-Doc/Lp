@@ -119,3 +119,9 @@ Merger=
 
 Linker=
   NoPrivateKey="Linker private key could not be loaded from the environment variable or Vault ('{0}'). It will be newly created and saved in the Vault"
+
+ParseResultCode=
+  InvalidFormat="形式が正しくありません"
+  InvalidSeedKey="SeedKeyを解析できませんでした"
+  InvalidCredit="クレジットを解析できませんでした"
+  InvalidAuthority="Authorityが見つかりません"
