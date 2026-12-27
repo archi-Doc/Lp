@@ -38,6 +38,12 @@ public class LpLogger
                 context.AddLogOutputResolver(NetUnit.LowLevelLoggerResolver<FileLogOutput<NetsphereLoggerOptions>>);
                 context.AddLogOutputResolver(context =>
                 {
+                    if (context.LogSourceType == typeof(MemoryLogOutput))
+                    {// TemporaryMemoryLogFilter requests the writers of this source.
+                        context.SetOutput<MemoryLogOutput>();
+                        return;
+                    }
+
                     if (context.LogLevel == LogLevel.Debug)
                     {// Debug -> no output
                         // context.SetOutput<FileLogOutput<NetsphereLoggerOptions>>();
