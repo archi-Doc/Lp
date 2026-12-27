@@ -336,7 +336,7 @@ public partial class LpDogmaMachine : Machine
         {
             if (connection is null)
             {
-                this.userInterfaceService.WriteLine($"Could not connect to {netNode.ToString()}");
+                this.userInterfaceService.WriteLine(Hashed.Error.Connect, netNode.ToString());
                 return default;
             }
 
