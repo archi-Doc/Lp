@@ -1,6 +1,5 @@
 ﻿// Copyright (c) All contributors. All rights reserved. Licensed under the MIT license.
 
-using Lp.Services;
 using Lp.T3cs;
 using SimpleCommandLine;
 
@@ -10,13 +9,11 @@ namespace Lp.Subcommands.MergerRemote;
 public class ShowMergerKeySubcommand : ISimpleCommand
 {
     private readonly ILogger logger;
-    private readonly IUserInterfaceService userInterfaceService;
     private readonly NestedCommand nestedcommand;
 
-    public ShowMergerKeySubcommand(ILogger<ShowMergerKeySubcommand> logger, IUserInterfaceService userInterfaceService, NestedCommand nestedcommand)
+    public ShowMergerKeySubcommand(ILogger<ShowMergerKeySubcommand> logger, NestedCommand nestedcommand)
     {
         this.logger = logger;
-        this.userInterfaceService = userInterfaceService;
         this.nestedcommand = nestedcommand;
     }
 

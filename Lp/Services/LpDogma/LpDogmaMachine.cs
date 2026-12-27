@@ -348,18 +348,4 @@ public partial class LpDogmaMachine : Machine
             return t;
         }
     }
-
-    private bool ValidateMergers(Credit credit)
-    {
-        foreach (var x in credit.Mergers)
-        {
-            if (!x.Validate() ||
-                !this.credentials.Nodes.TryGet(x, out _))
-            {
-                return false;
-            }
-        }
-
-        return true;
-    }
 }

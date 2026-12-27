@@ -23,7 +23,7 @@ internal static class LpDogmaHelper
         var connection = await netTerminal.Connect(node);
         if (connection is null)
         {
-            logger.GetWriter(LogLevel.Error)?.Write(Hashed.Error.Connect, netNode.ToString());
+            logger.GetWriter(LogLevel.Error)?.Write(Hashed.Error.Connect, netNode);
             return default;
         }
 
