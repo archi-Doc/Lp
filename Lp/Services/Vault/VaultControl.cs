@@ -13,6 +13,7 @@ public partial class VaultControl
     private const int MinimumFileSize = PasswordEncryption.SaltSize + PasswordEncryption.TagSize;
     private const int RetryCount = 5;
     private const int LockRetryCount = 100;
+    private const int MaxLinks = 40; // The limit of Linux.
 
     public VaultControl(ILogger<VaultControl> logger, IUserInterfaceService userInterfaceService, LpBase lpBase, CrystalOptions options)
     {// Vault cannot use CrystalControl due to its dependency on IStorageKey.
@@ -246,8 +247,57 @@ public partial class VaultControl
     /// <returns>The path of the target, or <paramref name="path"/> itself if it is not a link.</returns>
     private static string ResolveLink(string path)
     {
-        var fullPath = Path.GetFullPath(path); // On Unix, ResolveLinkTarget() returns a wrong path for a filename without a directory.
-        return File.Exists(fullPath) && File.ResolveLinkTarget(fullPath, true) is { Exists: true, } target ? target.FullName : path;
+        var fullPath = Path.GetFullPath(path);
+        if (new FileInfo(fullPath).LinkTarget is null)
+        {// Not a link, or missing.
+            return path;
+        }
+
+        var target = OperatingSystem.IsWindows() ? File.ResolveLinkTarget(fullPath, true)?.FullName : GetRealPath(fullPath);
+        return File.Exists(target) ? target : path;
+    }
+
+    /// <summary>
+    /// Follows the links of a path name by name, as Unix does. There, <c>..</c> after a link to a directory is the parent of its target.<br/>
+    /// <see cref="File.ResolveLinkTarget(string, bool)"/> removes <c>..</c> from the text of the path instead, so it can return another file.
+    /// </summary>
+    /// <param name="fullPath">The full path.</param>
+    /// <returns>The path without links, or <see langword="null"/> if there are too many of them (e.g. a link refers to itself).</returns>
+    private static string? GetRealPath(string fullPath)
+    {
+        var realPath = "/";
+        var remainingLinks = MaxLinks;
+        var names = new List<string>(fullPath.Split('/'));
+        for (var i = 0; i < names.Count; i++)
+        {
+            if (names[i] is "" or ".")
+            {
+                continue;
+            }
+
+            if (names[i] == "..")
+            {
+                realPath = Path.GetDirectoryName(realPath) ?? realPath;
+                continue;
+            }
+
+            var path = Path.Combine(realPath, names[i]);
+            if (new FileInfo(path).LinkTarget is not { } target)
+            {
+                realPath = path;
+                continue;
+            }
+
+            if (remainingLinks-- == 0)
+            {
+                return null;
+            }
+
+            realPath = target.StartsWith('/') ? "/" : realPath;
+            names.InsertRange(i + 1, target.Split('/'));
+        }
+
+        return realPath;
     }
 
     /// <summary>

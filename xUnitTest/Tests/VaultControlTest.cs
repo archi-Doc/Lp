@@ -188,6 +188,33 @@ public sealed class VaultControlTest : IClassFixture<LpFixture>, IDisposable
         Assert.Equal(2, Directory.GetFiles(this.directory).Length); // Only the links
     }
 
+    [Theory]
+    [InlineData("Link/Vault.th", "../Keys/Keys.th")] // The directory of the vault is a link.
+    [InlineData("Vault.th", "Link/../Keys/Keys.th")] // The target is reached through a link.
+    public async Task AVaultThatIsALinkIsTheFileThatTheSystemOpens(string path, string target)
+    {// The parent of 'Link' is 'Disk' for Unix, but the test directory according to the path. Windows decides differently for the second link.
+        string[] files = [Path.Combine(this.directory, "Disk", "Keys", "Keys.th"), Path.Combine(this.directory, "Keys", "Keys.th")];
+        await this.CreateVault(files[0], "Key1");
+        await this.CreateVault(files[1], "Key2");
+        var linkedDirectory = Directory.CreateDirectory(Path.Combine(this.directory, "Disk", "Data")).FullName;
+        CreateLink(Path.Combine(this.directory, "Link"), linkedDirectory);
+        var vaultPath = Path.Combine(this.directory, path);
+        CreateLink(vaultPath, target.Replace('/', Path.DirectorySeparatorChar));
+
+        var data = await File.ReadAllBytesAsync(vaultPath, TestContext.Current.CancellationToken);
+        var otherFile = files.Single(x => !File.ReadAllBytes(x).AsSpan().SequenceEqual(data));
+        var otherData = await File.ReadAllBytesAsync(otherFile, TestContext.Current.CancellationToken);
+
+        var control = this.CreateVaultControl(new ScriptedUserInterfaceService(), vaultPath, "Data", "pass");
+        await control.LoadAsync();
+        control.Root.AddByteArray("Added", [3]);
+        Assert.True(await control.TrySaveAsync());
+
+        Assert.NotNull(new FileInfo(vaultPath).LinkTarget);
+        Assert.Contains("Added", await this.ReadNames(files.Single(x => x != otherFile)));
+        Assert.Equal(otherData, await File.ReadAllBytesAsync(otherFile, TestContext.Current.CancellationToken));
+    }
+
     [Fact]
     public async Task AVaultWhoseLinkHasNoTargetIsNotReplacedByANewOne()
     {// For example, the volume of the target is not mounted.
@@ -611,7 +638,7 @@ public sealed class VaultControlTest : IClassFixture<LpFixture>, IDisposable
     {
         try
         {
-            File.CreateSymbolicLink(path, target);
+            _ = Directory.Exists(target) ? Directory.CreateSymbolicLink(path, target) : File.CreateSymbolicLink(path, target); // Windows distinguishes them.
         }
         catch (IOException e) when (e.HResult == PrivilegeNotHeld)
         {// Windows without the developer mode
