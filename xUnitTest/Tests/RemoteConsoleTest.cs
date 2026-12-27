@@ -25,6 +25,7 @@ public class RemoteConsoleTest : IClassFixture<LpNetworkFixture>
     public RemoteConsoleTest(LpNetworkFixture fixture)
     {
         this.fixture = fixture;
+        fixture.ServiceProvider.GetRequiredService<LpUnit>().NetUnit.Services.EnableNetService<IConnectionTestService>();
     }
 
     [Fact]
@@ -152,6 +153,22 @@ public class RemoteConsoleTest : IClassFixture<LpNetworkFixture>
                 await Task.WhenAll(this.Run(sender, receiver, "freeze 0"), this.Run(sender, receiver, "unknown"));
                 Assert.Single(lines.Skip(count), x => x == "[Server] Freeze completed");
             }
+        }
+    }
+
+    [Fact]
+    public async Task TheCommandsEndIfTheConnectionIsClosed()
+    {
+        var (connection, sender, receiver, _) = await this.Connect(this.fixture.RemoteSeedKey, CommandTimeout);
+        using (connection)
+        {
+            await this.Run(sender, receiver, "freeze 1000", async id =>
+            {
+                var command = this.FindCommand(id);
+                Assert.NotNull(command);
+                Assert.Equal(NetResult.Success, await connection.GetService<IConnectionTestService>().ReleaseRemoteConsole());
+                Assert.True(command.IsTerminated);
+            });
         }
     }
 

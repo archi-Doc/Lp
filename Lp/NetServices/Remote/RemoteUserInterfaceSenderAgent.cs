@@ -31,6 +31,7 @@ public partial class RemoteUserInterfaceSenderAgent : IRemoteUserInterfaceSender
 
     void INetObject.OnConnectionClosed()
     {
+        this.commands.Dispose(); // First, because the commands use the services of the scope.
         this.serviceScope.Dispose();
     }
 
@@ -104,7 +105,7 @@ public partial class RemoteUserInterfaceSenderAgent : IRemoteUserInterfaceSender
                 userInterfaceService.WriteLineError(Hashed.Error.CommandTimeout);
             }
             catch (OperationCanceledException) when (group.IsTerminated)
-            {// Canceled by the user
+            {// Canceled by the user, or the connection was closed
             }
             catch (Exception e)
             {// Nobody awaits this task, so report the exception to the user of the command, as the local console does.
