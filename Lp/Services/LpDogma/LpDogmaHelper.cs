@@ -32,6 +32,7 @@ internal static class LpDogmaHelper
         var r = await service.Authenticate(auth);
         if (r.Result.IsError())
         {
+            logger.GetWriter(LogLevel.Error)?.Write(Hashed.Error.Authorization);
             connection.Dispose();
             return default;
         }

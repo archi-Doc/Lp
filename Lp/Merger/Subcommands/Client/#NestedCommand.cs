@@ -69,7 +69,7 @@ public class Command : ISimpleCommand<Command.Options>
         this.nestedcommand.Authority = await this.authorityControl.GetAuthority(options.Authority, null, cancellationToken);
         if (this.nestedcommand.Authority is null)
         {
-            this.logger?.GetWriter(LogLevel.Error)?.Write(Hashed.Authority.NotFound, options.Authority);
+            this.authorityControl.LogFailure(this.logger, options.Authority);
             return;
         }
 

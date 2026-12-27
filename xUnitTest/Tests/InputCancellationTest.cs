@@ -72,6 +72,15 @@ public sealed class InputCancellationTest : IClassFixture<LpFixture>, IDisposabl
     }
 
     [Fact]
+    public async Task ACanceledPromptIsNotReportedAsAMissingKey()
+    {
+        this.source.Cancel();
+        var service = ActivatorUtilities.CreateInstance<LpService>(this.serviceProvider, this.authorityControl, this.ui);
+        Assert.Null(await service.GetSeedKeyFromCode(this.name, this.source.Token));
+        Assert.Empty(this.ui.Lines);
+    }
+
+    [Fact]
     public async Task ACommandPassesItsToken()
     {
         var command = ActivatorUtilities.CreateInstance<ShowAuthoritySubcommand>(this.serviceProvider, this.ui, this.authorityControl);

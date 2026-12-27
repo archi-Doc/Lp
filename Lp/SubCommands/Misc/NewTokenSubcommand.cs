@@ -22,7 +22,7 @@ public class NewTokenSubcommand : ISimpleCommand<NewTokenOptions>
         var authority = await this.authorityControl.GetAuthority(options.AuthorityName, null, cancellationToken);
         if (authority == null)
         {
-            this.logger?.GetWriter(LogLevel.Error)?.Write(Hashed.Authority.NotFound, options.AuthorityName);
+            this.authorityControl.LogFailure(this.logger, options.AuthorityName);
             return;
         }
 

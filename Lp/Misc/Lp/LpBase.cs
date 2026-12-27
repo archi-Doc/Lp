@@ -126,10 +126,6 @@ public class LpBase
         {
             this.RemotePublicKey = publicKey;
         }
-        else if (BaseHelper.TryParseFromEnvironmentVariable<SignaturePublicKey>(NetConstants.RemotePublicKeyName, out publicKey))
-        {
-            this.RemotePublicKey = publicKey;
-        }
     }
 
     public void LogInformation(LogWriter? logger)

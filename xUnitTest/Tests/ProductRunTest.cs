@@ -43,9 +43,25 @@ public sealed class ProductRunTest : IDisposable
         Assert.Contains("The reason of the failure", this.ReadLog());
     }
 
+    [Theory]
+    [InlineData(nameof(IUnitPersistable.LoadAsync))]
+    [InlineData(nameof(IUnitPersistable.SaveAsync))]
+    public async Task TheProcessEndsAfterAFailureOfTheData(string method)
+    {// Run() also checks that the independent groups (e.g. CrystalData) have terminated.
+        this.DisableNtp();
+        PersistenceFailureUnit.Method = method;
+        await this.Run(context => AddUnit<PersistenceFailureUnit>(context));
+
+        var log = this.ReadLog();
+        Assert.Contains("The reason of the failure", log);
+        Assert.Contains(method == nameof(IUnitPersistable.LoadAsync) ? "Aborted" : "Terminated", log);
+        Assert.Equal(method == nameof(IUnitPersistable.SaveAsync), File.Exists(Path.Combine(this.options.DataDirectory, "CrystalData.Supplement.Rip"))); // The other data is saved.
+    }
+
     [Fact]
     public async Task TheMachinesHaveStoppedWhenTheDataIsSaved()
     {
+        this.DisableNtp();
         await this.Run(context =>
         {
             context.AddTransient<SlowMachine>();
@@ -56,6 +72,7 @@ public sealed class ProductRunTest : IDisposable
         var log = this.ReadLog();
         Assert.Contains("Terminated", log);
         Assert.DoesNotContain(HashedString.Get(Hashed.Error.MachineNotStopped), log);
+        Assert.DoesNotContain($" {nameof(NtpCorrection)}]", log); // No access to the NTP servers
     }
 
     [Fact]
@@ -80,6 +97,12 @@ public sealed class ProductRunTest : IDisposable
         Assert.True(await product.Context.ExecutionRoot.WaitForTerminationAsync(Timeout, TerminationOptions.IncludeIndependent, TestContext.Current.CancellationToken));
     }
 
+    private void DisableNtp()
+    {// NtpMachine does not access the servers if the clock has been corrected recently: LastCorrectedMics, timeoffsets, their count, and the mean offset.
+        Directory.CreateDirectory(this.options.DataDirectory);
+        File.WriteAllText(Path.Combine(this.options.DataDirectory, NtpCorrection.Filename), $"{Mics.GetUtcNow()}, null, 1, 0");
+    }
+
     private string ReadLog()
         => TestUnit.ReadLog(this.options.DataDirectory);
 
@@ -94,15 +117,38 @@ public sealed class ProductRunTest : IDisposable
             => throw new InvalidOperationException("The reason of the failure");
     }
 
+    private class PersistenceFailureUnit : UnitBase, IUnitPersistable
+    {
+        public PersistenceFailureUnit(UnitContext context)
+            : base(context)
+        {
+        }
+
+        public static string Method { get; set; } = string.Empty;
+
+        async Task IUnitPersistable.LoadAsync(UnitContext unitContext, CancellationToken cancellationToken)
+            => Fail(nameof(IUnitPersistable.LoadAsync));
+
+        async Task IUnitPersistable.SaveAsync(UnitContext unitContext, CancellationToken cancellationToken)
+            => Fail(nameof(IUnitPersistable.SaveAsync));
+
+        private static void Fail(string method)
+        {
+            if (method == Method)
+            {
+                throw new InvalidOperationException("The reason of the failure");
+            }
+        }
+    }
+
     private class SlowMachineUnit : UnitBase, IUnitExecutable, IUnitPersistable
     {
         private readonly BigMachine bigMachine;
 
-        public SlowMachineUnit(UnitContext context, BigMachine bigMachine, NtpCorrection ntpCorrection)
+        public SlowMachineUnit(UnitContext context, BigMachine bigMachine)
             : base(context)
         {
             this.bigMachine = bigMachine;
-            ntpCorrection.LastCorrectedMics = Mics.GetUtcNow(); // NtpMachine does not access the NTP servers.
         }
 
         public static int CompletedRunsWhenSaving { get; private set; } = -1;

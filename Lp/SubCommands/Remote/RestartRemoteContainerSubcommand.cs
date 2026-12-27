@@ -24,11 +24,13 @@ public class RestartRemoteContainerSubcommand : ISimpleCommand<RestartRemoteCont
     {
         if (await NetHelper.TryGetNetNode(this.netTerminal, options.RunnerNode) is not { } netNode)
         {
+            this.logger.GetWriter(LogLevel.Error)?.Write(Hashed.Error.Connect, options.RunnerNode);
             return;
         }
 
         if (!BaseHelper.TryParseFromSourceOrEnvironmentVariable<SeedKey>(options.RemotePrivault, NetConstants.RemoteSecretKeyName, out var seedKey))
         {
+            this.logger.GetWriter(LogLevel.Error)?.Write(Hashed.Error.InvalidPrivateKey);
             return;
         }
 

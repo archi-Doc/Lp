@@ -271,6 +271,10 @@ public class LpService
         {// Success
             return authority.GetSeedKey();
         }
+        else if (cancellationToken.IsCancellationRequested)
+        {// The code names an authority, but its password was not entered.
+            return default;
+        }
 
         // Vault
         if (this.VaultControl.Root.TryGetObject<SeedKey>(code, out seedKey, out var result))

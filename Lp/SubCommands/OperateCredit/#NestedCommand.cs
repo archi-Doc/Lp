@@ -74,6 +74,7 @@ public class OperateCreditCommand : ISimpleCommand<OperateCreditCommand.Options>
         this.nestedcommand.Credit = options.CreditIdentity.ToCredit();
         if (this.nestedcommand.Credit is null)
         {
+            this.userInterfaceService.WriteLineError(Hashed.Subcommands.InvalidCreditIdentity);
             return;
         }
 

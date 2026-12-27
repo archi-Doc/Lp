@@ -184,6 +184,11 @@ public partial class DomainControl
             }
         }
 
+        if (!result)
+        {
+            this.logger.GetWriter(LogLevel.Error)?.Write(Hashed.Domain.NotFound, domainName);
+        }
+
         return result;
     }
 

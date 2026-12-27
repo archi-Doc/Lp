@@ -27,6 +27,7 @@ public class LpDogmaGetInformationSubcommand : ISimpleCommand<ConnectNetNodeOpti
             var info = await connectionAndService.Service.GetInformation();
             if (info is null)
             {
+                this.logger.GetWriter(LogLevel.Error)?.Write(Hashed.Error.Connect, options.NetNode);
                 return;
             }
 

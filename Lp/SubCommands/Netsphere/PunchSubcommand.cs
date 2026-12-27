@@ -44,6 +44,7 @@ public class PunchSubcommand : ISimpleCommand<PunchOptions>
         var ownAddress = ownNode.Address;
         if (!this.netUnit.NetTerminal.TryCreateEndpoint(ref ownAddress, EndpointResolution.PreferIpv6, out var ownEndpoint))
         {
+            this.logger.GetWriter(LogLevel.Error)?.Write(Hashed.Error.InvalidAddress, ownAddress);
             return;
         }
 

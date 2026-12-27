@@ -29,6 +29,7 @@ Error=
   Deserialize="Could not deserialize '{0}'"
   KeyVault="Could not deserialize '{0}'"
   Parse="Could not parse '{0}'"
+  CommandTimeout="コマンドが時間内に完了しなかったため、中断しました"
   InvalidAddress="{0} is not valid address."
   Connect="Could not connect to '{0}'"
   Authorization="Authorization error"
@@ -86,6 +87,7 @@ Subcommands=
   NodeKey=
     Changed="Node key changed: {0}"
     InvalidKey="'{0}' is invalid. Enter a valid private key or seedphrase"
+  CertificateProofNotCreated="CertificateProofを作成できませんでした。Codeにはクレジットのマージャーの鍵を指定してください"
   InvalidEvolProof="EvolProofが無効か、指定された鍵では署名できません"
 
 Storage=
@@ -100,6 +102,9 @@ Storage=
 
 CrystalResult=
   NoDirectory="Directory not found"
+
+Domain=
+  NotFound="ドメイン '{0}' が見つかりません"
 
 AddStorageResult=
   Success="Success"

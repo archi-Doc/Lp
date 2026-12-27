@@ -22,11 +22,6 @@ public class RemoveDomainSubcommand : ISimpleCommand<RemoveDomainSubcommand.Opti
 
     public async Task Execute(Options options, string[] args, CancellationToken cancellationToken)
     {
-        if (string.IsNullOrEmpty(options.Name))
-        {
-            return;
-        }
-
         this.domainControl.TryRemoveDomain(options.Name);
     }
 }

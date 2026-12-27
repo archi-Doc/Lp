@@ -17,6 +17,7 @@ namespace xUnitTest;
 public class RemoteConsoleTest : IClassFixture<LpNetworkFixture>
 {// Connects in the same way as RemoteSubcommand.
     private static readonly TimeSpan Timeout = TimeSpan.FromSeconds(20);
+    private static readonly TimeSpan CommandTimeout = Timeout * 3; // The server aborts a command after this time, so a test must fail before.
 
     private readonly LpNetworkFixture fixture;
 
@@ -28,7 +29,7 @@ public class RemoteConsoleTest : IClassFixture<LpNetworkFixture>
     [Fact]
     public async Task TheOutputOfACommandIsSentToTheClient()
     {
-        var (connection, sender, receiver, result) = await this.Connect(this.fixture.RemoteSeedKey);
+        var (connection, sender, receiver, result) = await this.Connect(this.fixture.RemoteSeedKey, CommandTimeout);
         using (connection)
         {
             Assert.Equal(NetResult.Success, result);
@@ -40,7 +41,7 @@ public class RemoteConsoleTest : IClassFixture<LpNetworkFixture>
     [Fact]
     public async Task AnExceptionOfACommandIsReportedToTheClient()
     {
-        var (connection, sender, receiver, _) = await this.Connect(this.fixture.RemoteSeedKey);
+        var (connection, sender, receiver, _) = await this.Connect(this.fixture.RemoteSeedKey, CommandTimeout);
         using (connection)
         {
             await this.Run(sender, receiver, "freeze 3000000"); // The number of milliseconds overflows.
@@ -54,7 +55,7 @@ public class RemoteConsoleTest : IClassFixture<LpNetworkFixture>
     [Fact]
     public async Task ACanceledCommandReturnsTheControlWithoutAnError()
     {
-        var (connection, sender, receiver, _) = await this.Connect(this.fixture.RemoteSeedKey);
+        var (connection, sender, receiver, _) = await this.Connect(this.fixture.RemoteSeedKey, CommandTimeout);
         using (connection)
         {
             await this.Run(sender, receiver, "freeze 1000", async id => Assert.Equal(NetResult.Success, await sender.Cancel(id)));
@@ -63,9 +64,30 @@ public class RemoteConsoleTest : IClassFixture<LpNetworkFixture>
     }
 
     [Fact]
+    public async Task ACommandThatTakesTooLongIsReportedToTheClient()
+    {
+        var netBase = this.fixture.ServiceProvider.GetRequiredService<NetBase>();
+        var agreement = netBase.DefaultAgreement;
+        netBase.DefaultAgreement = agreement with { TransmissionTimeout = TimeSpan.FromSeconds(1), };
+        try
+        {
+            var (connection, sender, receiver, _) = await this.Connect(this.fixture.RemoteSeedKey, TimeSpan.FromSeconds(1));
+            using (connection)
+            {
+                await this.Run(sender, receiver, "freeze 1000");
+                await this.WaitForLine(x => x.Contains(HashedString.Get(Hashed.Error.CommandTimeout)));
+            }
+        }
+        finally
+        {
+            netBase.DefaultAgreement = agreement;
+        }
+    }
+
+    [Fact]
     public async Task OnlyTheRemoteKeyIsAccepted()
     {
-        var (connection, sender, _, result) = await this.Connect(SeedKey.NewSignature());
+        var (connection, sender, _, result) = await this.Connect(SeedKey.NewSignature(), CommandTimeout);
         using (connection)
         {
             Assert.Equal(NetResult.NotAuthenticated, result);
@@ -74,12 +96,12 @@ public class RemoteConsoleTest : IClassFixture<LpNetworkFixture>
         }
     }
 
-    private async Task<(ClientConnection Connection, IRemoteUserInterfaceSender Sender, IRemoteUserInterfaceReceiver Receiver, NetResult Result)> Connect(SeedKey seedKey)
+    private async Task<(ClientConnection Connection, IRemoteUserInterfaceSender Sender, IRemoteUserInterfaceReceiver Receiver, NetResult Result)> Connect(SeedKey seedKey, TimeSpan commandTimeout)
     {
         var connection = await this.fixture.Client.Connect(this.fixture.ServerNode, Connection.ConnectMode.NoReuse);
         Assert.NotNull(connection);
 
-        var agreement = new ConnectionAgreement() { MinimumConnectionRetentionMics = Mics.FromMinutes(1), TransmissionTimeout = Timeout, };
+        var agreement = new ConnectionAgreement() { MinimumConnectionRetentionMics = Mics.FromMinutes(1), TransmissionTimeout = commandTimeout, };
         var token = CertificateToken<ConnectionAgreement>.CreateAndSign(agreement, seedKey, connection);
         var serverConnection = connection.PrepareBidirectionalConnection();
         var sender = connection.GetService<IRemoteUserInterfaceSender>();

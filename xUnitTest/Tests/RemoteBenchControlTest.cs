@@ -44,11 +44,12 @@ public class RemoteBenchControlTest : IClassFixture<LpNetworkFixture>
     [Fact]
     public async Task ACanceledAggregationEnds()
     {
+        using var connection = await this.Register();
         using var source = new CancellationTokenSource();
-        var task = this.control.Start(new(), source.Token);
+        var task = this.control.Start(new() { Total = TestBenchRunner.NoReport, }, source.Token);
         Assert.NotNull(task);
         source.Cancel();
-        await task.WaitAsync(TimeSpan.FromSeconds(5), TestContext.Current.CancellationToken);
+        await task.WaitAsync(TimeSpan.FromSeconds(20), TestContext.Current.CancellationToken); // Otherwise, it waits one minute for the record.
     }
 
     private async Task<ClientConnection> Register()
@@ -67,12 +68,19 @@ public class RemoteBenchControlTest : IClassFixture<LpNetworkFixture>
 [NetObject]
 public class TestBenchRunner : IRemoteBenchRunner
 {// The third runner fails to start.
+    public const int NoReport = 0;
+
     private static int startCount;
 
     public static int StartCount => startCount;
 
     async Task<NetResult> IRemoteBenchRunner.Start(int total, int concurrent, string? remoteNode, string? remotePrivateKey)
     {
+        if (total == NoReport)
+        {
+            return NetResult.Success;
+        }
+
         if (Interlocked.Increment(ref startCount) == 3)
         {
             return NetResult.Refused;

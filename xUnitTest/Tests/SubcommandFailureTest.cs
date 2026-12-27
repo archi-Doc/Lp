@@ -2,9 +2,11 @@
 
 using Arc.Unit;
 using Lp;
+using Lp.Services;
 using Lp.Subcommands;
 using Lp.Subcommands.T3cs;
 using Microsoft.Extensions.DependencyInjection;
+using Netsphere;
 using Netsphere.Crypto;
 using Tinyhand;
 using Xunit;
@@ -46,6 +48,24 @@ public class SubcommandFailureTest : IClassFixture<LpFixture>
         var command = ActivatorUtilities.CreateInstance<ExportSubcommandOptions>(this.fixture.ServiceProvider);
         var output = Path.Combine(this.fixture.DataDirectory, "Canceled.tinyhand");
         await Assert.ThrowsAnyAsync<OperationCanceledException>(() => command.Execute(new() { Output = output, }, [], new CancellationToken(true))); // Handled by the caller of the commands.
+    }
+
+    [Theory]
+    [InlineData("remove-domain -Name unknown", "Domain 'unknown' is not found")]
+    [InlineData("get-node-information", "Could not parse: ")]
+    [InlineData("show-vault nested", "Vault could not get 'nested'")]
+    [InlineData("new-token locked", "Could not get authority 'locked'")]
+    [InlineData("new-token unknown", "Authority 'unknown' is not found")]
+    public async Task AFailedCommandIsLogged(string command, string expected)
+    {
+        this.fixture.ServiceProvider.GetRequiredService<VaultControl>().Root.AddVault("nested", out _);
+        this.fixture.ServiceProvider.GetRequiredService<AuthorityControl>().NewAuthority("locked", "pass", new Authority(new byte[32], AuthorityLifecycle.Duration, Mics.FromMinutes(10)));
+
+        using var source = new CancellationTokenSource();
+        source.Cancel(); // Ends the prompt for the password.
+        Assert.DoesNotContain(expected, await this.fixture.ReadLog());
+        await this.fixture.ServiceProvider.GetRequiredService<LpUnit>().Subcommand(command, source.Token);
+        Assert.Contains(expected, await this.fixture.ReadLog());
     }
 
     [Fact]

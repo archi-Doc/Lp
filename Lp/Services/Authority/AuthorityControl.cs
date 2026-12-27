@@ -38,7 +38,7 @@ public class AuthorityControl
         var authority = await this.GetAuthority(name, null, cancellationToken).ConfigureAwait(false);
         if (authority is null)
         {
-            logger?.GetWriter(LogLevel.Error)?.Write(Hashed.Authority.NotFound, name);
+            this.LogFailure(logger, name);
             return default;
         }
 
@@ -57,6 +57,14 @@ public class AuthorityControl
         var authority = await this.GetAuthority(name, null, cancellationToken).ConfigureAwait(false);
         return authority?.GetSeedKey();
     }
+
+    /// <summary>
+    /// Logs that <see cref="GetAuthority(string, string?, CancellationToken)"/> returned <c>null</c>: the authority does not exist, or its password was not entered.
+    /// </summary>
+    /// <param name="logger">The logger.</param>
+    /// <param name="name">The name of the authority.</param>
+    public void LogFailure(ILogger? logger, string name)
+        => logger?.GetWriter(LogLevel.Error)?.Write(this.Exists(name) ? Hashed.Authority.NotAvailable : Hashed.Authority.NotFound, name);
 
     /// <summary>
     /// Retrieves an <see cref="Authority"/> instance by name, optionally using a password.

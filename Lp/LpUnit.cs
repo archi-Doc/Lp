@@ -792,7 +792,7 @@ public class LpUnit
 
     public async Task Save(UnitContext context)
     {
-        Directory.CreateDirectory(this.LpBase.DataDirectory);
+        await this.LogFailure(async () => Directory.CreateDirectory(this.LpBase.DataDirectory));
 
         // Vault
         if (this.NetUnit.NetBase.IsValidNodeKey)
@@ -800,11 +800,11 @@ public class LpUnit
             this.VaultControl.Root.AddObject(NetConstants.NodeSecretKeyName, this.NetUnit.NetBase.NodeSeedKey);
         }
 
-        await this.VaultControl.SaveAsync();
+        await this.VaultControl.SaveAsync(); // Creates the directory, and logs a failure.
 
-        await context.SendSaveAsync();
+        await this.LogFailure(() => context.SendSaveAsync());
 
-        await this.CrystalControl.StoreAndRip();
+        await this.LogFailure(() => this.CrystalControl.StoreAndRip());
     }
 
     public async Task Start(UnitContext context)
@@ -948,8 +948,8 @@ public class LpUnit
                         {
                             await this.Subcommand(inputResult.Text, context2.CancellationToken);
                         }
-                        catch (OperationCanceledException)
-                        {
+                        catch (OperationCanceledException) when (context2.IsTerminated)
+                        {// Canceled by the user
                         }
                         catch (Exception e)
                         {
@@ -1003,19 +1003,23 @@ public class LpUnit
     {
         this.LogUnit.RootLogService.GetWriter<DefaultLogSource>()?.Write("Termination process initiated");
 
-        await LogFailure(this.StopMachines); // The machines use the units and change the data, so stop them before both are finished.
-        await LogFailure(() => context.SendTerminateAsync());
+        await this.LogFailure(this.StopMachines); // The machines use the units and change the data, so stop them before both are finished.
+        await this.LogFailure(() => context.SendTerminateAsync());
+    }
 
-        async Task LogFailure(Func<Task> function)
+    /// <summary>
+    /// Executes a step of the shutdown. If it fails, the exception is logged and the shutdown continues, so that the other data is saved and the process ends.
+    /// </summary>
+    /// <param name="step">The step.</param>
+    private async Task LogFailure(Func<Task> step)
+    {
+        try
         {
-            try
-            {
-                await function();
-            }
-            catch (Exception e)
-            {// Continue, because the data must be saved.
-                this.LogUnit.RootLogService.GetWriter<DefaultLogSource>(LogLevel.Error)?.Write(Hashed.Error.Unexpected, e);
-            }
+            await step();
+        }
+        catch (Exception e)
+        {
+            this.LogUnit.RootLogService.GetWriter<DefaultLogSource>(LogLevel.Error)?.Write(Hashed.Error.Unexpected, e);
         }
     }
 
@@ -1034,5 +1038,6 @@ public class LpUnit
 
         this.LogUnit.RootLogService.GetWriter<DefaultLogSource>()?.Write(abort ? "Aborted" : "Terminated");
         await this.LogUnit.FlushAndTerminateAsync().ConfigureAwait(false); // Write logs added after Terminate().
+        this.ExecutionRoot.RequestTermination(TerminationOptions.IncludeIndependent); // CrystalData only ends by itself if the data has been saved successfully.
     }
 }

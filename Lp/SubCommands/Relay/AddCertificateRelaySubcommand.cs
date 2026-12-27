@@ -53,6 +53,7 @@ public class AddCertificateRelaySubcommand : ISimpleCommand<AddCertificateRelayO
         {
             if (relayConnection is null)
             {
+                this.logger.GetWriter(LogLevel.Error)?.Write(Hashed.Error.Connect, netNode.ToString());
                 return;
             }
 

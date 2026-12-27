@@ -58,12 +58,13 @@ public partial class NewCertificateProofSubcommand : ISimpleCommand<NewCertifica
             mergedProof = new MergedProof(new(publicKey, 1, options.Credit));
             if (!seedKey.TrySignAndValidate(mergedProof, 60))
             {
-                return;
+                mergedProof = default;
             }
         }
 
         if (mergedProof is null)
         {
+            this.userInterfaceService.WriteLineError(Hashed.Subcommands.CertificateProofNotCreated);
             return;
         }
 
@@ -72,6 +73,7 @@ public partial class NewCertificateProofSubcommand : ISimpleCommand<NewCertifica
         var certificateProof = new CertificateProof(mergedProof, node);
         if (!seedKey.TrySignAndValidate(certificateProof, 60))
         {
+            this.userInterfaceService.WriteLineError(Hashed.Subcommands.CertificateProofNotCreated);
             return;
         }
 

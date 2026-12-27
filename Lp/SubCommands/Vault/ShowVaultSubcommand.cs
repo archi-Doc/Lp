@@ -42,6 +42,10 @@ public class ShowVaultSubcommand : ISimpleCommand<SimpleVaultOptions>
             {
                 this.consoleService.WriteLine($"Vault '{options.Name}': {key.UnsafeToString()}");
             }
+            else
+            {// Another type (e.g. a nested vault), or it could not be deserialized.
+                this.logger.GetWriter(LogLevel.Error)?.Write(Hashed.Vault.NoData, options.Name);
+            }
         }
     }
 

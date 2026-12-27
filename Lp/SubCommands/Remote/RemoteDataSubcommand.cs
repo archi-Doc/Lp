@@ -29,7 +29,8 @@ internal class RemoteDataSubcommand : ISimpleCommand<RemoteDataOptions>
         var r = await NetHelper.TryGetStreamService<IRemoteData>(this.netTerminal, options.Node, options.RemotePrivateKey, 100_000_000);
         if (r.Connection is null ||
             r.Service is null)
-        {
+        {// Invalid node or key, or the connection failed.
+            this.logger.GetWriter(LogLevel.Error)?.Write(Hashed.Error.Connect, options.Node);
             return;
         }
 
@@ -39,6 +40,7 @@ internal class RemoteDataSubcommand : ISimpleCommand<RemoteDataOptions>
             var sendStream = await r.Service.Put("RemoteData.data", 1024 * 1024);
             if (sendStream is null)
             {
+                this.logger.GetWriter(LogLevel.Error)?.Write(Hashed.Error.Save, "RemoteData.data", options.Node);
                 return;
             }
 

@@ -46,6 +46,7 @@ public class LpCreateCreditSubcommand : ISimpleCommand<LpCreateCreditOptions>
         var evolProof = new EvolProof(default, value, targetValue, targetIdentity);
         if (!lpSeedKey.TrySignAndValidate(evolProof, 10))
         {
+            this.userInterfaceService.WriteLineError(Hashed.Subcommands.InvalidEvolProof);
             return;
         }
 

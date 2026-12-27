@@ -35,6 +35,12 @@ internal static class TestUnit
     public static string ReadLog(string dataDirectory)
     {
         var directory = Path.Combine(dataDirectory, "Logs");
-        return Directory.Exists(directory) ? string.Concat(Directory.GetFiles(directory, "Log*.txt").Select(File.ReadAllText)) : string.Empty;
+        return Directory.Exists(directory) ? string.Concat(Directory.GetFiles(directory, "Log*.txt").Select(Read)) : string.Empty;
+
+        static string Read(string path)
+        {// The unit may be writing to the file.
+            using var reader = new StreamReader(new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite));
+            return reader.ReadToEnd();
+        }
     }
 }

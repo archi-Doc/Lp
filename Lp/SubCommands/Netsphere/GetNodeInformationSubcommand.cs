@@ -17,12 +17,8 @@ public class GetNodeInformationSubcommand : ISimpleCommand
 
     public async Task Execute(string[] args, CancellationToken cancellationToken)
     {
-        if (args.Length == 0)
-        {
-            return;
-        }
-
-        if (!NetNode.TryParseNetNode(this.logger, args[0], out var node))
+        var nodeText = args.Length > 0 ? args[0] : string.Empty;
+        if (!NetNode.TryParseNetNode(this.logger, nodeText, out var node))
         {
             return;
         }

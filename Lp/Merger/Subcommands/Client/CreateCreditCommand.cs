@@ -43,6 +43,10 @@ public class CreateCreditCommand : ISimpleCommand<CreateCreditOptions>
         {
             this.logger.GetWriter()?.Write(result2.ToString());
         }
+        else
+        {
+            this.logger.GetWriter(LogLevel.Error)?.Write(response2.ToString() ?? string.Empty);
+        }
     }
 
     private readonly ILogger logger;
