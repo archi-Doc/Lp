@@ -3,6 +3,8 @@
 using Lp;
 using Lp.T3cs;
 using Netsphere.Crypto;
+using Tinyhand;
+using ValueLink.Integrality;
 using Xunit;
 
 namespace xUnitTest;
@@ -42,6 +44,20 @@ public class CredentialNodesTest
         var proof = new CredentialProof(key, CredentialKind.Merger, new MergerState());
         Assert.False(nodes.TryAdd(new CredentialEvidence(proof)));
         Assert.Empty(nodes.ToArray());
+    }
+
+    [Fact]
+    public void AnEvidenceWithoutAProofIsRejectedWithoutThrowing()
+    {// A remote node can send nil as the proof.
+        var evidence = TinyhandSerializer.Deserialize<CredentialEvidence>(TinyhandSerializer.Serialize(new CredentialEvidence(null!)));
+        Assert.NotNull(evidence);
+        Assert.Null(evidence.Proof);
+
+        Assert.False(evidence.Validate(default));
+        Assert.False(evidence.ValidateAndVerify());
+        Assert.False(evidence.ValidateAndVerifyExceptProof(default));
+        Assert.Equal(IntegralityResult.InvalidData, CredentialEvidence.Integrality.Default.IntegrateObject(new(), evidence));
+        Assert.False(new CredentialNodes().TryAdd(evidence));
     }
 
     [Fact]

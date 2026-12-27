@@ -61,7 +61,7 @@ public partial class CredentialEvidence : Evidence
 
     public override Proof BaseProof => this.Proof;
 
-    public SignaturePublicKey CredentialKey => this.Proof.GetSignatureKey();
+    public SignaturePublicKey CredentialKey => this.Proof?.GetSignatureKey() ?? default; // The key is read before a received evidence is validated.
 
     // public bool IsAuthorized => this.Proof.Value.Point > 0;
 
