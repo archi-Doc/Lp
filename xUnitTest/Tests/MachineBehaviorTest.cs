@@ -170,7 +170,16 @@ public class LifespanTest : IClassFixture<LifespanTest.Fixture>
     public async Task TheApplicationIsTerminatedAfterTheLifespan()
     {
         var machine = this.fixture.ServiceProvider.GetRequiredService<BigMachine>().LpControlMachine.GetOrCreate();
-        await machine.RunAsync(); // One run per second
+        var log = await this.fixture.ReadLog(async () =>
+        {
+            for (var i = 0; i < Fixture.Lifespan - 1; i++)
+            {// One run per second
+                await machine.RunAsync();
+            }
+        });
+
+        Assert.Contains("Lp will terminate in 10 seconds.", log);
+        Assert.Equal(1, log.AsSpan().Count("Lp will terminate in")); // Not every second
         Assert.False(this.fixture.Context.ExecutionRoot.IsTerminated);
         await machine.RunAsync();
         Assert.True(this.fixture.Context.ExecutionRoot.IsTerminated);
@@ -178,8 +187,10 @@ public class LifespanTest : IClassFixture<LifespanTest.Fixture>
 
     public sealed class Fixture : LpFixture
     {
+        public const int Lifespan = 12;
+
         public Fixture()
-            : base(new() { Lifespan = 2, })
+            : base(new() { Lifespan = Lifespan, })
         {
         }
     }
