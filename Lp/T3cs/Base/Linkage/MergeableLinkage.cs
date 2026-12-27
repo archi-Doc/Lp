@@ -4,6 +4,10 @@ using System.Diagnostics.CodeAnalysis;
 
 namespace Lp.T3cs;
 
+/// <summary>
+/// The linkage that a linker returns for an evol (<see cref="ILinkerClient.Evol"/>). The link time identifies it in a collection.<br/>
+/// Unfinished: the service is not implemented yet.
+/// </summary>
 [ValueLinkObject]
 [TinyhandObject]
 public partial class MergeableLinkage : Linkage

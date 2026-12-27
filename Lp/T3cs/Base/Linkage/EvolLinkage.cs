@@ -6,6 +6,10 @@ using ValueLink.Integrality;
 
 namespace Lp.T3cs;
 
+/// <summary>
+/// The linkage for an evol, which converts a value in one credit into a value in another. A collection contains one linkage for each linker.<br/>
+/// Unfinished: both proofs must be a <see cref="LinkProof"/>, so it cannot hold an <see cref="EvolProof"/> yet.
+/// </summary>
 [TinyhandObject]
 [ValueLinkObject(Isolation = IsolationLevel.Serializable, Integrality = true)]
 public partial class EvolLinkage : Linkage
@@ -15,6 +19,10 @@ public partial class EvolLinkage : Linkage
 
     #region Integrality
 
+    /// <summary>
+    /// Adds linkages, for example those received from another node, to a collection.<br/>
+    /// A linkage must be verified, and it replaces that of the same linker only if its link time is later.
+    /// </summary>
     public class Integrality : Integrality<EvolLinkage.GoshujinClass, EvolLinkage>
     {
         public static readonly Integrality Default = new()
