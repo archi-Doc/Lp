@@ -93,6 +93,13 @@ public partial class RemoteUserInterfaceSenderAgent : IRemoteUserInterfaceSender
             {
                 this.logger.GetWriter(LogLevel.Warning)?.Write("Timeout");
             }
+            catch (OperationCanceledException)
+            {
+            }
+            catch (Exception e)
+            {// Nobody awaits this task, so report the exception to the user of the command, as the local console does.
+                this.serviceProvider.GetRequiredService<IUserInterfaceService>().WriteLine(e.ToString());
+            }
             finally
             {
                 group.Dispose();

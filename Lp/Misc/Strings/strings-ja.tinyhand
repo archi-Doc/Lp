@@ -21,7 +21,9 @@ Success=
   NodeAdded="ノード追加: {0}"
 
 Error=
+  Unexpected="予期しないエラーが発生しました: {0}"
   Load="Could not load '{0}'"
+  LoadData="永続データを読み込めませんでした: {0}"
   Save="Could not save '{0}': {1}"
   Deserialize="Could not deserialize '{0}'"
   KeyVault="Could not deserialize '{0}'"
@@ -83,6 +85,7 @@ Subcommands=
   NodeKey=
     Changed="Node key changed: {0}"
     InvalidKey="'{0}' is invalid. Enter a valid private key or seedphrase"
+  InvalidEvolProof="EvolProofが無効か、指定された鍵では署名できません"
 
 Storage=
   CreateLocal="Creating storage with local filer"

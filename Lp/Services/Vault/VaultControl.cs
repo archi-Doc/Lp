@@ -103,8 +103,9 @@ public partial class VaultControl
             {
                 File.Move(this.path, preservedPath);
             }
-            catch
+            catch (Exception e)
             {
+                this.logger.GetWriter(LogLevel.Error)?.Write(Hashed.Error.Save, preservedPath, e.Message);
                 throw new PanicException();
             }
 

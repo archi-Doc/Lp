@@ -17,23 +17,26 @@ public class ExportSubcommandOptions : ISimpleCommand<ExportSubcommandOptionsOpt
 
     public async Task Execute(ExportSubcommandOptionsOptions options, string[] args, CancellationToken cancellationToken)
     {
+        var utf = TinyhandSerializer.SerializeToUtf8(this.LpUnit.LpBase.Options with { OptionsPath = string.Empty, });
+
+        var path = this.LpUnit.LpBase.CombineDataPathAndPrepareDirectory(options.Output, LpOptions.DefaultOptionsName);
+        if (File.Exists(path) &&
+            await this.userInterfaceService.ReadYesNo(true, Hashed.Dialog.ConfirmOverwrite, path) != InputResultKind.Success)
+        {
+            return;
+        }
+
         try
         {
-            var utf = TinyhandSerializer.SerializeToUtf8(this.LpUnit.LpBase.Options with { OptionsPath = string.Empty, });
-
-            var path = this.LpUnit.LpBase.CombineDataPathAndPrepareDirectory(options.Output, LpOptions.DefaultOptionsName);
-            if (File.Exists(path) &&
-                await this.userInterfaceService.ReadYesNo(true, Hashed.Dialog.ConfirmOverwrite, path) != InputResultKind.Success)
-            {
-                return;
-            }
-
             await File.WriteAllBytesAsync(path, utf, cancellationToken);
-            this.logger.GetWriter()?.Write(Hashed.Success.Output, path);
         }
-        catch
+        catch (Exception e) when (e is not OperationCanceledException)
         {
+            this.logger.GetWriter(LogLevel.Error)?.Write(Hashed.Error.Save, path, e.Message);
+            return;
         }
+
+        this.logger.GetWriter()?.Write(Hashed.Success.Output, path);
     }
 
     public LpUnit LpUnit { get; set; }

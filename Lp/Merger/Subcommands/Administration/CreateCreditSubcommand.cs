@@ -27,17 +27,10 @@ public class CreateCreditSubcommand : ISimpleCommand
             return;
         }
 
-        CreditIdentity? creditIdentity = default;
-        try
-        {
-            creditIdentity = StringHelper.DeserializeFromString<CreditIdentity>(args[0]);
-        }
-        catch
-        {
-        }
-
+        var creditIdentity = args.Length > 0 ? StringHelper.DeserializeFromString<CreditIdentity>(args[0]) : default;
         if (creditIdentity is null)
         {
+            this.userInterfaceService.WriteLineError(Hashed.Subcommands.InvalidCreditIdentity);
             return;
         }
 

@@ -399,6 +399,7 @@ public class LpUnit
 
         public async Task Run(LpOptions options)
         {
+            LpUnit lpUnit;
             try
             {
                 // Set this before the first input (vault password), so that a termination request also ends the pending input.
@@ -418,20 +419,23 @@ public class LpUnit
                 var result = await crystalControl.PrepareAndLoad();
                 if (result != CrystalResult.Success)
                 {
+                    this.GetLogWriter(LogLevel.Fatal)?.Write(Hashed.Error.LoadData, result);
                     throw new PanicException();
                 }
 
                 this.Context.ServiceProvider.GetRequiredService<ConsoleUserInterfaceService>().Load(crystalControl);
+
+                lpUnit = this.Context.ServiceProvider.GetRequiredService<LpUnit>();
             }
-            catch
+            catch (Exception e)
             {// Canceled or failed: LpUnit and CrystalData are not available, so terminate without saving.
+                this.LogException(e);
                 this.Context.ExecutionRoot.RequestTermination();
                 await this.Context.ServiceProvider.GetRequiredService<LogUnit>().FlushAndTerminateAsync();
                 this.Context.ExecutionRoot.RequestTermination(TerminationOptions.IncludeIndependent); // Otherwise, waiting for the independent cores (e.g., CrystalData) never completes.
                 return;
             }
 
-            var lpUnit = this.Context.ServiceProvider.GetRequiredService<LpUnit>();
             this.LpUnit = lpUnit;
             try
             {
@@ -462,8 +466,9 @@ public class LpUnit
                 // Prepare
                 await this.Context.SendPrepareAsync();
             }
-            catch
+            catch (Exception e)
             {
+                this.LogException(e);
                 await lpUnit.Save(this.Context);
                 await lpUnit.Terminate(true);
                 return;
@@ -473,8 +478,9 @@ public class LpUnit
             {// Load
                 await lpUnit.LoadAsync(this.Context);
             }
-            catch
+            catch (Exception e)
             {
+                this.LogException(e);
                 await lpUnit.AbortAsync();
                 await lpUnit.Terminate(true);
                 return;
@@ -491,13 +497,28 @@ public class LpUnit
                 await lpUnit.Save(this.Context);
                 await lpUnit.Terminate(false);
             }
-            catch
+            catch (Exception e)
             {
+                this.LogException(e);
                 await lpUnit.TerminateAsync(this.Context);
                 await lpUnit.Save(this.Context);
                 await lpUnit.Terminate(true);
                 return;
             }
+        }
+
+        private LogWriter? GetLogWriter(LogLevel logLevel)
+            => this.Context.ServiceProvider.GetRequiredService<LogUnit>().RootLogService.GetWriter<DefaultLogSource>(logLevel);
+
+        private void LogException(Exception exception)
+        {
+            if (exception is PanicException ||
+                (exception is OperationCanceledException && this.Context.ExecutionRoot.IsTerminated))
+            {// The cause has already been reported, or the user requested the termination.
+                return;
+            }
+
+            this.GetLogWriter(LogLevel.Fatal)?.Write(Hashed.Error.Unexpected, exception);
         }
     }
 
@@ -986,8 +1007,9 @@ public class LpUnit
         {
             await context.SendTerminateAsync();
         }
-        catch
-        {
+        catch (Exception e)
+        {// Continue, because the data must be saved.
+            this.LogUnit.RootLogService.GetWriter<DefaultLogSource>(LogLevel.Error)?.Write(Hashed.Error.Unexpected, e);
         }
     }
 

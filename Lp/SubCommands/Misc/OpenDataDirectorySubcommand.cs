@@ -17,12 +17,6 @@ public class OpenDataDirectorySubcommand : ISimpleCommand
 
     public async Task Execute(string[] args, CancellationToken cancellationToken)
     {
-        try
-        {
-            Process.Start("explorer.exe", this.lpBase.DataDirectory);
-        }
-        catch
-        {
-        }
+        Process.Start("explorer.exe", this.lpBase.DataDirectory);
     }
 }

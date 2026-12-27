@@ -61,9 +61,6 @@ internal class RemoteDataSubcommand : ISimpleCommand<RemoteDataOptions>
                 var r3 = await NetHelper.StreamToSendStream(fileStream, sendStream, cancellationToken);
             }
         }
-        catch
-        {
-        }
         finally
         {
             r.Connection.Dispose();

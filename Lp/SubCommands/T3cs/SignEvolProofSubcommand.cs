@@ -28,28 +28,13 @@ public class SignEvolProofSubcommand : ISimpleCommand<SignOptions>
             return;
         }
 
-        EvolProof? proof = default;
-        try
+        // proof = TinyhandSerializer.DeserializeFromString<EvolProof>(SimpleParserHelper.TrimQuotesAndBracket(options.Proof));
+        var proof = StringHelper.DeserializeFromString<EvolProof>(options.Proof);
+        if (proof is null ||
+            !proof.Validate(ValidationOption.IgnoreSignatureBeforeSigning) ||
+            !seedKey.TrySign(proof, Seconds.FromDays(1)))
         {
-            // proof = TinyhandSerializer.DeserializeFromString<EvolProof>(SimpleParserHelper.TrimQuotesAndBracket(options.Proof));
-            proof = StringHelper.DeserializeFromString<EvolProof>(options.Proof);
-        }
-        catch
-        {
-        }
-
-        if (proof is null)
-        {
-            return;
-        }
-
-        if (!proof.Validate(ValidationOption.IgnoreSignatureBeforeSigning))
-        {
-            return;
-        }
-
-        if (!seedKey.TrySign(proof, Seconds.FromDays(1)))
-        {
+            this.userInterfaceService.WriteLineError(Hashed.Subcommands.InvalidEvolProof);
             return;
         }
 

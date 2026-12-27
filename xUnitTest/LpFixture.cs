@@ -4,7 +4,6 @@ using Arc.Threading;
 using Arc.Unit;
 using CrystalData;
 using Lp;
-using Lp.Data;
 using Microsoft.Extensions.DependencyInjection;
 using Xunit;
 
@@ -32,7 +31,7 @@ public sealed class LpFixture : IAsyncLifetime
 
     private readonly LpUnit.Product product;
 
-    public string DataDirectory { get; } = Path.Combine(Path.GetTempPath(), "Lp Fixture", Guid.NewGuid().ToString("N")); // The space checks that the path is passed correctly.
+    public string DataDirectory { get; } = TestUnit.NewDataDirectory();
 
     public IServiceProvider ServiceProvider => this.product.Context.ServiceProvider;
 
@@ -40,10 +39,7 @@ public sealed class LpFixture : IAsyncLifetime
 
     public LpFixture()
     {
-        var builder = new LpUnit.Builder()
-            .PreConfigure(context =>
-            {
-            })
+        var builder = TestUnit.CreateBuilder(new() { DataDirectory = this.DataDirectory, })
             .Configure(context =>
             {
                 // Subcommand
@@ -61,9 +57,7 @@ public sealed class LpFixture : IAsyncLifetime
             });
         // .ConfigureBuilder(new LpConsole.Example.ExampleUnit.Builder()); // Alternative
 
-        // Always specify the directory: if it is omitted, it is read from the environment variable, which may point to real data.
-        // LpUnit.Builder parses the raw command line, so pass a quoted string: an array would be joined without quotes.
-        this.product = builder.Build($"-{nameof(LpOptions.DataDirectory)} \"{this.DataDirectory}\"");
+        this.product = builder.Build();
     }
 
     public async ValueTask InitializeAsync()
@@ -73,6 +67,12 @@ public sealed class LpFixture : IAsyncLifetime
         {
             throw new InvalidOperationException($"The persistent data could not be loaded: {result}");
         }
+    }
+
+    public async Task<string> ReadLog()
+    {
+        await this.ServiceProvider.GetRequiredService<LogUnit>().FlushAsync();
+        return TestUnit.ReadLog(this.DataDirectory);
     }
 
     public async ValueTask DisposeAsync()
