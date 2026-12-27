@@ -28,6 +28,24 @@ public class ProofValidationTest
         Assert.False(probe.Validate(ValidationOption.IgnoreSignatureBeforeSigning | ValidationOption.IgnoreExpiration));
     }
 
+    [Theory]
+    [InlineData(-1d, true)]
+    [InlineData(0d, true)]
+    [InlineData(1d, true)]
+    [InlineData(-1.01d, false)]
+    [InlineData(1.01d, false)]
+    [InlineData(double.NaN, false)]
+    public void ADimensionOutsideTheRangeIsRejected(double dimension, bool expected)
+    {
+        var key = SeedKey.NewSignature();
+        var proof = new DimensionProof(key.GetSignaturePublicKey());
+        typeof(DimensionProof).GetProperty(nameof(DimensionProof.Dimension))!.SetValue(proof, dimension); // Only the deserializer sets it.
+        Assert.True(key.TrySign(proof, 60));
+
+        var received = TinyhandSerializer.DeserializeObject<Proof>(TinyhandSerializer.SerializeObject<Proof>(proof));
+        Assert.Equal(expected, received!.ValidateAndVerify());
+    }
+
     [Fact]
     public void TamperedProofFailsVerification()
     {
