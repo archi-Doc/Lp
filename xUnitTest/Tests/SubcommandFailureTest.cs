@@ -48,6 +48,7 @@ public class SubcommandFailureTest : IClassFixture<LpFixture>
         var command = ActivatorUtilities.CreateInstance<ExportSubcommandOptions>(this.fixture.ServiceProvider);
         var output = Path.Combine(this.fixture.DataDirectory, "Canceled.tinyhand");
         await Assert.ThrowsAnyAsync<OperationCanceledException>(() => command.Execute(new() { Output = output, }, [], new CancellationToken(true))); // Handled by the caller of the commands.
+        Assert.DoesNotContain(output, await this.fixture.ReadLog());
     }
 
     [Theory]
