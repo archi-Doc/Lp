@@ -133,6 +133,28 @@ public class MergerTest : IClassFixture<LpFixture>
         }
     }
 
+    [Fact]
+    public async Task OnlyAnEnabledRoleLogsItsTermination()
+    {
+        var cancellationToken = TestContext.Current.CancellationToken;
+        IUnitExecutable[] disabled = [
+            ActivatorUtilities.CreateInstance<Merger>(this.fixture.ServiceProvider),
+            ActivatorUtilities.CreateInstance<RelayMerger>(this.fixture.ServiceProvider),
+        ];
+
+        foreach (var x in disabled)
+        {
+            await x.TerminateAsync(this.fixture.Context, cancellationToken);
+        }
+
+        Assert.DoesNotContain("Merger] Terminated", await this.fixture.ReadLog());
+
+        await ((IUnitExecutable)this.GetMerger()).TerminateAsync(this.fixture.Context, cancellationToken);
+        Assert.Contains(" Merger] Terminated", await this.fixture.ReadLog());
+        await ((IUnitExecutable)this.GetRelayMerger()).TerminateAsync(this.fixture.Context, cancellationToken);
+        Assert.Contains(" RelayMerger] Terminated", await this.fixture.ReadLog());
+    }
+
     [Theory]
     [InlineData("", "_M")]
     [InlineData("Server", "Server_M")]

@@ -89,7 +89,10 @@ public partial class Merger : MergerBase, IUnitPreparable, IUnitExecutable
 
     async Task IUnitExecutable.TerminateAsync(UnitContext unitContext, CancellationToken cancellationToken)
     {
-        this.logger.GetWriter()?.Write("Terminated");
+        if (this.Initialized)
+        {
+            this.logger.GetWriter()?.Write("Terminated");
+        }
     }
 
     [TinyhandObject]
