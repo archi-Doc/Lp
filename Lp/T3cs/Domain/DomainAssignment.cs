@@ -2,6 +2,11 @@
 
 namespace Lp.T3cs;
 
+/// <summary>
+/// A domain that is assigned to a node: its name, the code of its seed key, and its certificate.<br/>
+/// The certificate identifies the domain (<see cref="GetDomainHash"/>). Several domains can have the same name.<br/>
+/// The code can be a private key, and <see cref="ToString"/> includes it.
+/// </summary>
 [TinyhandObject(AddAlternateKey = true, EnumAsString = true)]
 public partial record class DomainAssignment
 {

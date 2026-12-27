@@ -4,12 +4,18 @@ using SimpleCommandLine;
 
 namespace Lp.T3cs.Domain;
 
+/// <summary>
+/// The command <c>add-domain</c>: verifies the certificate of a domain, and adds the domain to this node.
+/// </summary>
 [SimpleCommand(CommandName)]
 public class AddDomainSubcommand : ISimpleCommand<AddDomainSubcommand.Options>
 {// Control -> context.AddSubcommand(typeof(Lp.Subcommands.SetCreditPeerSubcommand));
     private const string CommandName = "add-domain";
     private const string OptionName = "CertificateProof";
 
+    /// <summary>
+    /// The options of <c>add-domain</c>.
+    /// </summary>
     public record Options
     {
         [SimpleOption("Name", Description = "Domain name", IsRequired = true)]

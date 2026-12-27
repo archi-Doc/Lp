@@ -5,11 +5,18 @@ using Netsphere.Crypto;
 
 namespace Lp.Net;
 
+/// <summary>
+/// The result of <see cref="IDomainService.GetOverview"/>: the number of peers in a domain, and the proof of one of them.
+/// </summary>
 [TinyhandObject]
 public readonly partial record struct DomainOverview(
     [property: Key(0)] int NumberOfPeers,
     [property: Key(1)] PeerProof? peerProof);
 
+/// <summary>
+/// The network service for the domains of a node. The hash of its certificate identifies a domain.<br/>
+/// Only <see cref="Scout"/> is implemented: the root of a domain returns a signed proof of the points of the owner who signed the token. The other methods return no data.
+/// </summary>
 [NetService]
 public interface IDomainService : INetService
 {

@@ -3,7 +3,7 @@
 namespace Lp.T3cs;
 
 /// <summary>
-/// Represents the role within a domain.
+/// Specifies the role of a node within a domain. <see cref="User"/> is also the value while the role has not been determined.
 /// </summary>
 public enum DomainRole : byte
 {

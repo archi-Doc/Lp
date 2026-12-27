@@ -4,6 +4,10 @@ using System.Diagnostics.CodeAnalysis;
 
 namespace Lp.T3cs.Domain;
 
+/// <summary>
+/// Operates one domain: determines the role of this node and, as the root, creates and loads the credit whose originator is the key of the domain.<br/>
+/// <see cref="DomainControl"/> creates and terminates it, with the hash of the domain as the identifier. It also ends if the domain does not exist or its certificate is not valid.
+/// </summary>
 [MachineObject(UseServiceProvider = true)]
 public partial class DomainMachine : Machine<ulong>
 {
