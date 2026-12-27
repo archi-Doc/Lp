@@ -20,7 +20,7 @@ public abstract partial class ProofWithValue : Proof
         this.Value = value;
     }
 
-    public override SignaturePublicKey GetSignatureKey() => this.Value.Owner;
+    public override SignaturePublicKey GetSignatureKey() => this.Value?.Owner ?? default;
 
     public override bool TryGetCredit([MaybeNullWhen(false)] out Credit credit)
     {

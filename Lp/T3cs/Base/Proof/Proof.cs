@@ -121,7 +121,7 @@ public abstract partial class Proof : IEquatable<Proof>, ISignable
     /// <summary>
     /// Gets the public signature key associated with the proof.
     /// </summary>
-    /// <returns>The public key.</returns>
+    /// <returns>The public key, or the default key, which never verifies a signature, if a received proof lacks the member that contains the key.</returns>
     public abstract SignaturePublicKey GetSignatureKey();
 
     /// <summary>
@@ -207,7 +207,7 @@ public abstract partial class Proof : IEquatable<Proof>, ISignable
         => this.Equals(obj as Proof);
 
     public override int GetHashCode()
-        => HashCode.Combine(this.SignedMics, this.ValiditySeconds); // GetSignatureKey() throws if a received proof has no value.
+        => HashCode.Combine(this.SignedMics, this.ValiditySeconds); // The time of the signature is enough to distinguish signed proofs.
 
     public override string ToString() => this.ToString(default);
 

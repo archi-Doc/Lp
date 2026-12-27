@@ -22,6 +22,8 @@ public class ObjectEqualityTest
         this.value = new Value(this.publicKey, 1, this.credit);
     }
 
+    public static TheoryData<ProofKey> ProofKeys => new(Enum.GetValues<ProofKey>());
+
     [Fact]
     public void Primitives()
     {
@@ -59,9 +61,16 @@ public class ObjectEqualityTest
         // The linker is compared, too.
         var otherKey = SeedKey.NewSignature().GetSignaturePublicKey();
         Check(new LinkProof(this.publicKey, this.value), new LinkProof(otherKey, this.value), static (x, y) => x.Equals(y));
+    }
 
-        // A received proof without a value.
-        _ = LinkProof.UnsafeConstructor().GetHashCode();
+    [Theory]
+    [MemberData(nameof(ProofKeys))]
+    public void ProofsWithoutMembers(ProofKey key)
+    {// A received proof may lack each of its members, or contain nil instead (the copy in Check).
+        var proof = TinyhandSerializer.Deserialize<Proof>([0x81, (byte)key, 0x90])!; // { key: [] }
+        Assert.Equal(default, proof.GetSignatureKey());
+        Assert.True(proof.Equals((object)proof));
+        Check(proof, new PeerProof(this.publicKey), static (x, y) => x.Equals(y));
     }
 
     [Fact]
@@ -71,6 +80,7 @@ public class ObjectEqualityTest
         Check(contract, new Contract(contract.Proof, 1, 3));
         Check(contract.StripProof(), contract);
         Check(default(Contract), contract);
+        Check(new Contract(LinkProof.UnsafeConstructor(), 1, 2), contract);
     }
 
     [Fact]
@@ -78,6 +88,10 @@ public class ObjectEqualityTest
     {
         var assignment = TestDomain.Create("name", this.seedKey, "code");
         Check(assignment, TestDomain.Create("name", SeedKey.NewSignature(), "code"));
+
+        var empty = StringHelper.DeserializeFromString<DomainAssignment>("{}")!; // The certificate has no members.
+        Check(empty, assignment);
+        Check(empty with { CertificateProof = new(MergedProof.UnsafeConstructor(), null!) }, assignment);
     }
 
     private static void Check<T>(T value, T other)

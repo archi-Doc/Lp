@@ -38,7 +38,8 @@ public partial class TransferProof2 : Proof
 
     public override SignaturePublicKey GetSignatureKey()
     {
-        this.Sender.TryGetPublicKey(out var publicKey);
+        var publicKey = default(SignaturePublicKey);
+        this.Sender?.TryGetPublicKey(out publicKey);
         return publicKey;
     }
 

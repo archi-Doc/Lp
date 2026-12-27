@@ -47,9 +47,9 @@ public abstract partial class ProofWithSigner : Proof
     {
         if (this.Signer == 0)
         {
-            return this.Value.Owner;
+            return this.Value?.Owner ?? default;
         }
-        else if (this.Signer > 0 && this.Signer <= this.Value.Credit.MergerCount)
+        else if (this.Signer > 0 && this.Signer <= this.Value?.Credit.MergerCount)
         {
             return this.Value.Credit.Mergers[this.Signer - 1];
         }

@@ -23,7 +23,7 @@ public partial class CertificateProof : Proof
         this.NetNode = netNode;
     }
 
-    public override SignaturePublicKey GetSignatureKey() => this.MergedProof.Value.Owner;
+    public override SignaturePublicKey GetSignatureKey() => this.MergedProof?.Value?.Owner ?? default;
 
     public override bool Validate(ValidationOption validationOptions)
     {
