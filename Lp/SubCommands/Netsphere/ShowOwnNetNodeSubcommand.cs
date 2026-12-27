@@ -8,9 +8,8 @@ namespace Lp.Subcommands;
 [SimpleCommand("show-own-netnode")]
 public class ShowOwnNetNodeSubcommand : ISimpleCommand
 {// Control -> context.AddSubcommand(typeof(Lp.Subcommands.ShowOwnNodeSubcommand));
-    public ShowOwnNetNodeSubcommand(ILogger<ShowOwnNetNodeSubcommand> logger, IUserInterfaceService userInterfaceService, NetStats netStats)
+    public ShowOwnNetNodeSubcommand(IUserInterfaceService userInterfaceService, NetStats netStats)
     {
-        this.logger = logger;
         this.userInterfaceService = userInterfaceService;
         this.netStats = netStats;
     }
@@ -21,7 +20,6 @@ public class ShowOwnNetNodeSubcommand : ISimpleCommand
         this.userInterfaceService.WriteLine($"Own NetNode ({this.netStats.GetOwnNodeType().ToString()}): {node.ToString()}");
     }
 
-    private readonly ILogger logger;
     private readonly IUserInterfaceService userInterfaceService;
     private readonly NetStats netStats;
 }

@@ -15,12 +15,10 @@ public class FreezeSubcommand : ISimpleCommand<FreezeSubcommand.Options>
         public int Duration { get; init; } = 3;
     }
 
-    private readonly ILogger logger;
     private readonly IUserInterfaceService userInterfaceService;
 
-    public FreezeSubcommand(ILogger<TemplateSubcommand> logger, IUserInterfaceService userInterfaceService)
+    public FreezeSubcommand(IUserInterfaceService userInterfaceService)
     {
-        this.logger = logger;
         this.userInterfaceService = userInterfaceService;
     }
 

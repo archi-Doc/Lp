@@ -36,11 +36,9 @@ public class NestedCommand : NestedCommand<NestedCommand>
 [SimpleCommand("operate-credit")]
 public class OperateCreditCommand : ISimpleCommand<OperateCreditCommand.Options>
 {
-    private readonly ILogger logger;
     private readonly IUserInterfaceService userInterfaceService;
     private readonly NestedCommand nestedcommand;
     private readonly LpService lpService;
-    private readonly RobustConnection.Factory robustConnectionFactory;
 
     public record Options
     {
@@ -51,13 +49,11 @@ public class OperateCreditCommand : ISimpleCommand<OperateCreditCommand.Options>
         public CreditIdentity CreditIdentity { get; init; } = CreditIdentity.UnsafeConstructor();
     }
 
-    public OperateCreditCommand(ILogger<OperateCreditCommand> logger, IUserInterfaceService userInterfaceService, NestedCommand nestedcommand, LpService lpService, RobustConnection.Factory robustConnectionFactory)
+    public OperateCreditCommand(IUserInterfaceService userInterfaceService, NestedCommand nestedcommand, LpService lpService)
     {
-        this.logger = logger;
         this.userInterfaceService = userInterfaceService;
         this.nestedcommand = nestedcommand;
         this.lpService = lpService;
-        this.robustConnectionFactory = robustConnectionFactory;
     }
 
     public async Task Execute(OperateCreditCommand.Options options, string[] args, CancellationToken cancellationToken)

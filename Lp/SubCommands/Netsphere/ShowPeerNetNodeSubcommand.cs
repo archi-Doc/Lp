@@ -8,9 +8,8 @@ namespace Lp.Subcommands;
 [SimpleCommand("show-peer-netnode")]
 public class ShowPeerNetNodeSubcommand : ISimpleCommand
 {// Control -> context.AddSubcommand(typeof(Lp.Subcommands.ShowOwnNodeSubcommand));
-    public ShowPeerNetNodeSubcommand(ILogger<ShowPeerNetNodeSubcommand> logger, IUserInterfaceService userInterfaceService, NetStats netStats)
+    public ShowPeerNetNodeSubcommand(IUserInterfaceService userInterfaceService, NetStats netStats)
     {
-        this.logger = logger;
         this.userInterfaceService = userInterfaceService;
         this.netStats = netStats;
     }
@@ -21,7 +20,6 @@ public class ShowPeerNetNodeSubcommand : ISimpleCommand
         this.userInterfaceService.WriteLine($"Peer Netnode: {node?.ToString()}");
     }
 
-    private readonly ILogger logger;
     private readonly IUserInterfaceService userInterfaceService;
     private readonly NetStats netStats;
 }

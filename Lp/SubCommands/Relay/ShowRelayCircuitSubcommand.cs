@@ -8,9 +8,8 @@ namespace Lp.Subcommands.Relay;
 [SimpleCommand("show-relay-circuit", Description = "Display relay information")]
 public class ShowRelayCircuitSubcommand : ISimpleCommand
 {
-    public ShowRelayCircuitSubcommand(ILogger<ShowRelayCircuitSubcommand> logger, IUserInterfaceService userInterfaceService, NetTerminal netTerminal, IRelayControl relayControl)
+    public ShowRelayCircuitSubcommand(IUserInterfaceService userInterfaceService, NetTerminal netTerminal, IRelayControl relayControl)
     {
-        this.logger = logger;
         this.userInterfaceService = userInterfaceService;
         this.netTerminal = netTerminal;
         this.relayControl = relayControl;
@@ -46,7 +45,6 @@ public class ShowRelayCircuitSubcommand : ISimpleCommand
         }
     }
 
-    private readonly ILogger logger;
     private readonly IUserInterfaceService userInterfaceService;
     private readonly NetTerminal netTerminal;
     private readonly IRelayControl relayControl;

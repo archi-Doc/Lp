@@ -11,13 +11,11 @@ namespace Lp.Subcommands.Relay;
 [SimpleCommand("add-certificate-relay")]
 public class AddCertificateRelaySubcommand : ISimpleCommand<AddCertificateRelayOptions>
 {
-    public AddCertificateRelaySubcommand(ILogger<AddCertificateRelaySubcommand> logger, IUserInterfaceService userInterfaceService, NetTerminal netTerminal, AuthorityControl authorityControl, VaultControl vaultControl, LpService lpService)
+    public AddCertificateRelaySubcommand(ILogger<AddCertificateRelaySubcommand> logger, IUserInterfaceService userInterfaceService, NetTerminal netTerminal, LpService lpService)
     {
         this.logger = logger;
         this.userInterfaceService = userInterfaceService;
         this.netTerminal = netTerminal;
-        this.authorityControl = authorityControl;
-        this.vaultControl = vaultControl;
         this.lpService = lpService;
     }
 
@@ -95,8 +93,6 @@ public class AddCertificateRelaySubcommand : ISimpleCommand<AddCertificateRelayO
     private readonly ILogger logger;
     private readonly IUserInterfaceService userInterfaceService;
     private readonly NetTerminal netTerminal;
-    private readonly AuthorityControl authorityControl;
-    private readonly VaultControl vaultControl;
     private readonly LpService lpService;
 }
 

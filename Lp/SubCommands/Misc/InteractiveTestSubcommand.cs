@@ -10,13 +10,11 @@ public class InteractiveTestSubcommand : ISimpleCommand
 {
     public const string Name = "interactive-test";
 
-    private readonly ILogger logger;
     private readonly IUserInterfaceService userInterfaceService;
     private readonly NetStats netStats;
 
-    public InteractiveTestSubcommand(ILogger<InteractiveTestSubcommand> logger, IUserInterfaceService userInterfaceService, NetStats netStats)
+    public InteractiveTestSubcommand(IUserInterfaceService userInterfaceService, NetStats netStats)
     {
-        this.logger = logger;
         this.userInterfaceService = userInterfaceService;
         this.netStats = netStats;
     }
