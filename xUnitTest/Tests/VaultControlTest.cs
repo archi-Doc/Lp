@@ -414,6 +414,7 @@ public sealed class VaultControlTest : IClassFixture<LpFixture>, IDisposable
         Assert.True(second.Root.Contains("Bytes")); // The other items are saved.
 
         // The next save tries again.
+        Assert.True(child.ModifiedFlag);
         child.SetPassword("child");
         obj.ThrowOnSerialize = false;
         await control.SaveAsync();
