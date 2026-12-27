@@ -445,6 +445,7 @@ public class LpUnit
 
                 // Start
                 lpUnit.LogUnit.RootLogService.GetWriter<DefaultLogSource>()?.Write($"Lp ({Arc.VersionHelper.VersionString})");
+                lpUnit.ReportInvalidPublicKeys();
 
                 // Prepare
                 await lpUnit.PrepareMaster(this.Context);
@@ -975,6 +976,23 @@ public class LpUnit
                         }
                     }
                 }
+            }
+        }
+    }
+
+    /// <summary>
+    /// Logs the public keys of the options that cannot be parsed. They have been ignored without a message, because the log is not available while the unit is built.
+    /// </summary>
+    private void ReportInvalidPublicKeys()
+    {
+        Report(NetConstants.RemotePublicKeyName, this.LpBase.Options.RemotePublicKey);
+        Report(LpOptions.CertificateRelayPublicKeyName, this.LpBase.Options.CertificateRelayPublicKey);
+
+        void Report(string optionName, string publicKey)
+        {
+            if (!string.IsNullOrEmpty(publicKey) && !SignaturePublicKey.TryParse(publicKey, out _, out _))
+            {// Do not write the value: it may be a private key that was entered by mistake.
+                this.logger.GetWriter(LogLevel.Error)?.Write(Hashed.Error.InvalidPublicKey, optionName);
             }
         }
     }

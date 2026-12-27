@@ -10,6 +10,7 @@ namespace Lp.Data;
 public partial record LpOptions
 {
     public const string DefaultOptionsName = "Options.tinyhand";
+    internal const string CertificateRelayPublicKeyName = "CertificateRelayPublickey";
 
     [SimpleOption("LoadOptions", Description = "Options path")]
     public string OptionsPath { get; init; } = string.Empty;
@@ -65,7 +66,7 @@ public partial record LpOptions
     [SimpleOption(NetConstants.RemotePublicKeyName, Description = "Remote public key", ReadFromEnvironment = true)]
     public string RemotePublicKey { get; set; } = string.Empty;
 
-    [SimpleOption("CertificateRelayPublickey", Description = "Public key for CertificateRelayControl", ReadFromEnvironment = true)]
+    [SimpleOption(CertificateRelayPublicKeyName, Description = "Public key for CertificateRelayControl", ReadFromEnvironment = true)]
     public string CertificateRelayPublicKey { get; set; } = string.Empty;
 
     [SimpleOption("MasterKey", Description = "Master key for merger and linker", ReadFromEnvironment = true)]
