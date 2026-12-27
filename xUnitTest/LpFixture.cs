@@ -45,22 +45,7 @@ public class LpFixture : IAsyncLifetime
 
     protected LpFixture(LpOptions options)
     {
-        var builder = TestUnit.CreateBuilder(options with { DataDirectory = this.DataDirectory, })
-            .Configure(context =>
-            {
-                // Subcommand
-
-                // NetService
-
-                // ServiceFilter
-
-                // Unit
-
-                // Looger resolver
-                context.AddLogOutputResolver(context =>
-                {
-                });
-            });
+        var builder = TestUnit.CreateBuilder(options with { DataDirectory = this.DataDirectory, });
         // .ConfigureBuilder(new LpConsole.Example.ExampleUnit.Builder()); // Alternative
 
         this.Context = builder.Build().Context;
