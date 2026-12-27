@@ -1,0 +1,96 @@
+// Copyright (c) All contributors. All rights reserved. Licensed under the MIT license.
+
+using System.Net;
+using Lp;
+using Lp.Subcommands;
+using Microsoft.Extensions.DependencyInjection;
+using Netsphere;
+using Netsphere.Crypto;
+using Netsphere.Interfaces;
+using Tinyhand;
+using Xunit;
+using xUnitTest.Lp;
+
+namespace xUnitTest;
+
+/// <summary>
+/// Counts the restarts instead of restarting a container.
+/// </summary>
+[NetObject]
+public class RemoteControlStub : IRemoteControl
+{
+    public static int RestartCount { get; set; }
+
+    public static Action? OnRestart { get; set; }
+
+    async Task<NetResult> IRemoteControl.Restart()
+    {
+        RestartCount++;
+        OnRestart?.Invoke();
+        return NetResult.Success;
+    }
+}
+
+[Collection(LpFixtureCollection.Name)]
+public sealed class RestartRemoteContainerTest : IClassFixture<LpNetworkFixture>, IDisposable
+{// The unit is the runner, and a proxy to it is the container.
+    private static readonly SeedKey SeedKey = SeedKey.NewSignature(); // The connection is reused, and accepts only one key.
+
+    private readonly LpNetworkFixture fixture;
+    private readonly UdpProxy container;
+    private readonly bool skipValidation = NetAddress.SkipValidation;
+    private readonly long retransmissionTimeout;
+
+    public RestartRemoteContainerTest(LpNetworkFixture fixture)
+    {
+        this.fixture = fixture;
+        this.container = new(fixture.ServerNode.Address.Port);
+        this.retransmissionTimeout = fixture.Client.PacketTerminal.RetransmissionTimeoutMics;
+        fixture.ServiceProvider.GetRequiredService<LpUnit>().NetUnit.Services.EnableNetService<IRemoteControl>();
+        NetAddress.SkipValidation = true; // Otherwise, the command rejects the loopback address.
+        RemoteControlStub.RestartCount = 0;
+    }
+
+    public void Dispose()
+    {
+        RemoteControlStub.OnRestart = null;
+        NetAddress.SkipValidation = this.skipValidation;
+        this.fixture.Client.PacketTerminal.RetransmissionTimeoutMics = this.retransmissionTimeout;
+        this.container.Dispose();
+    }
+
+    [Fact]
+    public async Task TheCommandEndsWhenTheContainerAnswers()
+    {
+        var log = await this.Execute(TestContext.Current.CancellationToken);
+        Assert.Equal(1, RemoteControlStub.RestartCount);
+        Assert.Contains("Restart: Success", log);
+        Assert.EndsWith($"Ping 127.0.0.1:{this.container.Port}: Success", log);
+    }
+
+    [Fact]
+    public async Task ACanceledCommandDoesNotRestartTheContainer()
+    {
+        this.container.Cut();
+        var log = await this.Execute(new(true));
+        Assert.Equal(0, RemoteControlStub.RestartCount);
+        Assert.EndsWith($"Ping 127.0.0.1:{this.container.Port}: Canceled", log);
+    }
+
+    private async Task<string> Execute(CancellationToken cancellationToken)
+    {// Returns the log of the command.
+        var length = (await this.fixture.ReadLog()).Length;
+        var command = ActivatorUtilities.CreateInstance<RestartRemoteContainerSubcommand>(this.fixture.ServiceProvider, this.fixture.Client);
+        command.WaitInterval = TimeSpan.Zero;
+        command.PingInterval = TimeSpan.FromMilliseconds(1);
+        var options = new RestartRemoteContainerOptions()
+        {
+            RunnerNode = this.fixture.ServerNode.ToString(),
+            RemotePrivault = SeedKey.UnsafeToString(),
+            ContainerPort = (ushort)this.container.Port,
+        };
+
+        await command.Execute(options, [], cancellationToken).WaitAsync(TimeSpan.FromSeconds(20), TestContext.Current.CancellationToken);
+        return (await this.fixture.ReadLog())[length..].TrimEnd();
+    }
+}
