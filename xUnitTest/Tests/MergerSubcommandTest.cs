@@ -132,7 +132,7 @@ public sealed class MergerSubcommandTest : IClassFixture<LpNetworkFixture>, IDis
         var log = await this.Run<Command>((x, token) => x.Execute(this.AdministratorOptions, [], token), "create-credit", "create-credit typo", command, command, "exit");
 
         Assert.Equal(2, this.ui.Lines.Count(x => x == HashedString.Get(Hashed.Subcommands.InvalidCreditIdentity)));
-        Assert.Equal(["Success", "AlreadyExists"], log.Split($"[INF {nameof(CreateCreditSubcommand)}] ").Skip(1).Select(x => x.Split('\r', '\n')[0]));
+        Assert.Equal(["Success", "AlreadyExists"], log.Split($"{nameof(CreateCreditSubcommand)}] ").Skip(1).Select(x => x.Split('\r', '\n')[0]));
         Assert.Equal(creditIdentity, (await this.merger.GetEquityCredit(creditIdentity.ToCredit()!))?.CreditIdentity);
     }
 
