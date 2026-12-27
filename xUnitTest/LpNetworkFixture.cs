@@ -97,13 +97,12 @@ public sealed class LpNetworkFixture : LpFixture
     {
         try
         {
-            await this.clientProduct.Terminate();
             var root = this.ClientContext.ExecutionRoot;
-            root.RequestTermination(TerminationOptions.IncludeIndependent);
-            if (!await root.WaitForTerminationAsync(this.ClientTerminationTimeout, TerminationOptions.IncludeIndependent))
+            await Terminate(root, this.ClientTerminationTimeout, async () =>
             {
-                throw new TimeoutException("The client did not terminate.");
-            }
+                await this.clientProduct.Terminate();
+                root.RequestTermination(TerminationOptions.IncludeIndependent);
+            });
         }
         finally
         {// Terminate the server and delete its data even if the client fails.
