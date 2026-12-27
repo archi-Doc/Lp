@@ -77,6 +77,20 @@ public class DomainControlTest : IClassFixture<LpFixture>
         Assert.Contains(HashedString.Get(Hashed.Domain.ParseError), log);
     }
 
+    [Fact]
+    public async Task AMissingSeedKeyIsLoggedOnlyIfRequested()
+    {
+        var assignment = TestDomain.Create("quiet", SeedKey.NewSignature(), "missing-authority");
+        var message = HashedString.Get(Hashed.Domain.FailedToRetrieveSeedKey, "quiet");
+
+        Assert.Equal(T3csResult.NoData, await this.domainControl.AddDomain(assignment, verbose: false, TestContext.Current.CancellationToken));
+        Assert.Equal(T3csResult.NoData, await this.domainControl.AddDomain(assignment.ToString(), verbose: false, TestContext.Current.CancellationToken));
+        Assert.DoesNotContain(message, await this.fixture.ReadLog());
+
+        Assert.Equal(T3csResult.NoData, await this.domainControl.AddDomain(assignment, verbose: true, TestContext.Current.CancellationToken));
+        Assert.Contains(message, await this.fixture.ReadLog());
+    }
+
     private static DomainAssignment CreateAssignment(string name, SeedKey seedKey, string code)
     {
         var publicKey = seedKey.GetSignaturePublicKey();
