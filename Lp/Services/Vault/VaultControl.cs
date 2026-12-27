@@ -43,7 +43,6 @@ public partial class VaultControl
     private readonly LpBase lpBase;
     private readonly string path;
     private readonly SemaphoreSlim saveSemaphore = new(1, 1);
-    private readonly List<Vault> preservedVersions = new(); // The versions of other processes that this process has preserved.
     private byte[]? fileData; // The vault file as this process last read or wrote it.
     private byte[]? temporaryData; // The temporary file as this process last wrote it.
 
@@ -52,7 +51,7 @@ public partial class VaultControl
     /// <summary>
     /// Saves the vault. A failure is logged, and the changes remain in memory for the next save.<br/>
     /// This method can be called at any time and by several threads: the saves run one after another, and each of them writes the state of the vault after its start.<br/>
-    /// If another process has saved the vault with other items in the meantime, its file is kept under another name.
+    /// If another process has saved the vault with other items in the meantime, its file is kept under another name, unless a file that was kept before holds the same items.
     /// </summary>
     /// <returns>A <see cref="Task"/> that completes when the changes made before the call have been written, or when the save has failed.</returns>
     public async Task SaveAsync()
@@ -93,13 +92,12 @@ public partial class VaultControl
 
             this.temporaryData = data;
             string? preservedPath = default;
-            Vault? version = default;
             await Retry(async () =>
             {
                 if (File.Exists(this.path))
                 {// Keep the ACL and attributes of the vault.
                     var currentData = await File.ReadAllBytesAsync(this.path).ConfigureAwait(false);
-                    preservedPath = this.HasOtherItems(currentData, out version) ? this.NewPreservedPath() : default;
+                    preservedPath = this.HasOtherItems(currentData) ? this.NewPreservedPath() : default;
                     File.Replace(temporaryPath, this.path, preservedPath);
                 }
                 else
@@ -111,7 +109,7 @@ public partial class VaultControl
             this.fileData = data;
             if (preservedPath is not null)
             {
-                this.OnPreserved(preservedPath, version);
+                this.userInterfaceService.WriteLineWarning(Hashed.Vault.OtherVersion, preservedPath);
             }
         }
         catch (Exception e)
@@ -292,26 +290,24 @@ public partial class VaultControl
         }
 
         var data = await File.ReadAllBytesAsync(temporaryPath).ConfigureAwait(false);
-        if (this.HasOtherItems(data, out var version))
+        if (this.HasOtherItems(data))
         {
             var preservedPath = this.NewPreservedPath();
             File.Move(temporaryPath, preservedPath);
-            this.OnPreserved(preservedPath, version);
+            this.userInterfaceService.WriteLineWarning(Hashed.Vault.OtherVersion, preservedPath);
         }
 
         File.Delete(temporaryPath); // A leftover file would keep its own permissions.
     }
 
     /// <summary>
-    /// Determines whether a vault file that is about to be replaced may hold items that are neither in this vault nor in a version that has already been preserved.<br/>
-    /// So two processes that save the same vault in turn do not preserve the same items again and again.
+    /// Determines whether a vault file that is about to be replaced may hold items that are neither in this vault nor in a file that has already been preserved.<br/>
+    /// So two processes that save the same vault in turn do not preserve the same items again and again. If they use different passwords, the items cannot be compared, and every version is preserved.
     /// </summary>
     /// <param name="data">The content of the file.</param>
-    /// <param name="version">The decrypted content, or <see langword="null"/> if it is not needed or not available (e.g. another password).</param>
     /// <returns><see langword="true"/> if the file must be preserved.</returns>
-    private bool HasOtherItems(byte[] data, out Vault? version)
+    private bool HasOtherItems(byte[] data)
     {
-        version = default;
         if (data.Length < MinimumFileSize ||
             data.AsSpan().SequenceEqual(this.fileData) ||
             data.AsSpan().SequenceEqual(this.temporaryData))
@@ -319,23 +315,38 @@ public partial class VaultControl
             return false;
         }
 
-        if (!this.Root.TryReadVersion(data, out var otherVersion))
-        {
-            return true;
-        }
-
-        version = otherVersion;
-        return !this.Root.Covers(otherVersion) && !this.preservedVersions.Exists(x => x.Covers(otherVersion));
+        return !this.Root.TryReadVersion(data, out var version) ||
+            (!this.Root.Covers(version) && !this.IsPreserved(version));
     }
 
-    private void OnPreserved(string preservedPath, Vault? version)
+    /// <summary>
+    /// Determines whether one of the preserved files holds every item of a version.<br/>
+    /// The files themselves are read each time, because the user can delete them or move them back, and other processes add files.
+    /// </summary>
+    /// <param name="version">The version.</param>
+    /// <returns><see langword="true"/> if the version does not need to be preserved again.</returns>
+    private bool IsPreserved(Vault version)
     {
-        if (version is not null)
+        var path = Path.GetFullPath(this.path);
+        var preservedFiles = Directory.GetFiles(Path.GetDirectoryName(path)!, Path.GetFileName(path) + ".*")
+            .Where(x => x.Length > path.Length + 1 && char.IsAsciiDigit(x[path.Length + 1])) // See NewPreservedPath().
+            .OrderDescending(StringComparer.Ordinal); // The latest file is the most likely one, and reading a file takes tens of milliseconds (Argon2id).
+        foreach (var x in preservedFiles)
         {
-            this.preservedVersions.Add(version);
+            try
+            {
+                if (this.Root.TryReadVersion(File.ReadAllBytes(x), out var preservedVersion) &&
+                    preservedVersion.Covers(version))
+                {
+                    return true;
+                }
+            }
+            catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+            {// A file that cannot be read does not count.
+            }
         }
 
-        this.userInterfaceService.WriteLineWarning(Hashed.Vault.OtherVersion, preservedPath);
+        return false;
     }
 
     private string NewPreservedPath()

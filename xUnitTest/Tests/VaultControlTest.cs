@@ -226,6 +226,64 @@ public sealed class VaultControlTest : IClassFixture<LpFixture>, IDisposable
         Assert.Single(ui2.Lines);
     }
 
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task AVersionIsPreservedAgainIfItsFileIsGone(bool restored)
+    {
+        var vaultPath = Path.Combine(this.directory, "Vault.th");
+        var ui1 = new ScriptedUserInterfaceService();
+        var control1 = this.CreateVaultControl(ui1, vaultPath, "Data1", "pass");
+        var control2 = this.CreateVaultControl(new ScriptedUserInterfaceService(), vaultPath, "Data2", "pass");
+        await control1.LoadAsync();
+        await control2.LoadAsync();
+        control1.Root.AddByteArray("Key1", [1]);
+        control2.Root.AddByteArray("Key2", [2]);
+        await control2.SaveAsync();
+        await control1.SaveAsync();
+        var preserved = Assert.Single(this.GetPreservedFiles());
+        Assert.Equal(["Key2"], await this.ReadNames(preserved));
+
+        if (restored)
+        {// The user follows the message and uses the other version again.
+            File.Move(preserved, vaultPath, true);
+        }
+        else
+        {// The vault itself holds the key, so the user deletes the file.
+            await control2.SaveAsync();
+            foreach (var x in this.GetPreservedFiles())
+            {
+                File.Delete(x);
+            }
+        }
+
+        ui1.Lines.Clear();
+        await control1.SaveAsync();
+        Assert.Equal(["Key1"], await this.ReadNames(vaultPath));
+        preserved = Assert.Single(this.GetPreservedFiles());
+        Assert.Equal(["Key2"], await this.ReadNames(preserved));
+        Assert.Equal([HashedString.Get(Hashed.Vault.OtherVersion, preserved)], ui1.Lines);
+    }
+
+    [Fact]
+    public async Task AVersionIsPreservedOnlyOnceByAllProcesses()
+    {// Two nodes keep different values under one name, and one of them is started several times.
+        var vaultPath = Path.Combine(this.directory, "Vault.th");
+        var control = await this.CreateVault(vaultPath, "Node");
+        for (var i = 0; i < 3; i++)
+        {
+            var other = this.CreateVaultControl(new ScriptedUserInterfaceService(), vaultPath, "Data2", "pass");
+            await other.LoadAsync();
+            other.Root.AddByteArray("Node", [2]);
+            await other.SaveAsync();
+            await control.SaveAsync();
+            await other.SaveAsync();
+            await control.SaveAsync();
+        }
+
+        Assert.Equal(2, this.GetPreservedFiles().Count()); // One for each value.
+    }
+
     [Fact]
     public async Task ControlsThatSaveAtTheSameTimeLoseNoKey()
     {
