@@ -164,8 +164,10 @@ public sealed class MergerSubcommandTest : IClassFixture<LpNetworkFixture>, IDis
         Assert.Contains($"[ERR {nameof(MergerClient.Command)}] {HashedString.Get(Hashed.Authority.NotFound, "unknown")}", log);
         Assert.Empty(this.ui.InputTokens); // No session has started.
 
-        log = await this.Run<MergerClient.Command>((x, token) => x.Execute(options, [], token), "info", "exit");
+        log = await this.Run<MergerClient.Command>((x, token) => x.Execute(options, [], token), "info", "create-credit", "exit");
         Assert.Contains($"[INF {nameof(MergerClient.InfoCommand)}] {this.merger.GetName()}", log);
+        Assert.Contains($"{nameof(MergerClient.CreateCreditCommand)}] ", log);
+        Assert.DoesNotContain(nameof(T3csResult.NotAuthenticated), log); // The session uses the key of the authority.
     }
 
     [Fact]
