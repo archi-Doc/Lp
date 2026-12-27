@@ -1,0 +1,74 @@
+// Copyright (c) All contributors. All rights reserved. Licensed under the MIT license.
+
+using System.Runtime.CompilerServices;
+using BigMachines;
+using CrystalData;
+using Lp;
+using Lp.Services;
+using Lp.T3cs;
+using Microsoft.Extensions.DependencyInjection;
+using Netsphere.Crypto;
+using Tinyhand;
+using Xunit;
+using xUnitTest.Lp;
+
+namespace xUnitTest;
+
+[Collection(LpFixtureCollection.Name)]
+public class LpDogmaMachineTest : IClassFixture<LpFixture>
+{
+    private readonly LpFixture fixture;
+
+    public LpDogmaMachineTest(LpFixture fixture)
+    {
+        this.fixture = fixture;
+    }
+
+    [Fact]
+    public async Task ANodeWithoutAMergerIsReportedOnce()
+    {
+        var merger = this.fixture.ServiceProvider.GetRequiredService<Merger>();
+        var userInterfaceService = new ScriptedUserInterfaceService();
+        var machine = CreateMachine(this.fixture, userInterfaceService, 2);
+        Assert.False(merger.Initialized);
+        for (var i = 0; i < 3; i++)
+        {
+            await machine.RunAsync();
+        }
+
+        Assert.False(machine.IsTerminated);
+        Assert.Empty(userInterfaceService.Lines);
+        Assert.Equal(2, (await this.fixture.ReadLog()).Split(HashedString.Get(Hashed.Dogma.NoLpCredit)).Length);
+    }
+
+    /// <summary>
+    /// Creates the machine in the state in which it has the Lp key.
+    /// </summary>
+    /// <param name="fixture">The fixture.</param>
+    /// <param name="userInterfaceService">Receives the output of the machine.</param>
+    /// <param name="numberOfEvols">The number of evols that the machine processes.</param>
+    /// <returns>The machine.</returns>
+    internal static LpDogmaMachine.Handle CreateMachine(LpFixture fixture, IUserInterfaceService userInterfaceService, int numberOfEvols)
+    {
+        var publicKey = SeedKey.NewSignature().GetSignaturePublicKey();
+        fixture.ServiceProvider.GetRequiredService<LpDogma>().Evols = Enumerable.Range(1, numberOfEvols)
+            .Select(x => new LpDogma.Evol(x, x, publicKey, publicKey, publicKey))
+            .ToArray();
+
+        var handle = fixture.ServiceProvider.GetRequiredService<BigMachine>().LpDogmaMachine.GetOrCreate();
+        var machine = (LpDogmaMachine)MachineField(handle);
+        LpSeedKeyField(machine) = SeedKey.NewSignature(); // Only checked for null.
+        UserInterfaceServiceField(machine) = userInterfaceService;
+        Assert.Equal(ChangeStateResult.Success, handle.ChangeState(LpDogmaMachine.State.Maintain));
+        return handle;
+    }
+
+    [UnsafeAccessor(UnsafeAccessorKind.Field, Name = "Machine")]
+    private static extern ref Machine MachineField(Machine.MachineHandle handle);
+
+    [UnsafeAccessor(UnsafeAccessorKind.Field, Name = "lpSeedKey")]
+    private static extern ref SeedKey? LpSeedKeyField(LpDogmaMachine machine);
+
+    [UnsafeAccessor(UnsafeAccessorKind.Field, Name = "userInterfaceService")]
+    private static extern ref IUserInterfaceService UserInterfaceServiceField(LpDogmaMachine machine);
+}

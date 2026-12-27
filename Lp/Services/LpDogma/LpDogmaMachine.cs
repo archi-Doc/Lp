@@ -136,7 +136,7 @@ public partial class LpDogmaMachine : Machine
 
         if (result.FullCredit is null)
         {
-            this.userInterfaceService.WriteLine($"Failed to create credit: Lp");
+            this.modestLogger.Interval(TimeSpan.FromHours(1), Hashed.Dogma.NoLpCredit, LogLevel.Error)?.Write(Hashed.Dogma.NoLpCredit);
             return StateResult.Continue;
         }
 
