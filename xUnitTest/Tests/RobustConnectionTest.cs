@@ -69,6 +69,27 @@ public class RobustConnectionTest : IClassFixture<LpNetworkFixture>
     }
 
     [Fact]
+    public async Task CallersThatWaitForAFailedAttemptDoNotRepeatIt()
+    {
+        var attempts = 0;
+        using var robustConnection = this.Create(async x =>
+        {// Takes longer than the suppression, like a node that does not answer.
+            Interlocked.Increment(ref attempts);
+            await Task.Delay(TimeSpan.FromMilliseconds(1_200), TestContext.Current.CancellationToken);
+            return false;
+        });
+
+        robustConnection.DurationToSuppressReconnection = Mics.FromSeconds(1);
+        var connections = await Task.WhenAll(Enumerable.Range(0, 5).Select(x => robustConnection.Get().AsTask()));
+        Assert.All(connections, x => Assert.Null(x));
+        Assert.Equal(1, attempts);
+
+        robustConnection.DurationToSuppressReconnection = 0;
+        Assert.Null(await robustConnection.Get());
+        Assert.Equal(2, attempts);
+    }
+
+    [Fact]
     public async Task AConnectionThatIsNotAuthenticatedIsClosed()
     {
         ClientConnection? rejected = default;

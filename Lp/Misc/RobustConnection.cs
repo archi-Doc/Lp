@@ -56,6 +56,9 @@ public sealed class RobustConnection : IDisposable
     /// </summary>
     public NetNode DestinationNode { get; }
 
+    /// <summary>
+    /// Gets or sets the time (in microseconds) after the end of an attempt during which <see cref="Get"/> does not connect again. 0 disables the suppression.
+    /// </summary>
     public long DurationToSuppressReconnection { get; set; } = Mics.FromSeconds(1);
 
     private readonly AuthenticationDelegate? authenticationDelegate;
@@ -110,6 +113,7 @@ public sealed class RobustConnection : IDisposable
         }
 
         ClientConnection? newConnection = default;
+        var attempted = false;
         await this.semaphore.EnterAsync().ConfigureAwait(false);
         try
         {
@@ -119,14 +123,13 @@ public sealed class RobustConnection : IDisposable
             }
 
             // Suppress frequent reconnection.
-            var currentSystemMics = Mics.GetSystem();
             if (this.lastConnectionMics is { } lastMics &&
-                currentSystemMics - lastMics < this.DurationToSuppressReconnection)
+                Mics.GetSystem() - lastMics < this.DurationToSuppressReconnection)
             {
                 return default;
             }
 
-            this.lastConnectionMics = currentSystemMics;
+            attempted = true;
 
             if (this.connection is not null)
             {
@@ -155,6 +158,11 @@ public sealed class RobustConnection : IDisposable
             if (newConnection is not null && !ReferenceEquals(this.connection, newConnection))
             {
                 newConnection.Dispose();
+            }
+
+            if (attempted)
+            {// Measured from the end: an attempt can take longer than the suppression, and other callers wait for it.
+                this.lastConnectionMics = Mics.GetSystem();
             }
 
             this.semaphore.Exit();
