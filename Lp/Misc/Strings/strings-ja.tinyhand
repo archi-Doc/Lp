@@ -26,6 +26,7 @@ Error=
   LoadData="永続データを読み込めませんでした: {0}"
   MachineNotStopped="一部のマシンが停止していないため、保存中のデータが変更される可能性があります"
   Save="Could not save '{0}': {1}"
+  NoNetworkLog="送信するネットワークログがありません"
   Deserialize="Could not deserialize '{0}'"
   KeyVault="Could not deserialize '{0}'"
   Parse="Could not parse '{0}'"
