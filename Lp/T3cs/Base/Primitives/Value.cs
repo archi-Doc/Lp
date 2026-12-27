@@ -58,7 +58,9 @@ public sealed partial class Value : IValidatable, IEquatable<Value>, IStringConv
     {// Owner#Point@Originator/Mergers
         result = default;
         charsRead = 0;
-        var span = source.Trim();
+        var span = source.TrimEnd();
+        var initialLength = span.Length; // charsRead includes the leading white-space.
+        span = span.TrimStart();
 
         var pointIndex = span.IndexOf(LpConstants.PointSymbol);
         if (pointIndex < 0)
@@ -66,7 +68,6 @@ public sealed partial class Value : IValidatable, IEquatable<Value>, IStringConv
             return false;
         }
 
-        var initialLength = span.Length;
         var ownerSpan = span.Slice(0, pointIndex);
         if (!SignaturePublicKey.TryParse(ownerSpan, out var owner, out var ownerRead, conversionOptions) ||
             ownerRead != ownerSpan.Length)

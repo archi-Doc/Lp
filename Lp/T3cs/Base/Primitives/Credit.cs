@@ -70,14 +70,15 @@ public sealed partial class Credit : IValidatable, IEquatable<Credit>, IStringCo
     {// @Originator/Merger1+Merger2
         result = default;
         charsRead = 0;
-        var span = source.Trim();
+        var span = source.TrimEnd();
+        var initialLength = span.Length; // charsRead includes the leading white-space.
+        span = span.TrimStart();
 
         if (span.Length < 1 || span[0] != LpConstants.CreditSymbol)
         {// @
             return false;
         }
 
-        var initialLength = span.Length;
         span = span.Slice(1);
         if (!Identifier.TryParse(span, out var identifier, out var originatorRead, conversionOptions))
         {// Identifier

@@ -80,6 +80,52 @@ public class CreditTest
         read.Is(st.Length);
     }
 
+    [Theory]
+    [InlineData(0, 0)]
+    [InlineData(2, 0)]
+    [InlineData(0, 2)]
+    [InlineData(2, 3)]
+    public void TheNumberOfReadCharactersIncludesTheLeadingWhiteSpace(int leading, int trailing)
+    {
+        var publicKey = SeedKey.NewSignature().GetSignaturePublicKey();
+        var credit = new Credit(default, [publicKey]);
+        Check(credit);
+        Check(new Value(publicKey, 111, credit));
+        Check(new CodeAndCredit("Code", credit));
+
+        void Check<T>(T value)
+            where T : class, IStringConvertible<T>, IEquatable<T>
+        {
+            var text = value.ConvertToString();
+            Assert.True(T.TryParse(new string(' ', leading) + text + new string(' ', trailing), out var parsed, out var read));
+            Assert.Equal(leading + text.Length, read);
+            if (typeof(T) != typeof(CodeAndCredit))
+            {// The white-space belongs to the code.
+                Assert.True(value.Equals(parsed));
+            }
+        }
+    }
+
+    [Fact]
+    public void WhiteSpaceBetweenTheKeyAndTheCreditIsCounted()
+    {
+        var publicKey = SeedKey.NewSignature().GetSignaturePublicKey();
+        var ownership = new CryptoOwnership(new CryptoKey(ref publicKey, false), new Credit(default, [publicKey]));
+        var text = $"{ownership.Owner.ConvertToString()}  {ownership.Credit}";
+        Assert.True(CryptoOwnership.TryParse(text, out var parsed, out var read));
+        Assert.Equal(text.Length, read);
+        Assert.True(ownership.Equals(parsed));
+    }
+
+    [Theory]
+    [InlineData("")]
+    [InlineData("   ")]
+    public void WhiteSpaceIsNeitherACreditNorAValue(string text)
+    {
+        Assert.False(Credit.TryParse(text, out _, out _));
+        Assert.False(Value.TryParse(text, out _, out _));
+    }
+
     [Fact]
     public void AValueIsParsedOnlyIfTheWholeOwnerIsValid()
     {
