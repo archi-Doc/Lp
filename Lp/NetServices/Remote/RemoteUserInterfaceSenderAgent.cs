@@ -147,7 +147,7 @@ public partial class RemoteUserInterfaceSenderAgent : IRemoteUserInterfaceSender
             }
         }
 
-        group?.Dispose(); // The code of the command may continue here, so not in the lock.
+        group?.RequestTermination(); // The code of the command may continue here, so not in the lock. Send() disposes the group at the end, because the command can still create a session in it.
         return Task.FromResult(NetResult.Success);
     }
 
