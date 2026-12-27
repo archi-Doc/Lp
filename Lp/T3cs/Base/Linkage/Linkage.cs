@@ -143,6 +143,12 @@ public partial class Linkage
     {
         var p1 = this.Proof1.TryGetLinkerPublicKey(out var publicKey);
         var p2 = this.Proof2.TryGetLinkerPublicKey(out var publicKey2);
+        if ((p1 && !publicKey.Validate()) || (p2 && !publicKey2.Validate()))
+        {// The linker is not set.
+            linkerPublicKey = default;
+            return false;
+        }
+
         if (p1)
         {
             if (p2)

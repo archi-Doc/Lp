@@ -108,6 +108,11 @@ public sealed partial class MergerProof : Proof
             return false;
         }
 
+        if (!this.MergerKey.Validate())
+        {
+            return false;
+        }
+
         if (!this.UseLpKey && this.Validity)
         {// Non Lp key & valid
             return false;

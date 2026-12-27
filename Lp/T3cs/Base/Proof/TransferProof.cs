@@ -59,7 +59,9 @@ public partial class TransferProof2 : Proof
         return this.Credit is not null &&
             this.Credit.Validate() &&
             this.Sender is not null &&
-            this.Recipient is not null;
+            this.Sender.Validate() &&
+            this.Recipient is not null &&
+            this.Recipient.Validate();
     }
 
     public override bool PrepareForSigning(ref SignaturePublicKey publicKey, int validitySeconds)

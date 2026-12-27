@@ -58,7 +58,7 @@ public partial class MergeableEvidence : Evidence
 
     public override Proof BaseProof => this.Proof;
 
-    public long SignedMics => this.Proof.SignedMics;
+    public long SignedMics => this.Proof?.SignedMics ?? 0; // The key is read before a received evidence is validated.
 
     #endregion
 

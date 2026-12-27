@@ -54,7 +54,8 @@ public static class StringHelper
     }
 
     /// <summary>
-    /// Reads an object from the text that <see cref="SerializeToString{T}(T)"/> writes.
+    /// Reads an object from the text that <see cref="SerializeToString{T}(T)"/> writes.<br/>
+    /// An object that contains a credit without mergers or an empty node cannot be read back, because these values have no valid text form.
     /// </summary>
     /// <typeparam name="T">The type of the object.</typeparam>
     /// <param name="utf16">The text.</param>

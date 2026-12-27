@@ -1,5 +1,6 @@
 // Copyright (c) All contributors. All rights reserved. Licensed under the MIT license.
 
+using System.Runtime.CompilerServices;
 using Arc;
 using Lp;
 using Lp.T3cs;
@@ -209,6 +210,69 @@ public class ProofValidationTest
     }
 
     [Fact]
+    public void ATransferFollowsItsKeys()
+    {
+        var owner = SeedKey.NewSignature();
+        var recipient = SeedKey.NewSignature();
+        var ownerKey = owner.GetSignaturePublicKey();
+        var recipientKey = recipient.GetSignaturePublicKey();
+        var mergerKey = SeedKey.NewEncryption().GetEncryptionPublicKey();
+        var defaultKey = default(SignaturePublicKey);
+        var credit = new Credit(default, [ownerKey]);
+
+        Check(new(ref ownerKey), new(ref recipientKey), true);
+        Check(new(ref ownerKey, true), new(ref recipientKey, true), true);
+        Check(new(ref ownerKey), new(recipient, ref mergerKey), true); // Encrypted
+        Check(new(ref ownerKey), new(recipient, ref mergerKey, true), true);
+        Check(new(ref ownerKey), new(ref defaultKey), false);
+        Check(new(ref ownerKey), CryptoKey.UnsafeConstructor(), false);
+        Check(new(ref ownerKey), WithInvalidSubKey(new(ref recipientKey)), false);
+        Check(WithInvalidSubKey(new(ref ownerKey)), new(ref recipientKey), false);
+
+        void Check(CryptoKey sender, CryptoKey recipient, bool expected)
+        {
+            var proof = new TransferProof2(credit, sender, recipient);
+            Assert.Equal(expected, owner.TrySignAndValidate(proof, 60));
+            var received = TinyhandSerializer.DeserializeObject<Proof>(TinyhandSerializer.SerializeObject<Proof>(proof));
+            Assert.Equal(expected, received!.ValidateAndVerify());
+        }
+
+        static CryptoKey WithInvalidSubKey(CryptoKey key)
+        {
+            SubKey(key) = 316; // The lower 10 bits are not the hash of the upper bits.
+            return key;
+        }
+    }
+
+    [Theory]
+    [InlineData(true, true, true)]
+    [InlineData(false, true, false)]
+    [InlineData(true, false, false)]
+    public void AnEvolProofFollowsItsDestinationIdentity(bool hasOriginator, bool hasMerger, bool expected)
+    {// No credit can be created from an invalid identity.
+        var owner = SeedKey.NewSignature();
+        var publicKey = owner.GetSignaturePublicKey();
+        var identity = new CreditIdentity(default, hasOriginator ? publicKey : default, hasMerger ? [publicKey] : []);
+        Assert.Equal(expected, identity.Validate());
+        Assert.Equal(expected, Credit.TryCreate(identity, out _));
+
+        var value = new Value(publicKey, 1, new Credit(identity.GetIdentifier(), [publicKey]));
+        Assert.True(owner.TrySignAndValidate(new EvolProof(default, value, value, null), 60));
+        Assert.Equal(expected, owner.TrySignAndValidate(new EvolProof(default, value, value, identity), 60));
+    }
+
+    [Theory]
+    [InlineData(true, true)]
+    [InlineData(false, false)]
+    public void AMergerProofOfTheLpKeyFollowsItsMerger(bool hasMerger, bool expected)
+    {// A merger that signs its own proof is checked by the signature.
+        var lpPublicKey = LpConstants.LpPublicKey;
+        var proof = new MergerProof(hasMerger ? SeedKey.NewSignature().GetSignaturePublicKey() : default, true);
+        Assert.True(proof.PrepareForSigning(ref lpPublicKey, 60));
+        Assert.Equal(expected, proof.Validate(default));
+    }
+
+    [Fact]
     public void TheBaseClassesWithoutARegisteredProofRequireAValue()
     {// The proofs of the union are tested in ProofUnionTest.
         Assert.False(new SignerProbe(default!, 0).Validate(ValidationOption.IgnoreSignatureBeforeSigning));
@@ -284,6 +348,9 @@ public class ProofValidationTest
         copy.MergerSignature10![0] ^= 1;
         Assert.False(copy.ValidateAndVerify());
     }
+
+    [UnsafeAccessor(UnsafeAccessorKind.Field, Name = "subKey")]
+    private static extern ref uint SubKey(CryptoKey key);
 
     private sealed class ProofProbe : Proof
     {
