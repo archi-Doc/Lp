@@ -9,9 +9,11 @@ using Tinyhand;
 using ValueLink;
 using ValueLink.Integrality;
 using Xunit;
+using xUnitTest.Lp;
 
 namespace xUnitTest;
 
+[Collection(LpFixtureCollection.Name)] // Other classes of the collection set NetAddress.SkipValidation, which accepts private addresses in the whole process.
 public class CredentialProofTest
 {
     [Theory]
