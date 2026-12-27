@@ -5,6 +5,9 @@ using Netsphere.Crypto;
 
 namespace Playground;
 
+/// <summary>
+/// The network service that the commands of the playground call. This node provides it itself.
+/// </summary>
 [NetService]
 public interface ITestService : INetService, INetServiceWithUpdateAgreement
 {

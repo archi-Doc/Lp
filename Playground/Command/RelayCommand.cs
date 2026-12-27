@@ -12,6 +12,9 @@ using System.Runtime.CompilerServices;
 
 namespace Playground;
 
+/// <summary>
+/// Adds two relays to the outgoing circuit, and calls <see cref="ITestService"/> through them. This node is also the relay and the server.
+/// </summary>
 [SimpleCommand("relay")]
 public class RelayCommand : ISimpleCommand
 {

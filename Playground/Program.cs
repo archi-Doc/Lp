@@ -13,6 +13,10 @@ using SimpleCommandLine;
 
 namespace Playground;
 
+/// <summary>
+/// Tries out the libraries on a node that connects to itself through the alternative terminal (<see cref="Alternative"/>).<br/>
+/// The command line selects <see cref="BasicCommand"/>, which is the default, or <see cref="RelayCommand"/>.
+/// </summary>
 public class Program
 {
     private static ExecutionRoot? root;
