@@ -496,6 +496,48 @@ public sealed partial class Vault
         return ciphertext;
     }
 
+    /// <summary>
+    /// Reads another version of this vault that is encrypted with the same password.
+    /// </summary>
+    /// <param name="ciphertext">The encrypted vault.</param>
+    /// <param name="version">The other version if successful.</param>
+    /// <returns><see langword="true"/> if the password is the same and the data is valid.</returns>
+    internal bool TryReadVersion(byte[] ciphertext, [MaybeNullWhen(false)] out Vault version)
+    {
+        version = default;
+        return PasswordEncryption.TryDecrypt(ciphertext, this.password, out var plaintext) &&
+            TinyhandSerializer.TryDeserializeObject<Vault>(plaintext, out version);
+    }
+
+    /// <summary>
+    /// Determines whether every item of another version is also in this vault with the same data. Nested vaults are compared in their encrypted form.
+    /// </summary>
+    /// <param name="version">The other version, which has just been read.</param>
+    /// <returns><see langword="true"/> if no item of the other version is missing in the last serialized data of this vault.</returns>
+    internal bool Covers(Vault version)
+    {
+        using (this.lockObject.EnterScope())
+        {
+            foreach ((var key, var x) in version.nameToItem)
+            {
+                if (x.ByteArray is null)
+                {// The item could not be saved.
+                    continue;
+                }
+
+                if (!this.nameToItem.TryGetValue(key, out var item) ||
+                    item.ItemKind != x.ItemKind ||
+                    item.ByteArray is null ||
+                    !item.ByteArray.SequenceEqual(x.ByteArray))
+                {
+                    return false;
+                }
+            }
+
+            return true;
+        }
+    }
+
     [TinyhandOnSerializing]
     private void OnBeforeSerialize()
     {

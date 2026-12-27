@@ -184,6 +184,95 @@ public sealed class VaultControlTest : IClassFixture<LpFixture>, IDisposable
     }
 
     [Fact]
+    public async Task ControlsThatSaveInTurnLoseNoKey()
+    {// Two processes use the same vault (VaultPath).
+        var vaultPath = Path.Combine(this.directory, "Vault.th");
+        var ui1 = new ScriptedUserInterfaceService();
+        var control1 = this.CreateVaultControl(ui1, vaultPath, "Data1", "pass");
+        await control1.LoadAsync();
+        control1.Root.AddByteArray("Common", [0]);
+        await control1.SaveAsync();
+        var ui2 = new ScriptedUserInterfaceService();
+        var control2 = this.CreateVaultControl(ui2, vaultPath, "Data2", "pass");
+        await control2.LoadAsync();
+        ui1.Lines.Clear();
+        ui2.Lines.Clear();
+
+        control1.Root.AddByteArray("Key1", [1]);
+        await control1.SaveAsync();
+        await control1.SaveAsync();
+        Assert.Equal([vaultPath], Directory.GetFiles(this.directory)); // Nobody else has changed the vault.
+
+        await control2.SaveAsync();
+        var preserved1 = Assert.Single(this.GetPreservedFiles());
+        Assert.Equal(["Common", "Key1"], await this.ReadNames(preserved1));
+        Assert.Equal([HashedString.Get(Hashed.Vault.OtherVersion, preserved1)], ui2.Lines);
+
+        await control1.SaveAsync();
+        Assert.Single(this.GetPreservedFiles()); // The other version has no other key.
+        Assert.Equal(["Common", "Key1"], await this.ReadNames(vaultPath));
+
+        control2.Root.AddByteArray("Key2", [2]);
+        for (var i = 0; i < 3; i++)
+        {
+            await control2.SaveAsync();
+            await control1.SaveAsync();
+        }
+
+        Assert.Equal(["Common", "Key1"], await this.ReadNames(vaultPath));
+        var preserved2 = Assert.Single(this.GetPreservedFiles(), x => x != preserved1); // Each key is preserved once.
+        Assert.Equal(["Common", "Key2"], await this.ReadNames(preserved2));
+        Assert.Equal([HashedString.Get(Hashed.Vault.OtherVersion, preserved2)], ui1.Lines);
+        Assert.Single(ui2.Lines);
+    }
+
+    [Fact]
+    public async Task ControlsThatSaveAtTheSameTimeLoseNoKey()
+    {
+        var vaultPath = Path.Combine(this.directory, "Vault.th");
+        var controls = new VaultControl[3];
+        for (var i = 0; i < controls.Length; i++)
+        {
+            controls[i] = this.CreateVaultControl(new ScriptedUserInterfaceService(), vaultPath, $"Data{i}", "pass");
+            await controls[i].LoadAsync();
+            controls[i].Root.AddByteArray($"Key{i}", [1]);
+        }
+
+        for (var i = 0; i < 3; i++)
+        {
+            await Task.WhenAll(controls.Select(x => Task.Run(x.SaveAsync, TestContext.Current.CancellationToken)));
+        }
+
+        var names = new HashSet<string>(await this.ReadNames(vaultPath));
+        foreach (var x in this.GetPreservedFiles())
+        {
+            names.UnionWith(await this.ReadNames(x));
+        }
+
+        Assert.Equal(["Key0", "Key1", "Key2"], names.Order());
+        Assert.False(File.Exists(vaultPath + ".tmp"));
+        Assert.DoesNotContain(HashedString.Get(Hashed.Error.Save, vaultPath, string.Empty), await this.fixture.ReadLog());
+    }
+
+    [Fact]
+    public async Task AVaultThatAppearsAfterTheStartIsPreserved()
+    {// For example, the drive was not mounted yet.
+        Directory.CreateDirectory(this.directory);
+        var vaultPath = Path.Combine(this.directory, "Vault.th");
+        var ui = new ScriptedUserInterfaceService();
+        var control = this.CreateVaultControl(ui, vaultPath, "Data", "pass");
+        await control.LoadAsync();
+        PasswordEncryption.Encrypt([1, 2, 3], "other", out var data);
+        await File.WriteAllBytesAsync(vaultPath, data, TestContext.Current.CancellationToken);
+
+        await control.SaveAsync();
+        var preserved = Assert.Single(this.GetPreservedFiles());
+        Assert.Equal(data, await File.ReadAllBytesAsync(preserved, TestContext.Current.CancellationToken));
+        Assert.Contains(HashedString.Get(Hashed.Vault.OtherVersion, preserved), ui.Lines);
+        Assert.Empty(await this.ReadNames(vaultPath));
+    }
+
+    [Fact]
     public async Task AnItemThatCannotBeSavedIsKeptAndReported()
     {
         var vaultPath = Path.Combine(this.directory, "Vault.th");
@@ -226,6 +315,9 @@ public sealed class VaultControlTest : IClassFixture<LpFixture>, IDisposable
         Assert.False(control.NewlyCreated);
         Assert.False(File.Exists(vaultPath));
     }
+
+    private IEnumerable<string> GetPreservedFiles()
+        => Directory.GetFiles(this.directory).Where(x => Path.GetFileName(x) != "Vault.th");
 
     private async Task<string[]> ReadNames(string path)
     {

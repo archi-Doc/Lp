@@ -85,6 +85,7 @@ Vault=
   RemoveConfirm="Are you sure you want to remove vault '{0}' ?"
   Removed="Vault '{0}' is successfully removed"
   Preserved="The vault could not be loaded, so it was moved to '{0}'"
+  OtherVersion="Another version of the vault was found, and it is kept as '{0}'"
   NoPassword="The vault has no password, so VaultPass was not used. Set a password with change-vault-password"
 
 Authority=
