@@ -76,6 +76,20 @@ public sealed class LpDogmaMachineTest : IClassFixture<LpFixture>, IDisposable
         Assert.Contains(HashedString.Get(Hashed.Dogma.NoLpCredit), await this.fixture.ReadLog(() => machine.RunAsync())); // The next one is processed.
     }
 
+    [Fact]
+    public async Task TheInformationOfANodeRequiresTheKeyOfLp()
+    {
+        const string Command = "lp-dogma-get-information -NetNode invalid"; // The node is not used.
+        Assert.Contains(HashedString.Get(Hashed.Authority.NotFound, LpConstants.DomainKeyAlias), await this.fixture.ReadLog(() => this.fixture.Subcommand(Command)));
+
+        var authorityControl = this.fixture.ServiceProvider.GetRequiredService<AuthorityControl>();
+        Assert.True(authorityControl.NewAuthority(LpConstants.DomainKeyAlias, string.Empty, new Authority(new byte[32], AuthorityLifecycle.Application, 0))); // Another key with the same name
+        var log = await this.fixture.ReadLog(() => this.fixture.Subcommand(Command));
+        Assert.Contains(HashedString.Get(Hashed.Authority.KeyMismatch), log);
+        Assert.DoesNotContain("invalid", log);
+        Assert.True(authorityControl.RemoveAuthority(LpConstants.DomainKeyAlias));
+    }
+
     /// <summary>
     /// Creates the machine in the state in which it has the Lp key.
     /// </summary>
