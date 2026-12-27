@@ -2,6 +2,8 @@
 
 using Lp;
 using Lp.Net;
+using Lp.Services;
+using Lp.T3cs;
 using Netsphere;
 using Netsphere.Crypto;
 using Xunit;
@@ -88,6 +90,24 @@ public class RobustConnectionTest : IClassFixture<LpNetworkFixture>
         Assert.NotNull(connection);
         Assert.True(connection.GetContext().AuthenticationTokenEquals(seedKey.GetSignaturePublicKey()));
         Assert.True(await RobustConnection.SetAuthenticationToken(connection, seedKey));
+    }
+
+    [Fact]
+    public async Task TheTokenOfAnAuthorityIsSetOnce()
+    {
+        var authority = new Authority(new byte[32], AuthorityLifecycle.Application, 0);
+        var credit = new Credit(default, [SeedKey.NewSignature().GetSignaturePublicKey()]);
+        await Test(x => NetsphereHelper.SetAuthenticationToken(x, authority), authority.GetSeedKey());
+        await Test(x => NetsphereHelper.SetAuthenticationToken(x, authority, credit), authority.GetSeedKey(credit));
+
+        async Task Test(RobustConnection.AuthenticationDelegate setAuthenticationToken, SeedKey seedKey)
+        {
+            using var robustConnection = this.Create(setAuthenticationToken);
+            var connection = await robustConnection.Get();
+            Assert.NotNull(connection);
+            Assert.True(connection.GetContext().AuthenticationTokenEquals(seedKey.GetSignaturePublicKey()));
+            Assert.True(await setAuthenticationToken(connection));
+        }
     }
 
     private RobustConnection Create(RobustConnection.AuthenticationDelegate authenticationDelegate)

@@ -8,33 +8,11 @@ namespace Lp;
 
 public static class NetsphereHelper
 {
-    public static async Task<bool> SetAuthenticationToken(ClientConnection connection, Authority authority)
-    {
-        var context = connection.GetContext();
-        var seedKey = authority.GetSeedKey();
-        if (context.AuthenticationTokenEquals(seedKey.GetSignaturePublicKey()))
-        {
-            return true;
-        }
+    public static Task<bool> SetAuthenticationToken(ClientConnection connection, Authority authority)
+        => RobustConnection.SetAuthenticationToken(connection, authority.GetSeedKey());
 
-        var token = AuthenticationToken.CreateAndSign(seedKey, connection);
-        var result = await connection.SetAuthenticationToken(token).ConfigureAwait(false);
-        return result == NetResult.Success;
-    }
-
-    public static async Task<bool> SetAuthenticationToken(ClientConnection connection, Authority authority, Credit credit)
-    {
-        var context = connection.GetContext();
-        var seedKey = authority.GetSeedKey(credit);
-        if (context.AuthenticationTokenEquals(seedKey.GetSignaturePublicKey()))
-        {
-            return true;
-        }
-
-        var token = AuthenticationToken.CreateAndSign(seedKey, connection);
-        var result = await connection.SetAuthenticationToken(token).ConfigureAwait(false);
-        return result == NetResult.Success;
-    }
+    public static Task<bool> SetAuthenticationToken(ClientConnection connection, Authority authority, Credit credit)
+        => RobustConnection.SetAuthenticationToken(connection, authority.GetSeedKey(credit));
 
     public static async ValueTask<ClientConnection?> Get(this RobustConnection? robustConnection, ILogger logger)
     {
