@@ -80,6 +80,14 @@ public partial class VaultControl
         }
     }
 
+    /// <summary>
+    /// Logs that an item could not be serialized or encrypted. The vault is saved without its current data.
+    /// </summary>
+    /// <param name="name">The name of the item.</param>
+    /// <param name="exception">The cause.</param>
+    internal void LogItemFailure(string name, Exception exception)
+        => this.logger.GetWriter(LogLevel.Error)?.Write(Hashed.Error.Save, name, exception.Message);
+
     internal async Task LoadAsync()
     {
         if (File.Exists(this.path))

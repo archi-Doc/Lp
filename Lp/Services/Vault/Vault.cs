@@ -539,13 +539,9 @@ public sealed partial class Vault
                     }
                 }
             }
-            catch
-            {
-                if (x.ByteArray is null)
-                {// Nothing to keep. Otherwise, the previously serialized data is kept (and the vault is retried on the next save).
-                    toDelete ??= new();
-                    toDelete.Add(key);
-                }
+            catch (Exception e)
+            {// The previously serialized data, if any, is kept, and the item is retried on the next save.
+                this.vaultControl?.LogItemFailure(key, e);
             }
         }
 

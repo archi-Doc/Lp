@@ -8,6 +8,7 @@ using Lp;
 using Lp.Data;
 using Lp.Services;
 using Microsoft.Extensions.DependencyInjection;
+using Tinyhand;
 using Xunit;
 using xUnitTest.Lp;
 
@@ -16,11 +17,13 @@ namespace xUnitTest;
 [Collection(LpFixtureCollection.Name)]
 public sealed class VaultControlTest : IClassFixture<LpFixture>, IDisposable
 {
+    private readonly LpFixture fixture;
     private readonly ILogger<VaultControl> logger;
     private readonly string directory = Path.Combine(Path.GetTempPath(), "LpVaultControlTest", Guid.NewGuid().ToString("N"));
 
     public VaultControlTest(LpFixture fixture)
     {
+        this.fixture = fixture;
         this.logger = fixture.ServiceProvider.GetRequiredService<ILogger<VaultControl>>();
     }
 
@@ -120,6 +123,40 @@ public sealed class VaultControlTest : IClassFixture<LpFixture>, IDisposable
         }
 
         Assert.False(File.Exists(vaultPath + ".tmp"));
+    }
+
+    [Fact]
+    public async Task AnItemThatCannotBeSavedIsKeptAndReported()
+    {
+        var vaultPath = Path.Combine(this.directory, "Vault.th");
+        var control = this.CreateVaultControl(new ScriptedUserInterfaceService("pass", "pass"), vaultPath, "Data");
+        await control.LoadAsync();
+        control.Root.AddByteArray("Bytes", [1]);
+        control.Root.AddVault("FailingVault", out var child);
+        child.AddByteArray("Key", [1, 2, 3]);
+        child.SetPassword(null!); // The encryption fails.
+        var obj = new ThrowingVaultObject() { Value = 42, ThrowOnSerialize = true, };
+        control.Root.AddObject("FailingObject", obj);
+        await control.SaveAsync();
+
+        Assert.Equal(["Bytes", "FailingObject", "FailingVault"], control.Root.GetNames());
+        var log = await this.fixture.ReadLog();
+        Assert.Contains(HashedString.Get(Hashed.Error.Save, "FailingVault", string.Empty), log);
+        Assert.Contains(HashedString.Get(Hashed.Error.Save, "FailingObject", string.Empty), log);
+        var second = this.CreateVaultControl(new ScriptedUserInterfaceService("pass"), vaultPath, "Data");
+        await second.LoadAsync();
+        Assert.True(second.Root.Contains("Bytes")); // The other items are saved.
+
+        // The next save tries again.
+        child.SetPassword("child");
+        obj.ThrowOnSerialize = false;
+        await control.SaveAsync();
+        second = this.CreateVaultControl(new ScriptedUserInterfaceService("pass"), vaultPath, "Data");
+        await second.LoadAsync();
+        Assert.True(second.Root.TryGetVault("FailingVault", "child", out child!, out _));
+        Assert.True(child.Contains("Key"));
+        Assert.True(second.Root.TryGetObject<ThrowingVaultObject>("FailingObject", out obj!, out _));
+        Assert.Equal(42, obj.Value);
     }
 
     [Fact]
