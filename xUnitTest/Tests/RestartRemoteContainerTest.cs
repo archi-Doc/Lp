@@ -91,7 +91,21 @@ public sealed class RestartRemoteContainerTest : IClassFixture<LpNetworkFixture>
         Assert.EndsWith($"Ping 127.0.0.1:{this.container.Port}: Canceled", log);
     }
 
-    private async Task<string> Execute(CancellationToken cancellationToken)
+    [Fact]
+    public async Task TheReasonOfAFailedAuthenticationIsLogged()
+    {
+        using (var connection = await this.fixture.Client.Connect(this.fixture.ServerNode))
+        {// The command reuses this connection.
+            Assert.NotNull(connection);
+            Assert.Equal(NetResult.Success, await connection.SetAuthenticationToken(AuthenticationToken.CreateAndSign(SeedKey, connection)));
+        }
+
+        var log = await this.Execute(TestContext.Current.CancellationToken, SeedKey.NewSignature());
+        Assert.Equal(0, RemoteControlStub.RestartCount);
+        Assert.EndsWith($"[ERR {nameof(RestartRemoteContainerSubcommand)}] {HashedString.FromEnum(NetResult.InvalidOperation)}", log);
+    }
+
+    private async Task<string> Execute(CancellationToken cancellationToken, SeedKey? seedKey = null)
     {// Returns the log of the command.
         var length = (await this.fixture.ReadLog()).Length;
         var command = ActivatorUtilities.CreateInstance<RestartRemoteContainerSubcommand>(this.fixture.ServiceProvider, this.fixture.Client);
@@ -100,7 +114,7 @@ public sealed class RestartRemoteContainerTest : IClassFixture<LpNetworkFixture>
         var options = new RestartRemoteContainerOptions()
         {
             RunnerNode = this.fixture.ServerNode.ToString(),
-            RemotePrivault = SeedKey.UnsafeToString(),
+            RemotePrivault = (seedKey ?? SeedKey).UnsafeToString(),
             ContainerPort = (ushort)this.container.Port,
         };
 
