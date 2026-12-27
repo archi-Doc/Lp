@@ -80,16 +80,18 @@ public sealed class VaultControlTest : IClassFixture<LpFixture>, IDisposable
         Assert.Equal(reported ? [HashedString.Get(Hashed.Vault.NoPassword)] : [], ui.Lines);
     }
 
-    [Fact]
-    public async Task AnUnreadableVaultIsPreservedInsteadOfBeingOverwritten()
+    [Theory]
+    [InlineData("")]
+    [InlineData("pass")]
+    public async Task AnUnreadableVaultIsPreservedInsteadOfBeingOverwritten(string password)
     {
         Directory.CreateDirectory(this.directory);
         var vaultPath = Path.Combine(this.directory, "Vault.th");
-        PasswordEncryption.Encrypt([0xC1], string.Empty, out var data); // Can be decrypted, but it is not a vault.
+        PasswordEncryption.Encrypt([0xC1], password, out var data); // Can be decrypted, but it is not a vault.
         await File.WriteAllBytesAsync(vaultPath, data, TestContext.Current.CancellationToken);
 
-        var ui = new ScriptedUserInterfaceService("pass", "pass");
-        var control = this.CreateVaultControl(ui, vaultPath, "Data");
+        var ui = new ScriptedUserInterfaceService("pass", "pass"); // The password of the new vault
+        var control = this.CreateVaultControl(ui, vaultPath, "Data", password);
         await control.LoadAsync();
         Assert.True(control.NewlyCreated);
         Assert.False(File.Exists(vaultPath));
@@ -144,6 +146,27 @@ public sealed class VaultControlTest : IClassFixture<LpFixture>, IDisposable
         Assert.Equal(0, ui.PasswordRequests); // The read failed before the user was asked.
         Assert.Single(Directory.GetFiles(this.directory));
         Assert.Equal(new byte[] { 1, 2, 3, }, await File.ReadAllBytesAsync(vaultPath, TestContext.Current.CancellationToken));
+    }
+
+    [Fact]
+    public async Task ADamagedVaultThatCannotBePreservedIsLeftAsItIs()
+    {
+        Assert.SkipUnless(OperatingSystem.IsWindows(), "On Unix, an open file can be renamed.");
+        Directory.CreateDirectory(this.directory);
+        var vaultPath = Path.Combine(this.directory, "Vault.th");
+        await File.WriteAllBytesAsync(vaultPath, [1, 2, 3], TestContext.Current.CancellationToken);
+
+        var ui = new ScriptedUserInterfaceService("pass", "pass");
+        var control = this.CreateVaultControl(ui, vaultPath, "Data");
+        using (File.OpenRead(vaultPath))
+        {// The file can be read, but not renamed.
+            await Assert.ThrowsAsync<PanicException>(control.LoadAsync);
+        }
+
+        Assert.Equal(0, ui.PasswordRequests); // A new vault would replace the file.
+        Assert.False(control.NewlyCreated);
+        Assert.Equal([vaultPath], Directory.GetFiles(this.directory));
+        Assert.Contains($"{vaultPath}.", await this.fixture.ReadLog()); // The name of the preserved file
     }
 
     [Fact]
@@ -408,6 +431,31 @@ public sealed class VaultControlTest : IClassFixture<LpFixture>, IDisposable
         Assert.Equal([HashedString.Get(Hashed.Vault.OtherVersion, preserved)], ui1.Lines);
     }
 
+    [Theory]
+    [InlineData(false, 2)]
+    [InlineData(true, 3)]
+    public async Task APreservedFileThatCannotBeReadIsNotTrusted(bool inUse, int numberOfPreservedFiles)
+    {
+        var vaultPath = Path.Combine(this.directory, "Vault.th");
+        var control1 = this.CreateVaultControl(new ScriptedUserInterfaceService(), vaultPath, "Data1", "pass");
+        var control2 = this.CreateVaultControl(new ScriptedUserInterfaceService(), vaultPath, "Data2", "pass");
+        await control1.LoadAsync();
+        await control2.LoadAsync();
+        control1.Root.AddByteArray("Key1", [1]);
+        control2.Root.AddByteArray("Key2", [2]);
+        await control2.SaveAsync();
+        await control1.SaveAsync(); // Preserves Key2.
+        var preserved = Assert.Single(this.GetPreservedFiles());
+        await control2.SaveAsync(); // Preserves Key1.
+        using (inUse ? this.OpenExclusively(preserved) : null)
+        {// It is not known whether the file holds Key2.
+            await control1.SaveAsync();
+        }
+
+        Assert.Equal(numberOfPreservedFiles, this.GetPreservedFiles().Count());
+        Assert.Equal(["Key1"], await this.ReadNames(vaultPath));
+    }
+
     [Fact]
     public async Task AVersionIsPreservedOnlyOnceByAllProcesses()
     {// Two nodes keep different values under one name, and one of them is started several times.
@@ -490,6 +538,26 @@ public sealed class VaultControlTest : IClassFixture<LpFixture>, IDisposable
 
         await control.SaveAsync();
         Assert.Equal([vaultPath], Directory.GetFiles(this.directory));
+    }
+
+    [Fact]
+    public async Task TheFileOfAnInterruptedSaveIsNotIgnoredIfItCannotBeRestored()
+    {
+        var vaultPath = Path.Combine(this.directory, "Vault.th");
+        await this.CreateVault(vaultPath, "Key1");
+        File.Move(vaultPath, vaultPath + ".tmp");
+        Directory.CreateDirectory(vaultPath + ".lock"); // The lock file cannot be created, as in a directory that is not writable.
+
+        var ui = new ScriptedUserInterfaceService();
+        var control = this.CreateVaultControl(ui, vaultPath, "Data", "pass");
+        control.RetryInterval = ShortInterval;
+        await Assert.ThrowsAsync<PanicException>(control.LoadAsync);
+        Assert.False(control.NewlyCreated); // The start would continue with a new vault, although the keys still exist.
+        Assert.Empty(ui.Lines);
+        Assert.Contains(HashedString.Get(Hashed.Error.Save, vaultPath, string.Empty), await this.fixture.ReadLog());
+
+        Directory.Delete(vaultPath + ".lock");
+        Assert.Equal(["Key1"], await this.ReadNames(vaultPath));
     }
 
     [Theory]

@@ -24,6 +24,16 @@ public class RemoteUserInterfaceServiceTest
     }
 
     [Fact]
+    public void AConnectionKeepsItsFirstConsole()
+    {
+        var context = new UserInterfaceServiceContext();
+        Assert.Null(context.Receiver);
+        context.InitializeRemote(this.receiver);
+        context.InitializeRemote(new ManualReceiver());
+        Assert.Same(this.receiver, context.Receiver);
+    }
+
+    [Fact]
     public async Task TheOutputIsSentInOrder()
     {// The remote console handles every call separately, so a call must not start before the previous one has been answered.
         this.service.WriteLine("a");

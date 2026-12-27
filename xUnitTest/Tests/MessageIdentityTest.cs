@@ -1,5 +1,6 @@
 // Copyright (c) All contributors. All rights reserved. Licensed under the MIT license.
 
+using Lp.Content;
 using Lp.T3cs;
 using Netsphere.Crypto;
 using Tinyhand;
@@ -45,6 +46,18 @@ public class MessageIdentityTest
         {
             writer.Dispose();
         }
+    }
+
+    [Fact]
+    public void AMessageOfAnUnknownTypeIsInvalid()
+    {// For example, from a node with a later version
+        var message = TinyhandSerializer.Deserialize<Message>(TinyhandSerializer.Serialize(new Message()))!;
+        Assert.True(message.ValidateAndVerify());
+
+        typeof(Message).GetProperty(nameof(Message.Type))!.SetValue(message, (Message.MessageType)1);
+        message = TinyhandSerializer.Deserialize<Message>(TinyhandSerializer.Serialize(message))!;
+        Assert.Equal(1, (int)message.Type);
+        Assert.False(message.ValidateAndVerify());
     }
 
     [Fact]

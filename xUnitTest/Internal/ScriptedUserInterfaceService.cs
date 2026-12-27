@@ -37,6 +37,11 @@ internal sealed class ScriptedUserInterfaceService : IUserInterfaceService
     public Func<string?>? LineSource { get; set; }
 
     /// <summary>
+    /// Gets the levels of the lines that have been written with a level, in order.
+    /// </summary>
+    public ConcurrentQueue<LogLevel> Levels { get; } = new();
+
+    /// <summary>
     /// Gets or sets a value indicating whether a prompt without a scripted answer waits until it is canceled and returns <see cref="InputResultKind.Canceled"/>, instead of being terminated at once.
     /// </summary>
     public bool WaitsForCancellation { get; set; }
@@ -83,7 +88,10 @@ internal sealed class ScriptedUserInterfaceService : IUserInterfaceService
     }
 
     public void WriteLine(LogLevel logLevel, string? message)
-        => this.WriteLine(message.AsSpan());
+    {
+        this.Levels.Enqueue(logLevel);
+        this.WriteLine(message.AsSpan());
+    }
 
     public void Write(string? message = null, ConsoleColor color = ConsoleColor.Gray)
     {

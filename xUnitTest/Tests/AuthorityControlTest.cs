@@ -116,6 +116,22 @@ public class AuthorityControlTest : IClassFixture<LpFixture>
     }
 
     [Fact]
+    public async Task AVaultWithoutAnAuthorityIsNotAnAuthority()
+    {
+        var ui = new ScriptedUserInterfaceService("pass");
+        var control = new AuthorityControl(ui, this.vaultControl);
+        var name = Guid.NewGuid().ToString("N");
+        this.vaultControl.Root.AddVault(AuthorityControl.VaultPrefix + name, out _);
+
+        Assert.Null(await control.GetAuthority(name, null, TestContext.Current.CancellationToken));
+        Assert.Null(await control.GetAuthority(name, string.Empty, TestContext.Current.CancellationToken));
+        Assert.Null(await control.GetSeedKey(name, TestContext.Current.CancellationToken));
+        Assert.Equal(0, ui.PasswordRequests);
+
+        Assert.True(control.RemoveAuthority(name));
+    }
+
+    [Fact]
     public async Task AnUnknownNameYieldsNoAuthority()
     {
         var control = new AuthorityControl(new ScriptedUserInterfaceService("pass"), this.vaultControl);

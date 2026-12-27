@@ -1,5 +1,7 @@
 // Copyright (c) All contributors. All rights reserved. Licensed under the MIT license.
 
+using System.Net;
+using System.Net.Sockets;
 using System.Runtime.CompilerServices;
 using BigMachines;
 using Lp;
@@ -10,6 +12,7 @@ using Lp.T3cs.Domain;
 using Microsoft.Extensions.DependencyInjection;
 using Netsphere;
 using Netsphere.Crypto;
+using Netsphere.Stats;
 using Xunit;
 using xUnitTest.Lp;
 
@@ -154,13 +157,50 @@ public class MachineBehaviorTest : IClassFixture<LpNetworkFixture>
     public async Task TheNodeControlMachineReportsThatNoNodeIsOnline()
     {
         var machine = this.bigMachine.NodeControlMachine.GetOrCreate();
-        await machine.RunAsync(); // Consumes the lifeline nodes (none).
-        Assert.True(machine.TryGetState(out var state));
-        Assert.Equal(NodeControlMachine.State.MaintainNode, state);
+        var log = await this.fixture.ReadLog(async () =>
+        {// AnActiveNodeThatDoesNotAnswerIsRemoved also causes this message.
+            await machine.RunAsync(); // Consumes the lifeline nodes (none).
+            Assert.True(machine.TryGetState(out var state));
+            Assert.Equal(NodeControlMachine.State.MaintainNode, state);
 
-        await machine.RunAsync();
-        Assert.Contains(Tinyhand.HashedString.Get(Hashed.Error.NoOnlineNode), await this.fixture.ReadLog());
+            await machine.RunAsync();
+        });
+
+        Assert.Contains(Tinyhand.HashedString.Get(Hashed.Error.NoOnlineNode), log);
         machine.Terminate();
+    }
+
+    [Fact]
+    public async Task AnActiveNodeThatDoesNotAnswerIsRemoved()
+    {// Otherwise, this node would tell the address to other nodes.
+        using var silentSocket = new UdpClient(new IPEndPoint(IPAddress.Loopback, 0));
+        var silentNode = new NetNode(new NetAddress(IPAddress.Loopback, IPAddress.IPv6Loopback, (ushort)((IPEndPoint)silentSocket.Client.LocalEndPoint!).Port), Alternative.PublicKey);
+        var netUnit = this.fixture.ServiceProvider.GetRequiredService<LpUnit>().NetUnit;
+        var nodeControl = netUnit.NetStats.NodeControl;
+        nodeControl.ReportActiveNodeConnection(silentNode, ConnectionResult.Success);
+        Assert.Equal(1, nodeControl.CountActive);
+
+        var packetTerminal = netUnit.NetTerminal.PacketTerminal;
+        var retransmissionTimeout = packetTerminal.RetransmissionTimeoutMics;
+        packetTerminal.RetransmissionTimeoutMics = Mics.FromMilliseconds(10);
+        var machine = this.bigMachine.NodeControlMachine.GetOrCreate();
+        try
+        {
+            await machine.RunAsync();
+        }
+        finally
+        {// The other tests use the same machine and the same setting.
+            machine.Terminate();
+            packetTerminal.RetransmissionTimeoutMics = retransmissionTimeout;
+        }
+
+        Assert.Equal(0, nodeControl.CountActive);
+        for (var i = 0; i <= LifelineNode.ConnectionFailureLimit; i++)
+        {// The machine has added the node to the lifeline nodes. The other tests do not have a node.
+            nodeControl.ReportLifelineNodeConnection(silentNode, ConnectionResult.Failure);
+        }
+
+        Assert.True(nodeControl.NoOnlineNode);
     }
 
     [UnsafeAccessor(UnsafeAccessorKind.Field, Name = "equityCredit")]
@@ -184,7 +224,16 @@ public class LifespanTest : IClassFixture<LifespanTest.Fixture>
     public async Task TheApplicationIsTerminatedAfterTheLifespan()
     {
         var machine = this.fixture.ServiceProvider.GetRequiredService<BigMachine>().LpControlMachine.GetOrCreate();
-        await machine.RunAsync(); // One run per second
+        var log = await this.fixture.ReadLog(async () =>
+        {
+            for (var i = 0; i < Fixture.Lifespan - 1; i++)
+            {// One run per second
+                await machine.RunAsync();
+            }
+        });
+
+        Assert.Contains("Lp will terminate in 10 seconds.", log);
+        Assert.Equal(1, log.AsSpan().Count("Lp will terminate in")); // Not every second
         Assert.False(this.fixture.Context.ExecutionRoot.IsTerminated);
         await machine.RunAsync();
         Assert.True(this.fixture.Context.ExecutionRoot.IsTerminated);
@@ -195,8 +244,10 @@ public class LifespanTest : IClassFixture<LifespanTest.Fixture>
     /// </summary>
     public sealed class Fixture : LpFixture
     {
+        public const int Lifespan = 12;
+
         public Fixture()
-            : base(new() { Lifespan = 2, })
+            : base(new() { Lifespan = Lifespan, })
         {
         }
     }
