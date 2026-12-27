@@ -1,0 +1,54 @@
+// Copyright (c) All contributors. All rights reserved. Licensed under the MIT license.
+
+using Lp;
+using Lp.Services;
+using Lp.Subcommands;
+using Microsoft.Extensions.DependencyInjection;
+using Xunit;
+using xUnitTest.Lp;
+
+namespace xUnitTest;
+
+[Collection(LpFixtureCollection.Name)]
+public class BatchSubcommandTest : IClassFixture<LpFixture>
+{
+    private readonly LpFixture fixture;
+    private readonly VaultControl vaultControl;
+
+    public BatchSubcommandTest(LpFixture fixture)
+    {
+        this.fixture = fixture;
+        this.vaultControl = fixture.ServiceProvider.GetRequiredService<VaultControl>();
+    }
+
+    [Theory]
+    [InlineData("new-batch", "\n", "")]
+    [InlineData("new-batch", "\r\n", "")]
+    [InlineData("new-batch", "\n", "  ")]
+    [InlineData("change-batch", "\n", "")]
+    [InlineData("change-batch", "\r\n", "")]
+    [InlineData("change-batch", "\n", "  ")]
+    public async Task EachLineOfABatchIsACommand(string subcommand, string newLine, string indent)
+    {
+        var name = Guid.NewGuid().ToString("N");
+        var lines = new[] { "\"\"\"", "mics", " ", "list-vault -x \"a b\"", "\"\"\"", };
+        await this.Subcommand($"{subcommand} -name {name} -command {string.Join(newLine + indent, lines)}");
+        Assert.Equal(["mics", "list-vault -x \"a b\"",], this.GetCommands(name));
+    }
+
+    [Theory]
+    [InlineData("new-batch")]
+    [InlineData("change-batch")]
+    public async Task ABatchOfOneLineKeepsItsQuotes(string subcommand)
+    {
+        var name = Guid.NewGuid().ToString("N");
+        await this.Subcommand($"{subcommand} {name} \"new-vault a -kind string -plaintext \\\"x \\'y\\'\\\" C:\\Temp\"");
+        Assert.Equal(["new-vault a -kind string -plaintext \"x 'y'\" C:\\Temp",], this.GetCommands(name));
+    }
+
+    private Task Subcommand(string subcommand)
+        => this.fixture.ServiceProvider.GetRequiredService<LpUnit>().Subcommand(subcommand, TestContext.Current.CancellationToken);
+
+    private string[] GetCommands(string name)
+        => this.vaultControl.Root.TryGet<string[]>(Batch.GetName(name), out var commands, out _) ? commands : [];
+}

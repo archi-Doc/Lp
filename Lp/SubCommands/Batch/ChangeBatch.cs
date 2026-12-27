@@ -28,7 +28,7 @@ public partial class Batch
                 return;
             }*/
 
-            var commands = BaseHelper.SplitLines(options.Command);
+            var commands = SplitCommands(options.Command);
             this.vaultControl.Root.Add(name, commands);
             this.logger.GetWriter()?.Write(Hashed.CommandGroup.Set, options.Name);
             ShowCommands(commands, this.logger);
