@@ -36,4 +36,20 @@ public sealed class StorageKeyVaultTest : IClassFixture<LpFixture>
         Assert.True(storageKey.TryGetKey(Bucket, out accessKeyPair));
         Assert.Equal(second, accessKeyPair);
     }
+
+    [Fact]
+    public void AMissingVaultOrADamagedKeyIsReported()
+    {// The storage is not accessible, but the application starts.
+        const string Bucket = "damaged";
+        IStorageKey storageKey = new StorageKeyVault();
+        Assert.False(storageKey.AddKey(Bucket, new("id", "secret")));
+        Assert.False(storageKey.TryGetKey(Bucket, out _));
+
+        var vaultControl = this.fixture.ServiceProvider.GetRequiredService<VaultControl>();
+        storageKey = new StorageKeyVault() { VaultControl = vaultControl, };
+        vaultControl.Root.AddByteArray("S3Bucket/" + Bucket, "id"u8.ToArray()); // Without the secret
+        Assert.False(storageKey.TryGetKey(Bucket, out _));
+        Assert.True(storageKey.AddKey(Bucket, new("id", "secret")));
+        Assert.True(storageKey.TryGetKey(Bucket, out _));
+    }
 }

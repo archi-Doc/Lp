@@ -33,6 +33,39 @@ public class VaultResultTest : IClassFixture<LpFixture>
     }
 
     [Fact]
+    public void ADamagedItemIsReportedAndKept()
+    {
+        PasswordEncryption.Encrypt([0xC1], "pass", out var damagedVault);
+        var vault = Load(new()
+        {
+            { "object", new(1, [0xC1]) },
+            { "vault", new(2, damagedVault) },
+            { "objectWithoutData", new(1, null) },
+            { "vaultWithoutData", new(2, null) },
+        });
+
+        Assert.False(vault.TryGetObject<ThrowingVaultObject>("object", out _, out var result));
+        Assert.Equal(VaultResult.DeserializationFailure, result);
+        Assert.False(vault.TryGetVault("vault", "pass", out var child, out result));
+        Assert.Null(child);
+        Assert.Equal(VaultResult.DeserializationFailure, result);
+        Assert.False(vault.TryGetObject<ThrowingVaultObject>("objectWithoutData", out _, out result));
+        Assert.Equal(VaultResult.DeserializationFailure, result);
+        Assert.False(vault.TryGetVault("vaultWithoutData", "pass", out _, out result));
+        Assert.Equal(VaultResult.NotFound, result);
+
+        // A later version may be able to read the damaged data. The other items hold nothing.
+        var items = TinyhandSerializer.Deserialize<VaultFormat>(TinyhandSerializer.Serialize(vault))!.Items;
+        Assert.Equal(["object", "vault"], items.Keys.Order());
+        Assert.Equal([0xC1], items["object"].Data);
+        Assert.Equal(damagedVault, items["vault"].Data);
+        Assert.True(vault.ModifiedFlag); // The removal is saved.
+
+        static Vault Load(Dictionary<string, VaultFormatItem> items)
+            => TinyhandSerializer.Deserialize<Vault>(TinyhandSerializer.Serialize(new VaultFormat(items)))!;
+    }
+
+    [Fact]
     public void ARoundTrippedValueIsReportedAsASuccess()
     {
         var name = this.prefix + "record";
@@ -282,6 +315,21 @@ public class VaultResultTest : IClassFixture<LpFixture>
         return restored;
     }
 }
+
+/// <summary>
+/// The stored form of a <see cref="Vault"/>.
+/// </summary>
+/// <param name="Items">The items.</param>
+[TinyhandObject]
+public partial record VaultFormat([property: Key(0)] Dictionary<string, VaultFormatItem> Items);
+
+/// <summary>
+/// The stored form of an item.
+/// </summary>
+/// <param name="Kind">0: a byte array, 1: an object, 2: a vault.</param>
+/// <param name="Data">The data.</param>
+[TinyhandObject]
+public partial record VaultFormatItem([property: Key(0)] int Kind, [property: Key(1)] byte[]? Data);
 
 [TinyhandObject]
 public partial class ThrowingVaultObject
