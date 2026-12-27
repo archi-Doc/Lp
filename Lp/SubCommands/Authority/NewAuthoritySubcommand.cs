@@ -38,7 +38,7 @@ public class NewAuthoritySubcommand : ISimpleCommand<AuthoritySubcommandNewOptio
         }
         else
         {// Failed
-            this.logger.GetWriter()?.Write(Hashed.Authority.AlreadyExists, options.Name);
+            this.logger.GetWriter(LogLevel.Error)?.Write(Hashed.Authority.AlreadyExists, options.Name);
         }
     }
 

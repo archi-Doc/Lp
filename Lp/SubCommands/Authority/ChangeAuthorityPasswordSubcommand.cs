@@ -20,7 +20,7 @@ public class ChangeAuthorityPasswordSubcommand : ISimpleCommand<AuthoritySubcomm
     {
         if (!this.authorityControl.Exists(options.AuthorityName))
         {// Not found
-            this.logger.GetWriter()?.Write(Hashed.Authority.NotFound, options.AuthorityName);
+            this.logger.GetWriter(LogLevel.Error)?.Write(Hashed.Authority.NotFound, options.AuthorityName);
             return;
         }
 

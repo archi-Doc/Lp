@@ -22,7 +22,7 @@ public partial class Batch
             var name = GetName(options.Name);
             if (this.vaultControl.Root.Contains(name))
             {
-                this.logger.GetWriter()?.Write(Hashed.CommandGroup.AlreadyExists, options.Name);
+                this.logger.GetWriter(LogLevel.Error)?.Write(Hashed.CommandGroup.AlreadyExists, options.Name);
                 return;
             }
 
@@ -34,7 +34,7 @@ public partial class Batch
             }
             else
             {
-                this.logger.GetWriter()?.Write(Hashed.CommandGroup.AlreadyExists, options.Name);
+                this.logger.GetWriter(LogLevel.Error)?.Write(Hashed.CommandGroup.AlreadyExists, options.Name);
             }
         }
 

@@ -86,6 +86,16 @@ public class BatchSubcommandTest : IClassFixture<LpFixture>
         Assert.Contains($"[INF RemoveBatch] {HashedString.Get(Hashed.CommandGroup.Removed, name)}", log);
     }
 
+    [Fact]
+    public async Task AnExistingNameIsAnError()
+    {
+        var name = Guid.NewGuid().ToString("N");
+        await this.Subcommand($"new-batch {name} mics");
+        await this.Subcommand($"new-batch {name} list-vault");
+        Assert.Contains($"[ERR NewBatch] {HashedString.Get(Hashed.CommandGroup.AlreadyExists, name)}", await this.fixture.ReadLog());
+        Assert.Equal(["mics",], this.GetCommands(name));
+    }
+
     private Task Subcommand(string subcommand)
         => this.fixture.ServiceProvider.GetRequiredService<LpUnit>().Subcommand(subcommand, TestContext.Current.CancellationToken);
 
