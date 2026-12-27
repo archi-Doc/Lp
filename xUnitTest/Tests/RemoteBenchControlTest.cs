@@ -6,6 +6,7 @@ using Lp.Subcommands;
 using Microsoft.Extensions.DependencyInjection;
 using Netsphere;
 using Netsphere.Crypto;
+using Tinyhand;
 using Xunit;
 using xUnitTest.Lp;
 
@@ -103,6 +104,19 @@ public class RemoteBenchControlTest : IClassFixture<LpNetworkFixture>
         {
             await this.Run(options, () => this.WaitForLog("Start: ")); // The second runner is still registered.
         }
+    }
+
+    [Fact]
+    public async Task AFailedUploadIsReported()
+    {
+        var error = HashedString.Get(Hashed.Error.Save, "RemoteBench.Server.txt", string.Empty);
+        this.position = (await this.fixture.ReadLog()).Length;
+        await this.control.Start(new(), TestContext.Current.CancellationToken)!.WaitAsync(Timeout, TestContext.Current.CancellationToken);
+        Assert.DoesNotContain(error, await this.ReadLog()); // Not requested
+
+        var options = new RemoteBenchOptions() { Node = this.fixture.ServerNode.ToString(), };
+        await this.control.Start(options, TestContext.Current.CancellationToken)!.WaitAsync(Timeout, TestContext.Current.CancellationToken);
+        Assert.Contains($"[ERR {nameof(RemoteBenchControl)}] {error}", await this.ReadLog());
     }
 
     private async Task<string> Run(RemoteBenchOptions options, Func<Task> action)
