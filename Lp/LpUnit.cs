@@ -567,6 +567,16 @@ public class LpUnit
             return KeyInputHookResult.NotHandled;
         };
 
+        ((IBigMachine)this.BigMachine).SetExceptionHandler(x =>
+        {// An exception of a state method ends the machine for good, so the reason must be in the log. The default handler writes only to the console.
+            if (x.Exception is OperationCanceledException && this.BigMachine.CancellationToken.IsCancellationRequested)
+            {// The machine has been stopped.
+                return;
+            }
+
+            this.LogUnit.RootLogService.GetWriter<DefaultLogSource>(LogLevel.Error)?.Write(Hashed.Error.Unexpected, x);
+        });
+
         if (this.LpBase.Options.TestFeatures)
         {
             NetAddress.SkipValidation = true;
