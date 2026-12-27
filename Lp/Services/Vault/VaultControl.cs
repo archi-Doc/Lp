@@ -13,7 +13,6 @@ public partial class VaultControl
     private const int MinimumFileSize = PasswordEncryption.SaltSize + PasswordEncryption.TagSize;
     private const int RetryCount = 5;
     private const int LockRetryCount = 100;
-    private const int RetryIntervalInMilliseconds = 100;
 
     public VaultControl(ILogger<VaultControl> logger, IUserInterfaceService userInterfaceService, LpBase lpBase, CrystalOptions options)
     {// Vault cannot use CrystalControl due to its dependency on IStorageKey.
@@ -37,6 +36,11 @@ public partial class VaultControl
     public bool NewlyCreated { get; private set; } = false;
 
     public Vault Root { get; private set; }
+
+    /// <summary>
+    /// Gets or sets the time to wait before a file that is in use is accessed again.
+    /// </summary>
+    internal TimeSpan RetryInterval { get; set; } = TimeSpan.FromMilliseconds(100);
 
     private readonly ILogger logger;
     private readonly IUserInterfaceService userInterfaceService;
@@ -66,7 +70,7 @@ public partial class VaultControl
             }
 
             using var fileLock = await this.LockFile().ConfigureAwait(false);
-            await Retry(this.RemoveTemporaryFile).ConfigureAwait(false);
+            await this.Retry(this.RemoveTemporaryFile).ConfigureAwait(false);
 
             // Write to a temporary file and then replace the vault, so that an interrupted write cannot corrupt the only copy.
             var exists = File.Exists(this.path);
@@ -92,7 +96,7 @@ public partial class VaultControl
 
             this.temporaryData = data;
             string? preservedPath = default;
-            await Retry(async () =>
+            await this.Retry(async () =>
             {
                 if (File.Exists(this.path))
                 {// Keep the ACL and attributes of the vault.
@@ -216,7 +220,7 @@ public partial class VaultControl
     /// Repeats a function while a file is in use. Virus scanners, backup programs and other processes that save the vault use it only briefly.
     /// </summary>
     /// <param name="function">The function.</param>
-    private static async Task Retry(Func<Task> function)
+    private async Task Retry(Func<Task> function)
     {
         for (var retry = 0; ; retry++)
         {
@@ -229,7 +233,7 @@ public partial class VaultControl
             {
             }
 
-            await Task.Delay(RetryIntervalInMilliseconds).ConfigureAwait(false);
+            await Task.Delay(this.RetryInterval).ConfigureAwait(false);
         }
     }
 
@@ -255,7 +259,7 @@ public partial class VaultControl
                 }
             }
 
-            await Task.Delay(RetryIntervalInMilliseconds).ConfigureAwait(false);
+            await Task.Delay(this.RetryInterval).ConfigureAwait(false);
         }
     }
 
@@ -366,7 +370,7 @@ public partial class VaultControl
         byte[] data = [];
         try
         {
-            await Retry(async () => data = await File.ReadAllBytesAsync(this.path).ConfigureAwait(false)).ConfigureAwait(false);
+            await this.Retry(async () => data = await File.ReadAllBytesAsync(this.path).ConfigureAwait(false)).ConfigureAwait(false);
             this.fileData = data;
         }
         catch

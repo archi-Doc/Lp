@@ -17,6 +17,8 @@ namespace xUnitTest;
 [Collection(LpFixtureCollection.Name)]
 public sealed class VaultControlTest : IClassFixture<LpFixture>, IDisposable
 {
+    private static readonly TimeSpan ShortInterval = TimeSpan.FromMilliseconds(1); // For a file that remains in use, so every retry fails.
+
     private readonly LpFixture fixture;
     private readonly ILogger<VaultControl> logger;
     private readonly string directory = Path.Combine(Path.GetTempPath(), "LpVaultControlTest", Guid.NewGuid().ToString("N"));
@@ -129,6 +131,7 @@ public sealed class VaultControlTest : IClassFixture<LpFixture>, IDisposable
 
         var ui = new ScriptedUserInterfaceService();
         var control = this.CreateVaultControl(ui, vaultPath, "Data");
+        control.RetryInterval = ShortInterval;
         using (new FileStream(vaultPath, FileMode.Open, FileAccess.Read, OperatingSystem.IsWindows() ? FileShare.Delete : FileShare.None)) // On Unix, only an exclusive lock stops a reader, and it does not prevent a rename.
         {// Reading fails (in use), although the file could be renamed.
             await Assert.ThrowsAsync<PanicException>(control.LoadAsync);
@@ -377,6 +380,7 @@ public sealed class VaultControlTest : IClassFixture<LpFixture>, IDisposable
         first.Root.AddByteArray("Key2", [2]);
         using (OperatingSystem.IsWindows() ? File.OpenRead(vaultPath) : this.OpenExclusively(vaultPath))
         {// On Windows, the vault can be read but not replaced.
+            first.RetryInterval = ShortInterval;
             await first.SaveAsync();
         }
 
@@ -401,10 +405,14 @@ public sealed class VaultControlTest : IClassFixture<LpFixture>, IDisposable
         var vaultPath = Path.Combine(this.directory, "Vault.th");
         var control = await this.CreateVault(vaultPath, "Key1");
         control.Root.AddByteArray("Key2", [2]);
+        var retryInterval = control.RetryInterval;
         using (this.OpenExclusively(vaultPath))
         {
+            control.RetryInterval = ShortInterval;
             await control.SaveAsync();
         }
+
+        control.RetryInterval = retryInterval;
 
         Assert.True(File.Exists(vaultPath + ".tmp"));
         if (!vaultExists)
