@@ -53,6 +53,16 @@ To check how a library behaves:
 dotnet build Lp/Lp.csproj -c Release --no-incremental -p:EmitCompilerGeneratedFiles=true -p:CompilerGeneratedFilesOutputPath=../artifacts/generated
 ```
 
+# Tests
+
+| Class | Use it for |
+| --- | --- |
+| `LpFixture` | Services that depend on the persistent data. The network is inactive and the machines do not run; a test can run a machine with `RunAsync()`. |
+| `LpNetworkFixture` | Network services. A second node connects to the unit through the loopback address, with ports assigned by the operating system. |
+| `TestUnit` | A unit with other options or services, for example to run the whole startup and shutdown (`ProductRunTest`). It never reads the environment variables of the developer. |
+
+A test class that builds a unit needs `[Collection(LpFixtureCollection.Name)]`, because a unit sets process-wide states. The fixtures are class fixtures (`IClassFixture<LpFixture>`), so each class has its own vault and data.
+
 # Startup and Shutdown
 
 `LpUnit.Product.Run()` performs these steps in order:
@@ -61,7 +71,7 @@ dotnet build Lp/Lp.csproj -c Release --no-incremental -p:EmitCompilerGeneratedFi
 2. Load the persistent data (`CrystalControl.PrepareAndLoad`).
 3. Create `LpUnit`, then prepare the master key, merger, relay, linker, peer and domains.
 4. Start the services and machines, and run the console loop.
-5. Stop, save the vault and data, and terminate.
+5. Stop the machines and the units, save the vault and data, and terminate.
 
 - Do not resolve `LpUnit`, or any service that depends on persistent data, before step 2 completes; CrystalData throws an exception. Use `Product.LpUnit`, which is `null` until then.
 - `ExecutionRoot.RequestTermination()` does not stop independent groups (logging, CrystalData). An early exit must terminate them too, or the process never ends.

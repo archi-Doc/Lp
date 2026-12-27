@@ -62,9 +62,8 @@ public sealed partial class CodeAndCredit : IValidatable, IEquatable<CodeAndCred
     {
         var span = destination;
         charsWritten = 0;
-        var length = this.GetStringLength();
-        if (span.Length < length)
-        {
+        if (span.Length < this.Code.Length)
+        {// Do not compare with GetStringLength(): it is a sufficient length, not the required one.
             return false;
         }
 

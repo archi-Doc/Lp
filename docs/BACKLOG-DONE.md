@@ -4,4 +4,11 @@ Items moved from [BACKLOG.md](BACKLOG.md), newest first. Keep each entry to one 
 
 | ID | Date | Issue | Result |
 | --- | --- | --- | --- |
+| B27 | 2026-12-27 | `CodeAndCredit`, `CryptoOwnership` and `CryptoKey` could reject a sufficient buffer in `TryFormat`. | They no longer compare the buffer with `GetStringLength()`. By its contract that is a sufficient length, not the required one, so the library is correct. |
+| B26 | 2026-12-27 | `export options` hid every exception. | The failure is reported. The same applies to `open-data-directory`, `remotedata`, `create-credit`, `sign-evolproof` and to every command that runs through the remote console. |
+| B25 | 2026-12-27 | A prompt remained after Ctrl+Q, because the token did not reach it. | All methods that ask for input accept a token, and all commands and machines pass it. |
+| B24 | 2026-12-27 | Machines kept running while the data was saved at shutdown. | The machines are stopped before the units are terminated and the data is saved. |
+| B23 | 2026-12-27 | Exceptions during startup and shutdown were not logged. | They are logged as fatal errors, except when the cause has already been reported or the user canceled. |
+| B22 | 2026-12-27 | The test classes shared one vault, and its state accumulated. | Each test class has its own fixture. |
+| B21 | 2026-12-27 | There were no tests for network connections, `RobustConnection`, `RemoteBenchControl` or the behavior of the machines. | `LpNetworkFixture` connects a second node through the loopback address. The rest is B28. |
 | B20 | 2026-12-27 | `LpFixture` did not prepare `CrystalControl`, so `DomainControl` and most machines could not be resolved in unit tests. | The fixture loads the persistent data in a new temporary directory and deletes it afterwards. It no longer uses the `DataDirectory` environment variable, which could point to real data. |

@@ -121,11 +121,6 @@ public sealed partial record class CryptoOwnership : IValidatable, IEquatable<Cr
     public bool TryFormat(Span<char> destination, out int charsWritten, IConversionOptions? conversionOptions = default)
     {
         charsWritten = 0;
-        if (destination.Length < this.GetStringLength())
-        {
-            return false;
-        }
-
         var span = destination;
         if (!this.Owner.TryFormat(span, out var ownerWritten, conversionOptions))
         {

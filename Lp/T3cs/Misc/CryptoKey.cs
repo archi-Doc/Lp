@@ -139,9 +139,9 @@ Failure:
 
     public bool TryFormat(Span<char> destination, out int charsWritten, IConversionOptions? conversionOptions = null)
     {
-        if (destination.Length < this.GetStringLength())
-        {
-            charsWritten = 0;
+        charsWritten = 0;
+        if (destination.IsEmpty)
+        {// Do not compare with GetStringLength(): the text is shorter if the key has an alias.
             return false;
         }
 
@@ -154,7 +154,6 @@ Failure:
         {// (id:encrypted), (id!raw)
             if (!this.subKey.TryFormat(span, out w))
             {
-                charsWritten = 0;
                 return false;
             }
 
@@ -163,6 +162,11 @@ Failure:
 
         if (this.IsEncrypted)
         {// (:encrypted), (id:encrypted)
+            if (span.Length < 1 + EncryptedStringLength)
+            {
+                return false;
+            }
+
             span[0] = SeedKeyHelper.PublicKeySeparator;
             span = span.Slice(1);
 
@@ -173,17 +177,26 @@ Failure:
         }
         else
         {// (!raw), (id!raw)
+            if (span.IsEmpty)
+            {
+                return false;
+            }
+
             span[0] = SeedKeyHelper.PublicKeySeparator2;
             span = span.Slice(1);
 
             var publicKey = new SignaturePublicKey(this.x0, this.x1, this.x2, this.x3);
             if (!publicKey.TryFormatWithoutBracket(span, out w, conversionOptions))
             {
-                charsWritten = 0;
                 return false;
             }
 
             span = span.Slice(w);
+        }
+
+        if (span.IsEmpty)
+        {
+            return false;
         }
 
         span[0] = SeedKeyHelper.PublicKeyCloseBracket;

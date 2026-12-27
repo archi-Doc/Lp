@@ -49,10 +49,4 @@ The question is described in [SPEC.md](SPEC.md); this table only records the eff
 
 | ID | Issue |
 | --- | --- |
-| B21 | There are no tests for network connections, `RobustConnection`, `RemoteBenchControl` or the behavior of the machines. `DomainControl` is only tested for adding and removing domains. |
-| B22 | All tests in the `LpFixture` collection share one vault and one set of persistent data, and the state accumulates. |
-| B23 | `LpUnit.Product.Run` catches startup exceptions without logging them. |
-| B24 | BigMachines keep running while the data is saved at shutdown. |
-| B25 | `AuthorityControl.GetAuthority` and the `ReadYesNo`/`ReadPassword` extension methods do not accept a `CancellationToken`, so the input remains after Ctrl+Q. |
-| B26 | `ExportSubcommandOptions.Execute` catches every exception without reporting it, so a failed export looks like nothing happened. |
-| B27 | `Identifier.GetStringLength()` (Netsphere) returns more than the actual length, so `CodeAndCredit.TryFormat` and similar methods can reject a sufficient buffer. Fix it in the library, not here. |
+| B28 | The node exchange of `NodeControlMachine` is not tested. It only accepts nodes with both an IPv4 and an IPv6 address, which the loopback client of `LpNetworkFixture` does not have. |
