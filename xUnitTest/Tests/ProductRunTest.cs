@@ -20,7 +20,6 @@ using Netsphere.Misc;
 using SimpleCommandLine;
 using SimplePrompt;
 using Tinyhand;
-using ValueLink;
 using Xunit;
 using xUnitTest.Lp;
 
@@ -825,14 +824,8 @@ public sealed class ProductRunTest : IDisposable
 
                 var (fullCredit, created) = await x.GetOrCreateCredit(creditIdentity);
                 if (created)
-                {// There is no method to add an owner yet.
-                    var owners = new OwnerData.GoshujinClass();
-                    using (var writer = owners.TryLock(Owner, AcquisitionMode.CreateOnly))
-                    {
-                        writer!.Commit();
-                    }
-
-                    fullCredit!.Owners.Set(owners);
+                {
+                    TestCredit.SetOwner(fullCredit!, Owner);
                 }
 
                 this.Results.Add((result, created, (await fullCredit!.Owners.TryGet())?.TryGet(Owner) is not null));

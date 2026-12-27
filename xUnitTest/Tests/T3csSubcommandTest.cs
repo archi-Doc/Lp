@@ -14,7 +14,6 @@ using Netsphere;
 using Netsphere.Crypto;
 using Netsphere.Stats;
 using Tinyhand;
-using ValueLink;
 using Xunit;
 using xUnitTest.Lp;
 
@@ -176,13 +175,7 @@ public sealed class T3csSubcommandTest : IClassFixture<LpNetworkFixture>, IDispo
         merger.Initialize(this.fixture.ServiceProvider.GetRequiredService<CrystalControl>(), SeedKey.NewSignature());
         var identity = new CreditIdentity(default, merger.PublicKey, [merger.PublicKey]);
         var owner = SeedKey.NewSignature();
-        var owners = new OwnerData.GoshujinClass();
-        using (var w = owners.TryLock(owner.GetSignaturePublicKey(), AcquisitionMode.CreateOnly))
-        {
-            w!.Commit();
-        }
-
-        (await merger.GetOrCreateCredit(identity)).FullCredit!.Owners.Set(owners);
+        TestCredit.SetOwner((await merger.GetOrCreateCredit(identity)).FullCredit!, owner.GetSignaturePublicKey());
 
         var evidence = new CredentialNodesTest.VerifiedEvidence(new CredentialProof(merger.PublicKey, CredentialKind.Merger, new MergerState() { NetNode = this.fixture.ServerNode, Name = "InspectedMerger", }));
         var credentials = new Credentials();

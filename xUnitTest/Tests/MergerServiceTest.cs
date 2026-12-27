@@ -6,7 +6,6 @@ using Lp.T3cs;
 using Microsoft.Extensions.DependencyInjection;
 using Netsphere;
 using Netsphere.Crypto;
-using ValueLink;
 using Xunit;
 using xUnitTest.Lp;
 
@@ -47,7 +46,7 @@ public class MergerServiceTest : IClassFixture<LpNetworkFixture>
     {
         var owner = SeedKey.NewSignature();
         var stranger = SeedKey.NewSignature();
-        var credit = await this.CreateCreditWithOwner(owner.GetSignaturePublicKey());
+        var credit = await TestCredit.CreateWithOwner(this.merger, owner.GetSignaturePublicKey());
         var unknownCredit = new CreditIdentity(default, stranger.GetSignaturePublicKey(), [this.merger.PublicKey]).ToCredit();
         using var connection = await this.Connect();
         using var connection2 = await this.Connect();
@@ -125,7 +124,7 @@ public class MergerServiceTest : IClassFixture<LpNetworkFixture>
 
         // The owner of a credit of the merger is not an owner of a credit of the relay merger.
         var owner = SeedKey.NewSignature();
-        var credit = await this.CreateCreditWithOwner(owner.GetSignaturePublicKey());
+        var credit = await TestCredit.CreateWithOwner(this.merger, owner.GetSignaturePublicKey());
         Assert.Equal(NetResult.Success, await connection.GetService<IMergerService>().Authenticate(OwnerToken.CreateAndSign(owner, connection, credit)));
         Assert.Equal(NetResult.NotFound, await connection.GetService<IRelayMergerService>().Authenticate(OwnerToken.CreateAndSign(owner, connection, credit)));
     }
@@ -135,19 +134,5 @@ public class MergerServiceTest : IClassFixture<LpNetworkFixture>
         var connection = await this.fixture.Client.Connect(this.fixture.ServerNode, Connection.ConnectMode.NoReuse);
         Assert.NotNull(connection);
         return connection;
-    }
-
-    private async Task<Credit> CreateCreditWithOwner(SignaturePublicKey owner)
-    {// There is no method to add an owner to a FullCredit yet.
-        var (fullCredit, created) = await this.merger.GetOrCreateCredit(new CreditIdentity(default, owner, [this.merger.PublicKey]));
-        Assert.True(created);
-        var owners = new OwnerData.GoshujinClass();
-        using (var writer = owners.TryLock(owner, AcquisitionMode.CreateOnly))
-        {
-            Assert.NotNull(writer?.Commit());
-        }
-
-        fullCredit!.Owners.Set(owners);
-        return fullCredit.Credit;
     }
 }

@@ -8,7 +8,6 @@ using Lp.T3cs;
 using Microsoft.Extensions.DependencyInjection;
 using Netsphere;
 using Netsphere.Crypto;
-using ValueLink;
 using Xunit;
 using xUnitTest.Lp;
 
@@ -50,7 +49,7 @@ public class ServiceAuthenticationTest : IClassFixture<LpNetworkFixture>
     public async Task OnlyAnOwnerIsConnectedToTheMerger()
     {
         var owner = SeedKey.NewSignature();
-        var credit = await this.CreateCreditWithOwner(owner.GetSignaturePublicKey());
+        var credit = await TestCredit.CreateWithOwner(this.merger, owner.GetSignaturePublicKey());
         var evidence = CreateEvidence(this.fixture.ServerNode);
         var ui = new ScriptedUserInterfaceService();
         var service = ActivatorUtilities.CreateInstance<LpService>(this.fixture.ServiceProvider, ui, this.fixture.Client);
@@ -134,19 +133,5 @@ public class ServiceAuthenticationTest : IClassFixture<LpNetworkFixture>
         Assert.True(merger.TrySign(evidence2));
         Assert.True(LinkLinkage.TryCreate(evidence1, evidence2, out var linkage));
         return (new(true, proof, proof, now, expiration), linkage);
-    }
-
-    private async Task<Credit> CreateCreditWithOwner(SignaturePublicKey owner)
-    {// There is no method to add an owner to a FullCredit yet.
-        var (fullCredit, _) = await this.merger.GetOrCreateCredit(new CreditIdentity(default, owner, [this.merger.PublicKey]));
-        Assert.NotNull(fullCredit);
-        var owners = new OwnerData.GoshujinClass();
-        using (var writer = owners.TryLock(owner, AcquisitionMode.CreateOnly))
-        {
-            Assert.NotNull(writer?.Commit());
-        }
-
-        fullCredit.Owners.Set(owners);
-        return fullCredit.Credit;
     }
 }
