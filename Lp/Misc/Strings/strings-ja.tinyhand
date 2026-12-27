@@ -106,6 +106,7 @@ CrystalResult=
 Domain=
   ParseError="指定されたドメインの形式が正しくありません"
   NotFound="ドメイン '{0}' が見つかりません"
+  Invalid="ドメイン '{0}' は、証明書が無効なため削除されました"
 
 AddStorageResult=
   Success="Success"

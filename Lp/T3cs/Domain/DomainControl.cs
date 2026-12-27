@@ -72,6 +72,7 @@ public partial class DomainControl
             var domainAssignment = x.Value.DomainAssignment;
             if (!domainAssignment.Validate(ValidationOption.IgnoreExpiration))
             {
+                this.logger.GetWriter(LogLevel.Error)?.Write(Hashed.Domain.Invalid, domainAssignment.Name);
                 toDelete ??= new();
                 toDelete.Add(x.Key);
                 continue;

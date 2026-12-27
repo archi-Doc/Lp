@@ -109,6 +109,20 @@ public class DomainControlTest : IClassFixture<LpFixture>
         Assert.True(this.domainControl.TryRemoveDomain(hash));
     }
 
+    [Fact]
+    public async Task ADomainWithAnInvalidCertificateIsReportedAndRemovedAtTheStartup()
+    {
+        var seedKey = SeedKey.NewSignature();
+        var assignment = CreateAssignment("unsigned", seedKey, seedKey.UnsafeToString());
+        var hash = assignment.GetDomainHash();
+        Assert.Equal(T3csResult.Success, await this.domainControl.AddDomain(assignment, cancellationToken: TestContext.Current.CancellationToken));
+
+        await this.domainControl.Prepare(this.fixture.Context);
+        Assert.Null(this.domainControl.GetDomainData(hash));
+        Assert.False(this.bigMachine.DomainMachine.TryGet(hash, out _));
+        Assert.Contains(HashedString.Get(Hashed.Domain.Invalid, "unsigned"), await this.fixture.ReadLog());
+    }
+
     private static DomainAssignment CreateAssignment(string name, SeedKey seedKey, string code)
     {
         var publicKey = seedKey.GetSignaturePublicKey();
