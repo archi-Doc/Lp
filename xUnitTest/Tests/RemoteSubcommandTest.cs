@@ -109,7 +109,7 @@ public sealed class RemoteSubcommandTest : IClassFixture<LpNetworkFixture>, IDis
         this.Enter("freeze 1000", "freeze 0", "exit");
         var task = this.Execute(this.fixture.ServerNode);
         await Polling.WaitFor(() => this.ui.Lines.Contains("[Server] Freeze for 1000 seconds"));
-        await this.stack.TerminateSession(() => this.ui.Lines.Contains(HashedString.Get(Hashed.Dialog.Exit)));
+        await this.stack.TerminateSession();
         await task;
         Assert.DoesNotContain("[Server] Freeze completed", this.ui.Lines);
     }

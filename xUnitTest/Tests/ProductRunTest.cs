@@ -264,7 +264,7 @@ public sealed class ProductRunTest : IDisposable
         var numberOfRuns = WaitingCommand.NumberOfRuns;
         console.EnterLine("waiting-command", "unknown-command", "exit");
         await Polling.WaitFor(() => WaitingCommand.NumberOfRuns == numberOfRuns + 1);
-        await product.Context.ServiceProvider.GetRequiredService<ExecutionStack>().TerminateSession(() => run.IsCompleted);
+        await product.Context.ServiceProvider.GetRequiredService<ExecutionStack>().TerminateSession();
         await run;
         Assert.DoesNotContain("Invalid subcommand.", console.Output);
     }

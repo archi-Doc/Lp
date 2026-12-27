@@ -194,6 +194,29 @@ public class RobustConnectionTest : IClassFixture<LpNetworkFixture>
     }
 
     [Fact]
+    public async Task ACallerThatWaitsForAnotherAttemptCanBeCanceled()
+    {
+        using var source = new CancellationTokenSource();
+        var authentication = new TaskCompletionSource<bool>();
+        using var robustConnection = this.fixture.CreateRobustConnection((_, _) => authentication.Task);
+        var first = robustConnection.Get(TestContext.Current.CancellationToken).AsTask();
+        try
+        {
+            var second = robustConnection.Get(source.Token).AsTask();
+            Assert.False(second.IsCompleted);
+            await source.CancelAsync();
+            Assert.Null(await second.WaitAsync(TimeSpan.FromSeconds(20), TestContext.Current.CancellationToken));
+            Assert.False(first.IsCompleted);
+        }
+        finally
+        {// Otherwise, Dispose() waits for the first attempt.
+            authentication.SetResult(true);
+        }
+
+        Assert.NotNull(await first);
+    }
+
+    [Fact]
     public async Task AConnectionThatIsNotAuthenticatedIsClosed()
     {
         ClientConnection? rejected = default;
