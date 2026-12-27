@@ -186,6 +186,20 @@ public sealed class ProductRunTest : IDisposable
         Assert.DoesNotContain((await LoadVault(context)).Root.GetNames(), x => x.Contains(mistyped.Trim()));
     }
 
+    [Fact]
+    public async Task TheKeysAreSavedBeforeTheServicesStart()
+    {
+        VaultReaderUnit.Vault = default;
+        this.options = this.options with { MergerCode = "my-merger", };
+        var context = await this.Run(context => AddUnit<VaultReaderUnit>(context));
+
+        Assert.NotNull(VaultReaderUnit.Vault);
+        Assert.True(VaultReaderUnit.Vault.TryGetObject<SeedKey>("my-merger", out var mergerKey, out _));
+        Assert.Equal(context.ServiceProvider.GetRequiredService<Merger>().SeedKey, mergerKey);
+        Assert.True(VaultReaderUnit.Vault.TryGetObject<SeedKey>(NetConstants.NodeSecretKeyName, out var nodeKey, out _));
+        Assert.Equal(context.ServiceProvider.GetRequiredService<NetBase>().NodeSeedKey, nodeKey);
+    }
+
     [Theory]
     [InlineData(nameof(IUnitPersistable.LoadAsync))]
     [InlineData(nameof(IUnitPersistable.SaveAsync))]
@@ -314,6 +328,26 @@ public sealed class ProductRunTest : IDisposable
 
         async Task IUnitPreparable.PrepareAsync(UnitContext unitContext, CancellationToken cancellationToken)
             => this.authorityControl.NewAuthority("locked", "pass", new Authority(new byte[32], AuthorityLifecycle.Duration, Mics.FromMinutes(10)));
+    }
+
+    private class VaultReaderUnit : UnitBase, IUnitPersistable
+    {// Reads the vault file when the other units load their data, which is before they start, and then ends the startup.
+        public VaultReaderUnit(UnitContext context)
+            : base(context)
+        {
+        }
+
+        public static Vault? Vault { get; set; }
+
+        async Task IUnitPersistable.LoadAsync(UnitContext unitContext, CancellationToken cancellationToken)
+        {
+            Vault = (await LoadVault(unitContext)).Root;
+            throw new PanicException();
+        }
+
+        async Task IUnitPersistable.SaveAsync(UnitContext unitContext, CancellationToken cancellationToken)
+        {
+        }
     }
 
     private class PersistenceFailureUnit : UnitBase, IUnitPersistable

@@ -463,6 +463,9 @@ public class LpUnit
 
                 // Prepare
                 await this.Context.SendPrepareAsync();
+
+                // Save the new keys before the units load and use them, because the process may end without the normal shutdown.
+                await lpUnit.SaveVault();
             }
             catch (Exception e)
             {
@@ -750,12 +753,7 @@ public class LpUnit
         await this.LogFailure(async () => Directory.CreateDirectory(this.LpBase.DataDirectory));
 
         // Vault
-        if (this.NetUnit.NetBase.IsValidNodeKey)
-        {// The node key is not yet loaded if startup fails early; storing null would erase the saved key.
-            this.VaultControl.Root.AddObject(NetConstants.NodeSecretKeyName, this.NetUnit.NetBase.NodeSeedKey);
-        }
-
-        await this.VaultControl.SaveAsync(); // Creates the directory, and logs a failure.
+        await this.SaveVault();
 
         await this.LogFailure(() => context.SendSaveAsync());
 
@@ -978,6 +976,16 @@ public class LpUnit
             this.UserInterfaceService.WriteLineError(Hashed.Vault.NoRestore, NetConstants.NodeSecretKeyName);
             return;
         }
+    }
+
+    private async Task SaveVault()
+    {
+        if (this.NetUnit.NetBase.IsValidNodeKey)
+        {// The node key is not yet loaded if startup fails early; storing null would erase the saved key.
+            this.VaultControl.Root.AddObject(NetConstants.NodeSecretKeyName, this.NetUnit.NetBase.NodeSeedKey);
+        }
+
+        await this.VaultControl.SaveAsync(); // Creates the directory, and logs a failure.
     }
 
     private async Task TerminateAsync(UnitContext context)
