@@ -172,16 +172,15 @@ public partial class DomainControl
             hash =>
             {
                 var domainData = new DomainData(this.creditService, this.logService.GetLogger<DomainData>(), domainAssignment, domainSeedKey);
-                this.bigMachine.DomainMachine.GetOrCreate(domainHash);
                 return domainData;
             },
             (hash, original) =>
             {
                 original.Initialize(this.creditService, this.logService.GetLogger<DomainData>(), domainAssignment, domainSeedKey);
-                this.bigMachine.DomainMachine.GetOrCreate(domainHash);
                 return original;
             });
 
+        this.bigMachine.DomainMachine.GetOrCreate(domainHash); // After the data has been stored: a machine that finds no data terminates.
         return serviceClass;
     }
 
