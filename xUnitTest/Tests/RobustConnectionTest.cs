@@ -77,12 +77,15 @@ public class RobustConnectionTest : IClassFixture<LpNetworkFixture>
         var attempts = 0;
         using var robustConnection = this.Create(async x =>
         {// Takes longer than the suppression, like a node that does not answer.
-            Interlocked.Increment(ref attempts);
-            await Task.Delay(TimeSpan.FromMilliseconds(1_200), TestContext.Current.CancellationToken);
+            if (Interlocked.Increment(ref attempts) == 1)
+            {
+                await Task.Delay(TimeSpan.FromMilliseconds(600), TestContext.Current.CancellationToken);
+            }
+
             return false;
         });
 
-        robustConnection.DurationToSuppressReconnection = Mics.FromSeconds(1);
+        robustConnection.DurationToSuppressReconnection = Mics.FromMilliseconds(500);
         var connections = await Task.WhenAll(Enumerable.Range(0, 5).Select(x => robustConnection.Get().AsTask()));
         Assert.All(connections, x => Assert.Null(x));
         Assert.Equal(1, attempts);

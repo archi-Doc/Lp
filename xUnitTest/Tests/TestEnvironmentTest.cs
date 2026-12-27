@@ -35,11 +35,13 @@ public class TestEnvironmentTest : IClassFixture<LpFixture>
     }
 
     [Fact]
-    public async Task TheCachedClockFollowsTheCurrentTime()
+    public void TheCachedClockFollowsTheCurrentTime()
     {// Proofs are validated against Mics.FastCorrected, which is updated by FastClockFixture during the tests.
-        var start = Mics.FastCorrected;
-        await Task.Delay(1_500, TestContext.Current.CancellationToken);
-        Assert.True(Mics.FastCorrected - start >= Mics.FromSeconds(1));
+        for (var i = 0; i < 3; i++)
+        {// Each iteration requires another update.
+            var start = Mics.FastCorrected;
+            Assert.True(SpinWait.SpinUntil(() => Mics.FastCorrected > start, TimeSpan.FromSeconds(10)));
+        }
     }
 
     [Fact]

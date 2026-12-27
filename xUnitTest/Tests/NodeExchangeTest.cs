@@ -31,7 +31,7 @@ public class NodeExchangeTest : IClassFixture<LpNetworkFixture>
         nodeControl.ReportActiveNodeConnection(this.fixture.ClientNode, ConnectionResult.Success);
         Assert.Equal(1, nodeControl.CountActive);
 
-        // The loopback address of IPv6 may not work, so wait until the unit prefers IPv4, because no node has reported an IPv6 address. The ping still selects the protocol at random, and may wait for a timeout.
+        // The loopback address of IPv6 may not work, so wait until the unit prefers IPv4, because no node has reported an IPv6 address. The ping still selects the protocol at random, so do not wait long for the response.
         using var source = CancellationTokenSource.CreateLinkedTokenSource(TestContext.Current.CancellationToken);
         source.CancelAfter(TimeSpan.FromSeconds(20));
         while (netUnit.NetStats.IsIpv6Supported)
@@ -39,6 +39,7 @@ public class NodeExchangeTest : IClassFixture<LpNetworkFixture>
             await Task.Delay(10, source.Token);
         }
 
+        netUnit.NetTerminal.PacketTerminal.RetransmissionTimeoutMics = Mics.FromMilliseconds(200);
         var machine = this.fixture.ServiceProvider.GetRequiredService<BigMachine>().NodeControlMachine.GetOrCreate();
         await machine.RunAsync(); // Connects to the client twice. Another run would connect to the other node, which is a real address.
         machine.Terminate();
