@@ -21,7 +21,7 @@ public class ExportSubcommandOptions : ISimpleCommand<ExportSubcommandOptionsOpt
 
         var path = this.LpUnit.LpBase.CombineDataPathAndPrepareDirectory(options.Output, LpOptions.DefaultOptionsName);
         if (File.Exists(path) &&
-            await this.userInterfaceService.ReadYesNo(true, Hashed.Dialog.ConfirmOverwrite, path) != InputResultKind.Success)
+            await this.userInterfaceService.ReadYesNo(true, Hashed.Dialog.ConfirmOverwrite, path, cancellationToken) != InputResultKind.Success)
         {
             return;
         }

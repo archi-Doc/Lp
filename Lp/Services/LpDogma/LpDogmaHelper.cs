@@ -8,9 +8,9 @@ namespace Lp.Subcommands;
 
 internal static class LpDogmaHelper
 {
-    public static async Task<ConnectionAndService<LpDogmaNetService>> TryConnect(ILogger logger, AuthorityControl authorityControl, NetTerminal netTerminal, string netNode)
+    public static async Task<ConnectionAndService<LpDogmaNetService>> TryConnect(ILogger logger, AuthorityControl authorityControl, NetTerminal netTerminal, string netNode, CancellationToken cancellationToken)
     {
-        if (await authorityControl.GetLpSeedKey(logger) is not { } lpSeedKey)
+        if (await authorityControl.GetLpSeedKey(logger, cancellationToken) is not { } lpSeedKey)
         {
             return default;
         }

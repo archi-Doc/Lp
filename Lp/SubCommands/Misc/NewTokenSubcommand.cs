@@ -19,7 +19,7 @@ public class NewTokenSubcommand : ISimpleCommand<NewTokenOptions>
     public async Task Execute(NewTokenOptions options, string[] args, CancellationToken cancellationToken)
     {
         // Authority key
-        var authority = await this.authorityControl.GetAuthority(options.AuthorityName);
+        var authority = await this.authorityControl.GetAuthority(options.AuthorityName, null, cancellationToken);
         if (authority == null)
         {
             this.logger?.GetWriter(LogLevel.Error)?.Write(Hashed.Authority.NotFound, options.AuthorityName);

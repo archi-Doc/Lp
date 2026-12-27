@@ -32,17 +32,17 @@ public class AuthorityControlTest : IClassFixture<LpFixture>
         Assert.False(control.NewAuthority(name, "pass", new Authority(new byte[32], AuthorityLifecycle.Application, 0)));
         Assert.True(control.Exists(name));
 
-        Assert.NotNull(await control.GetAuthority(name));
-        Assert.NotNull(await control.GetAuthority(name, "pass"));
-        Assert.Null(await control.GetAuthority(name, "wrong"));
-        Assert.NotNull(await control.GetSeedKey(name));
+        Assert.NotNull(await control.GetAuthority(name, null, TestContext.Current.CancellationToken));
+        Assert.NotNull(await control.GetAuthority(name, "pass", TestContext.Current.CancellationToken));
+        Assert.Null(await control.GetAuthority(name, "wrong", TestContext.Current.CancellationToken));
+        Assert.NotNull(await control.GetSeedKey(name, TestContext.Current.CancellationToken));
 
         Assert.Contains(name, control.GetNames());
 
         Assert.True(control.RemoveAuthority(name));
         Assert.False(control.RemoveAuthority(name));
-        Assert.Null(await control.GetAuthority(name));
-        Assert.Null(await control.GetSeedKey(name));
+        Assert.Null(await control.GetAuthority(name, null, TestContext.Current.CancellationToken));
+        Assert.Null(await control.GetSeedKey(name, TestContext.Current.CancellationToken));
     }
 
     [Fact]
@@ -57,13 +57,13 @@ public class AuthorityControlTest : IClassFixture<LpFixture>
         Assert.True(control.NewAuthority(name, "pass", authority));
         Assert.True(authority.IsExpired);
 
-        var retrieved = await control.GetAuthority(name);
+        var retrieved = await control.GetAuthority(name, null, TestContext.Current.CancellationToken);
         Assert.NotNull(retrieved);
         Assert.False(retrieved.IsExpired);
         Assert.Equal(1, ui.PasswordRequests);
 
         // The renewed authority is returned without another prompt.
-        Assert.NotNull(await control.GetAuthority(name));
+        Assert.NotNull(await control.GetAuthority(name, null, TestContext.Current.CancellationToken));
         Assert.Equal(1, ui.PasswordRequests);
 
         Assert.True(control.RemoveAuthority(name));
@@ -79,7 +79,7 @@ public class AuthorityControlTest : IClassFixture<LpFixture>
         var authority = new Authority(new byte[32], AuthorityLifecycle.Duration, Mics.FromMinutes(10));
         Assert.True(control.NewAuthority(name, "pass", authority));
 
-        Assert.Null(await control.GetAuthority(name));
+        Assert.Null(await control.GetAuthority(name, null, TestContext.Current.CancellationToken));
         Assert.Equal(1, ui.PasswordRequests);
 
         Assert.True(control.RemoveAuthority(name));
@@ -94,7 +94,7 @@ public class AuthorityControlTest : IClassFixture<LpFixture>
 
         // A Duration authority starts expired, so the password is required.
         Assert.True(control.NewAuthority(name, "pass", new Authority(new byte[32], AuthorityLifecycle.Duration, Mics.FromMinutes(10))));
-        Assert.NotNull(await control.GetAuthority(name));
+        Assert.NotNull(await control.GetAuthority(name, null, TestContext.Current.CancellationToken));
         Assert.Equal(2, ui.PasswordRequests);
 
         Assert.True(control.RemoveAuthority(name));
@@ -108,7 +108,7 @@ public class AuthorityControlTest : IClassFixture<LpFixture>
         var name = Guid.NewGuid().ToString("N");
         this.vaultControl.Root.AddByteArray(AuthorityControl.VaultPrefix + name, [1, 2, 3]);
 
-        Assert.Null(await control.GetAuthority(name));
+        Assert.Null(await control.GetAuthority(name, null, TestContext.Current.CancellationToken));
         Assert.Equal(0, ui.PasswordRequests); // No password can open it, so the user is not asked.
 
         Assert.True(this.vaultControl.Root.Remove(AuthorityControl.VaultPrefix + name));
@@ -119,8 +119,8 @@ public class AuthorityControlTest : IClassFixture<LpFixture>
     {
         var control = new AuthorityControl(new StubUserInterfaceService("pass"), this.vaultControl);
         var name = Guid.NewGuid().ToString("N");
-        Assert.Null(await control.GetAuthority(name));
-        Assert.Null(await control.GetAuthority(name, "pass"));
+        Assert.Null(await control.GetAuthority(name, null, TestContext.Current.CancellationToken));
+        Assert.Null(await control.GetAuthority(name, "pass", TestContext.Current.CancellationToken));
         Assert.DoesNotContain(name, control.GetNames());
     }
 

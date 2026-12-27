@@ -42,7 +42,7 @@ public class AddDomainSubcommand : ISimpleCommand<AddDomainSubcommand.Options>
 
     public async Task Execute(Options options, string[] args, CancellationToken cancellationToken)
     {
-        var seedKey = await this.lpService.GetSeedKeyFromCode(options.Code).ConfigureAwait(false);
+        var seedKey = await this.lpService.GetSeedKeyFromCode(options.Code, cancellationToken).ConfigureAwait(false);
         if (seedKey is null)
         {
             return;
@@ -55,6 +55,6 @@ public class AddDomainSubcommand : ISimpleCommand<AddDomainSubcommand.Options>
         }
 
         var assignment = new DomainAssignment(options.Name, options.Code, options.CertificateProof);
-        var result = await this.domainControl.AddDomain(assignment).ConfigureAwait(false);
+        var result = await this.domainControl.AddDomain(assignment, true, cancellationToken).ConfigureAwait(false);
     }
 }

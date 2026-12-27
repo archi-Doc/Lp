@@ -63,7 +63,7 @@ public class OperateCreditCommand : ISimpleCommand<OperateCreditCommand.Options>
     public async Task Execute(OperateCreditCommand.Options options, string[] args, CancellationToken cancellationToken)
     {
         // Code
-        var seedKey = await this.lpService.GetSeedKeyFromCode(options.Code);
+        var seedKey = await this.lpService.GetSeedKeyFromCode(options.Code, cancellationToken);
         if (seedKey is null)
         {
             return;

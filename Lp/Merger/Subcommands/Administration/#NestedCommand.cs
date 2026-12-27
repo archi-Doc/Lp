@@ -64,7 +64,7 @@ public class Command : ISimpleCommand<CommandOptions>
         }*/
 
         // Code
-        var seedKey = await this.lpService.GetSeedKeyFromCode(options.Code);
+        var seedKey = await this.lpService.GetSeedKeyFromCode(options.Code, cancellationToken);
         if (seedKey is null)
         {
             return;

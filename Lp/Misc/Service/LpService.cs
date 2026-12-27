@@ -154,8 +154,9 @@ public class LpService
     /// Parses a seed key and credit from the given source string.
     /// </summary>
     /// <param name="source">The source string to parse.</param>
+    /// <param name="cancellationToken">The token to end the password prompt.</param>
     /// <returns>A <see cref="ParseResult"/> containing the parsed data.</returns>
-    public async Task<ParseResult> ParseAuthorityAndCredit(string source)
+    public async Task<ParseResult> ParseAuthorityAndCredit(string source, CancellationToken cancellationToken = default)
     {
         int read = default;
         SeedKey? seedKey;
@@ -190,7 +191,7 @@ public class LpService
             }
 
             var authorityName = memory.Slice(0, index).ToString();
-            var authority = await this.AuthorityControl.GetAuthority(authorityName).ConfigureAwait(false);
+            var authority = await this.AuthorityControl.GetAuthority(authorityName, null, cancellationToken).ConfigureAwait(false);
             if (authority is null)
             {
                 return new(ParseResultCode.InvalidAuthority);
@@ -236,7 +237,7 @@ public class LpService
         }
     }
 
-    public async Task<SeedKey?> GetSeedKeyFromCode(string code)
+    public async Task<SeedKey?> GetSeedKeyFromCode(string code, CancellationToken cancellationToken = default)
     {
         SeedKey? seedKey;
 
@@ -266,7 +267,7 @@ public class LpService
         }
 
         // Authority
-        if (await this.AuthorityControl.GetAuthority(code).ConfigureAwait(false) is { } authority)
+        if (await this.AuthorityControl.GetAuthority(code, null, cancellationToken).ConfigureAwait(false) is { } authority)
         {// Success
             return authority.GetSeedKey();
         }

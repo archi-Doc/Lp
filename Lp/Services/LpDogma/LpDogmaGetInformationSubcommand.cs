@@ -17,7 +17,7 @@ public class LpDogmaGetInformationSubcommand : ISimpleCommand<ConnectNetNodeOpti
 
     public async Task Execute(ConnectNetNodeOptions options, string[] args, CancellationToken cancellationToken)
     {
-        using (var connectionAndService = await LpDogmaHelper.TryConnect(this.logger, this.authorityControl, this.netTerminal, options.NetNode))
+        using (var connectionAndService = await LpDogmaHelper.TryConnect(this.logger, this.authorityControl, this.netTerminal, options.NetNode, cancellationToken))
         {
             if (connectionAndService.IsFailure)
             {

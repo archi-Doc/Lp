@@ -47,7 +47,7 @@ public partial class LpDogmaMachine : Machine
             // return StateResult.Continue;
         }
 
-        if (await this.authorityControl.GetLpSeedKey(null) is not { } seedKey)
+        if (await this.authorityControl.GetLpSeedKey(null, this.CancellationToken) is not { } seedKey)
         {
             if (!this.authorityControl.Exists(LpConstants.DomainKeyAlias))
             {

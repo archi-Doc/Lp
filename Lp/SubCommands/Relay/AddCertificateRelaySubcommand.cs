@@ -32,7 +32,7 @@ public class AddCertificateRelaySubcommand : ISimpleCommand<AddCertificateRelayO
         this.userInterfaceService.WriteLine($"Add {relayCircuit.KindText} relay");
 
         // Code
-        var seedKey = await this.lpService.GetSeedKeyFromCode(options.Code);
+        var seedKey = await this.lpService.GetSeedKeyFromCode(options.Code, cancellationToken);
         if (seedKey is null)
         {
             return;

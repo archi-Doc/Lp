@@ -41,7 +41,7 @@ public partial class NewCertificateProofSubcommand : ISimpleCommand<NewCertifica
             return;
         }
 
-        var seedKey = await this.lpService.GetSeedKeyFromCode(options.Code).ConfigureAwait(false);
+        var seedKey = await this.lpService.GetSeedKeyFromCode(options.Code, cancellationToken).ConfigureAwait(false);
         if (seedKey is null)
         {
             return;

@@ -28,7 +28,7 @@ public class RemoveAuthoritySubcommand : ISimpleCommand<AuthoritySubcommandNameO
         }
         else
         {
-            if (await this.userInterfaceService.ReadYesNo(true, Hashed.Authority.RemoveConfirm, options.AuthorityName) != InputResultKind.Success)
+            if (await this.userInterfaceService.ReadYesNo(true, Hashed.Authority.RemoveConfirm, options.AuthorityName, cancellationToken) != InputResultKind.Success)
             {
                 return;
             }

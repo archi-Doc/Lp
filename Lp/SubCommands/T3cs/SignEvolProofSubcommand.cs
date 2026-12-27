@@ -22,7 +22,7 @@ public class SignEvolProofSubcommand : ISimpleCommand<SignOptions>
 
     public async Task Execute(SignOptions options, string[] args, CancellationToken cancellationToken)
     {
-        var seedKey = await this.lpService.GetSeedKeyFromCode(options.KeyCode);
+        var seedKey = await this.lpService.GetSeedKeyFromCode(options.KeyCode, cancellationToken);
         if (seedKey is null)
         {
             return;

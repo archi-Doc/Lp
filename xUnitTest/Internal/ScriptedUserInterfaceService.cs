@@ -20,6 +20,11 @@ internal sealed class ScriptedUserInterfaceService : IUserInterfaceService
 
     public int PasswordRequests { get; private set; }
 
+    /// <summary>
+    /// Gets the tokens of all requests for input, in order.
+    /// </summary>
+    public List<CancellationToken> InputTokens { get; } = new();
+
     public List<string> Lines { get; } = new();
 
     public bool EnableColor { get; set; }
@@ -29,16 +34,23 @@ internal sealed class ScriptedUserInterfaceService : IUserInterfaceService
     public Task<InputResult> ReadPassword(bool cancelOnEscape, string? description, CancellationToken cancellationToken = default)
     {
         this.PasswordRequests++;
+        this.InputTokens.Add(cancellationToken);
         return Task.FromResult(this.passwords.TryDequeue(out var password) && password is not null
             ? new InputResult(password)
             : new InputResult(InputResultKind.Terminated));
     }
 
     public Task<InputResult> ReadLine(bool cancelOnEscape, string? description, CancellationToken cancellationToken = default)
-        => Task.FromResult(new InputResult(InputResultKind.Terminated));
+    {
+        this.InputTokens.Add(cancellationToken);
+        return Task.FromResult(new InputResult(InputResultKind.Terminated));
+    }
 
     public Task<InputResultKind> ReadYesNo(bool cancelOnEscape, string? description, CancellationToken cancellationToken = default)
-        => Task.FromResult(InputResultKind.Terminated);
+    {
+        this.InputTokens.Add(cancellationToken);
+        return Task.FromResult(InputResultKind.Terminated);
+    }
 
     public Task<InputResult> ReadLineAsync(CancellationToken cancellationToken = default)
         => Task.FromResult(new InputResult(InputResultKind.Terminated));

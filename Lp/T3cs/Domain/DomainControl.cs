@@ -99,7 +99,7 @@ public partial class DomainControl
         this.netUnit.Services.EnableNetService<IDomainService>();
     }
 
-    public Task<T3csResult> AddDomain(string text, bool verbose = true)
+    public Task<T3csResult> AddDomain(string text, bool verbose = true, CancellationToken cancellationToken = default)
     {
         if (string.IsNullOrEmpty(text))
         {
@@ -118,15 +118,15 @@ public partial class DomainControl
             return Task.FromResult(T3csResult.InvalidData);
         }
 
-        return this.AddDomain(domainAssignment, verbose);
+        return this.AddDomain(domainAssignment, verbose, cancellationToken);
     }
 
-    public async Task<T3csResult> AddDomain(DomainAssignment domainAssignment, bool verbose = true)
+    public async Task<T3csResult> AddDomain(DomainAssignment domainAssignment, bool verbose = true, CancellationToken cancellationToken = default)
     {
         SeedKey? seedKey = default;
         if (!string.IsNullOrEmpty(domainAssignment.Code))
         {
-            seedKey = await this.lpService.GetSeedKeyFromCode(domainAssignment.Code).ConfigureAwait(false);
+            seedKey = await this.lpService.GetSeedKeyFromCode(domainAssignment.Code, cancellationToken).ConfigureAwait(false);
             if (seedKey is null)
             {
                 this.logger.GetWriter(LogLevel.Error)?.Write(Hashed.Domain.FailedToRetrieveSeedKey, domainAssignment.Name);

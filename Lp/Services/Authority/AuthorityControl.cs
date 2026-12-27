@@ -25,17 +25,17 @@ public class AuthorityControl
         this.vaultControl = vaultControl;
     }
 
-    public async Task<SeedKey?> GetLpSeedKey(ILogger? logger)
+    public async Task<SeedKey?> GetLpSeedKey(ILogger? logger, CancellationToken cancellationToken = default)
     {
-        var authority = await this.GetLpAuthority(logger).ConfigureAwait(false);
+        var authority = await this.GetLpAuthority(logger, cancellationToken).ConfigureAwait(false);
         return authority?.GetSeedKey();
     }
 
-    public async Task<Authority?> GetLpAuthority(ILogger? logger)
+    public async Task<Authority?> GetLpAuthority(ILogger? logger, CancellationToken cancellationToken = default)
     {
         var name = LpConstants.DomainKeyAlias;
 
-        var authority = await this.GetAuthority(name).ConfigureAwait(false);
+        var authority = await this.GetAuthority(name, null, cancellationToken).ConfigureAwait(false);
         if (authority is null)
         {
             logger?.GetWriter(LogLevel.Error)?.Write(Hashed.Authority.NotFound, name);
@@ -52,9 +52,9 @@ public class AuthorityControl
         return authority;
     }
 
-    public async Task<SeedKey?> GetSeedKey(string name)
+    public async Task<SeedKey?> GetSeedKey(string name, CancellationToken cancellationToken = default)
     {
-        var authority = await this.GetAuthority(name).ConfigureAwait(false);
+        var authority = await this.GetAuthority(name, null, cancellationToken).ConfigureAwait(false);
         return authority?.GetSeedKey();
     }
 
@@ -68,10 +68,11 @@ public class AuthorityControl
     /// If the Authority is encrypted, it will attempt to decrypt it using an empty string as the password.<br/>
     /// If decryption fails, the user will be prompted to enter a password.
     /// </param>
+    /// <param name="cancellationToken">The token to end the prompt. In that case, the method returns <c>null</c>.</param>
     /// <returns>
     /// A <see cref="Task{TResult}"/> representing the asynchronous operation. The result contains the <see cref="Authority"/> if found and accessible; otherwise, <c>null</c>.
     /// </returns>
-    public async Task<Authority?> GetAuthority(string name, string? password = null)
+    public async Task<Authority?> GetAuthority(string name, string? password = null, CancellationToken cancellationToken = default)
     {
         var vaultName = GetVaultName(name);
         Vault? vault;
@@ -106,7 +107,7 @@ public class AuthorityControl
                     return default;
                 }
 
-                var inputResult = await this.userInterfaceService.ReadPassword(true, Hashed.Authority.EnterPassword, name).ConfigureAwait(false);
+                var inputResult = await this.userInterfaceService.ReadPassword(true, Hashed.Authority.EnterPassword, name, cancellationToken).ConfigureAwait(false);
                 if (!inputResult.IsSuccess)
                 {// Canceled
                     return default;

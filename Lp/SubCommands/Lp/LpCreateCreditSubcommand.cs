@@ -18,13 +18,13 @@ public class LpCreateCreditSubcommand : ISimpleCommand<LpCreateCreditOptions>
 
     public async Task Execute(LpCreateCreditOptions options, string[] args, CancellationToken cancellationToken)
     {
-        var lpSeedKey = await this.lpService.AuthorityControl.GetLpSeedKey(this.logger);
+        var lpSeedKey = await this.lpService.AuthorityControl.GetLpSeedKey(this.logger, cancellationToken);
         if (lpSeedKey is null)
         {
             return;
         }
 
-        var r = await this.lpService.ParseAuthorityAndCredit(options.Source);
+        var r = await this.lpService.ParseAuthorityAndCredit(options.Source, cancellationToken);
         if (!r.IsSuccess)
         {
             this.userInterfaceService.WriteLine(HashedString.FromEnum(r.Code));

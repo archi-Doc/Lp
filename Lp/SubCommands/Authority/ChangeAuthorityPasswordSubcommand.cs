@@ -30,13 +30,13 @@ public class ChangeAuthorityPasswordSubcommand : ISimpleCommand<AuthoritySubcomm
         InputResult result;
         while (true)
         {
-            result = await this.userInterfaceService.ReadPassword(true, Hashed.Dialog.Password.EnterCurrent);
+            result = await this.userInterfaceService.ReadPassword(true, Hashed.Dialog.Password.EnterCurrent, cancellationToken);
             if (!result.IsSuccess)
             {
                 return;
             }
 
-            authority = await this.authorityControl.GetAuthority(options.AuthorityName, result.Text);
+            authority = await this.authorityControl.GetAuthority(options.AuthorityName, result.Text, cancellationToken);
             if (authority is not null)
             {
                 break;
@@ -45,7 +45,7 @@ public class ChangeAuthorityPasswordSubcommand : ISimpleCommand<AuthoritySubcomm
             this.userInterfaceService.WriteLineWarning(Hashed.Dialog.Password.NotMatch);
         }
 
-        result = await this.userInterfaceService.ReadPasswordAndConfirm(true, Hashed.Dialog.Password.EnterNew, Hashed.Dialog.Password.Confirm);
+        result = await this.userInterfaceService.ReadPasswordAndConfirm(true, Hashed.Dialog.Password.EnterNew, Hashed.Dialog.Password.Confirm, cancellationToken);
         if (!result.IsSuccess)
         {
             return;

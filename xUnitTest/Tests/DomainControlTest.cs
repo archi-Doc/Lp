@@ -28,10 +28,10 @@ public class DomainControlTest : IClassFixture<LpFixture>
     {// NoData makes the startup skip the domain, while InvalidData terminates it.
         var assignment = CreateAssignment("test", SeedKey.NewSignature(), "missing-authority");
 
-        Assert.Equal(T3csResult.NoData, await this.domainControl.AddDomain(assignment));
+        Assert.Equal(T3csResult.NoData, await this.domainControl.AddDomain(assignment, cancellationToken: TestContext.Current.CancellationToken));
         Assert.Null(this.domainControl.GetDomainData(assignment.GetDomainHash()));
 
-        Assert.Equal(T3csResult.InvalidData, await this.domainControl.AddDomain(string.Empty));
+        Assert.Equal(T3csResult.InvalidData, await this.domainControl.AddDomain(string.Empty, cancellationToken: TestContext.Current.CancellationToken));
     }
 
     [Fact]
@@ -44,8 +44,8 @@ public class DomainControlTest : IClassFixture<LpFixture>
         var hash1 = assignment1.GetDomainHash();
         var hash2 = assignment2.GetDomainHash();
 
-        Assert.Equal(T3csResult.Success, await this.domainControl.AddDomain(assignment1));
-        Assert.Equal(T3csResult.Success, await this.domainControl.AddDomain(assignment2));
+        Assert.Equal(T3csResult.Success, await this.domainControl.AddDomain(assignment1, cancellationToken: TestContext.Current.CancellationToken));
+        Assert.Equal(T3csResult.Success, await this.domainControl.AddDomain(assignment2, cancellationToken: TestContext.Current.CancellationToken));
         Assert.Same(assignment1, this.domainControl.GetDomainData(hash1)?.DomainAssignment);
         Assert.Same(assignment2, this.domainControl.GetDomainData(hash2)?.DomainAssignment);
         Assert.True(this.bigMachine.DomainMachine.TryGet(hash1, out _));

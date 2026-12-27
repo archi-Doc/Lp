@@ -22,7 +22,7 @@ public class ChangeVaultPasswordSubcommand : ISimpleCommand
         InputResult result;
         while (true)
         {
-            result = await this.userInterfaceService.ReadPassword(true, Hashed.Dialog.Password.EnterCurrent);
+            result = await this.userInterfaceService.ReadPassword(true, Hashed.Dialog.Password.EnterCurrent, cancellationToken);
             if (!result.IsSuccess)
             {
                 return;
@@ -35,7 +35,7 @@ public class ChangeVaultPasswordSubcommand : ISimpleCommand
             this.logger.GetWriter(LogLevel.Warning)?.Write(Hashed.Dialog.Password.NotMatch);
         }
 
-        result = await this.userInterfaceService.ReadPasswordAndConfirm(true, Hashed.Dialog.Password.EnterNew, Hashed.Dialog.Password.Confirm);
+        result = await this.userInterfaceService.ReadPasswordAndConfirm(true, Hashed.Dialog.Password.EnterNew, Hashed.Dialog.Password.Confirm, cancellationToken);
         if (!result.IsSuccess)
         {
             return;

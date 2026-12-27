@@ -37,7 +37,7 @@ public class LpServiceTest : IClassFixture<LpFixture>
         {
             foreach (var point in new[] { string.Empty, "abc", "9223372036854775808", "1#2" })
             {
-                var result = await service.ParseAuthorityAndCredit($"{source}#{point}{LpConstants.LpCredit}");
+                var result = await service.ParseAuthorityAndCredit($"{source}#{point}{LpConstants.LpCredit}", TestContext.Current.CancellationToken);
                 Assert.False(result.IsSuccess);
                 Assert.Equal(LpService.ParseResultCode.InvalidFormat, result.Code);
             }
@@ -59,14 +59,14 @@ public class LpServiceTest : IClassFixture<LpFixture>
         var identifier = identity.GetIdentifier();
 
         var st = $"{seedKey.UnsafeToString()}@{identifier}/{mergerPublicKey}";
-        var r = await lpService.ParseAuthorityAndCredit(st);
+        var r = await lpService.ParseAuthorityAndCredit(st, TestContext.Current.CancellationToken);
         r.IsSuccess.IsTrue();
         seedKey.Equals(r.SeedKey).IsTrue();
         r.Credit!.Identifier.Equals(identifier).IsTrue();
         r.Credit!.Mergers.SequenceEqual([mergerPublicKey]).IsTrue();
 
         st = $"{seedKey.UnsafeToString()}#999@{identifier}/{mergerPublicKey}";
-        r = await lpService.ParseAuthorityAndCredit(st);
+        r = await lpService.ParseAuthorityAndCredit(st, TestContext.Current.CancellationToken);
         r.IsSuccess.IsTrue();
         seedKey.Equals(r.SeedKey).IsTrue();
         r.Point.Is(999);
@@ -74,7 +74,7 @@ public class LpServiceTest : IClassFixture<LpFixture>
         r.Credit!.Mergers.SequenceEqual([mergerPublicKey]).IsTrue();
 
         st = $"{seedKey.UnsafeToString()}#111@{LpConstants.LpAlias}/{LpConstants.LpKeyAlias}";
-        r = await lpService.ParseAuthorityAndCredit(st);
+        r = await lpService.ParseAuthorityAndCredit(st, TestContext.Current.CancellationToken);
         r.IsSuccess.IsTrue();
         seedKey.Equals(r.SeedKey).IsTrue();
         r.Point.Is(111);
@@ -82,7 +82,7 @@ public class LpServiceTest : IClassFixture<LpFixture>
         r.Credit!.Mergers.SequenceEqual([LpConstants.LpPublicKey]).IsTrue();
 
         st = $"{this.testAuthorityName}#222@{LpConstants.LpAlias}/{LpConstants.LpKeyAlias}";
-        r = await lpService.ParseAuthorityAndCredit(st);
+        r = await lpService.ParseAuthorityAndCredit(st, TestContext.Current.CancellationToken);
         r.IsSuccess.IsTrue();
         this.authority.GetSeedKey(LpConstants.LpCredit).Equals(r.SeedKey).IsTrue();
         r.Point.Is(222);

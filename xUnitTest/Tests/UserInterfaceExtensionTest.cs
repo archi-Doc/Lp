@@ -11,7 +11,7 @@ public class UserInterfaceExtensionTest
     public async Task AMatchingConfirmationReturnsThePassword()
     {
         var ui = new ScriptedUserInterfaceService("pass", "pass");
-        var result = await ui.ReadPasswordAndConfirm(false, Hashed.Vault.EnterPassword, Hashed.Dialog.Password.Confirm);
+        var result = await ui.ReadPasswordAndConfirm(false, Hashed.Vault.EnterPassword, Hashed.Dialog.Password.Confirm, TestContext.Current.CancellationToken);
         Assert.True(result.IsSuccess);
         Assert.Equal("pass", result.Text);
         Assert.Equal(2, ui.PasswordRequests);
@@ -21,7 +21,7 @@ public class UserInterfaceExtensionTest
     public async Task AMismatchStartsOverFromTheFirstPassword()
     {// The first (masked) input may be the mistyped one, so asking only for the confirmation again could never succeed.
         var ui = new ScriptedUserInterfaceService("typo", "pass", "pass", "pass");
-        var result = await ui.ReadPasswordAndConfirm(false, Hashed.Vault.EnterPassword, Hashed.Dialog.Password.Confirm);
+        var result = await ui.ReadPasswordAndConfirm(false, Hashed.Vault.EnterPassword, Hashed.Dialog.Password.Confirm, TestContext.Current.CancellationToken);
         Assert.True(result.IsSuccess);
         Assert.Equal("pass", result.Text);
         Assert.Equal(4, ui.PasswordRequests);
@@ -31,7 +31,7 @@ public class UserInterfaceExtensionTest
     public async Task TerminationWhileConfirmingIsReturned()
     {
         var ui = new ScriptedUserInterfaceService("pass");
-        var result = await ui.ReadPasswordAndConfirm(false, Hashed.Vault.EnterPassword, Hashed.Dialog.Password.Confirm);
+        var result = await ui.ReadPasswordAndConfirm(false, Hashed.Vault.EnterPassword, Hashed.Dialog.Password.Confirm, TestContext.Current.CancellationToken);
         Assert.True(result.IsTerminated);
     }
 }

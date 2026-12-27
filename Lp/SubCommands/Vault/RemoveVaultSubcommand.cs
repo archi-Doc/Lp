@@ -24,7 +24,7 @@ public class RemoveVaultSubcommand : ISimpleCommand<SimpleVaultOptions>
         }
         else
         {
-            if (await this.userInterfaceService.ReadYesNo(true, Hashed.Vault.RemoveConfirm, options.Name).ConfigureAwait(false)
+            if (await this.userInterfaceService.ReadYesNo(true, Hashed.Vault.RemoveConfirm, options.Name, cancellationToken).ConfigureAwait(false)
                 != InputResultKind.Success)
             {
                 return;

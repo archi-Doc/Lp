@@ -48,7 +48,7 @@ public class TemplateSubcommand : ISimpleCommand<TemplateSubcommand.Options>
         this.userInterfaceService.WriteLineWarning("Warning");
         this.userInterfaceService.WriteLineError("Error");
 
-        var seedKey = await this.lpService.GetSeedKeyFromCode(options.Code).ConfigureAwait(false);
+        var seedKey = await this.lpService.GetSeedKeyFromCode(options.Code, cancellationToken).ConfigureAwait(false);
         if (seedKey is null)
         {
             return;

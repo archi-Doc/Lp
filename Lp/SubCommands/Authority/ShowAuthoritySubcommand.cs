@@ -27,7 +27,7 @@ public class ShowAuthoritySubcommand : ISimpleCommand<AuthoritySubcommandNameOpt
             return;
         }
 
-        var authority = await this.authorityControl.GetAuthority(options.AuthorityName);
+        var authority = await this.authorityControl.GetAuthority(options.AuthorityName, null, cancellationToken);
         if (authority is not null)
         {
             this.userInterfaceService.WriteLine($"{authority.ToString()}");
