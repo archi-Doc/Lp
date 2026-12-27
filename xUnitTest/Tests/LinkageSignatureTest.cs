@@ -172,6 +172,29 @@ public class LinkageSignatureTest
         Assert.False(linker2.TrySign(probe));
     }
 
+    [Fact]
+    public void ALinkageWithoutALinkerIsNotCreated()
+    {// The proofs are valid, but the default key can never verify a signature.
+        var merger = SeedKey.NewSignature();
+        var credit = new Credit(default, [merger.GetSignaturePublicKey()]);
+        var proof = new LinkProof(default, new Value(SeedKey.NewSignature().GetSignaturePublicKey(), 1, credit));
+        Assert.True(merger.TrySignAndValidate(proof, 60));
+
+        var now = Mics.GetCorrected();
+        var evidence1 = new ContractableEvidence(true, proof, proof, now, now + Mics.FromSeconds(60));
+        var evidence2 = new ContractableEvidence(false, proof, proof, now, now + Mics.FromSeconds(60));
+        Assert.True(merger.TrySign(evidence1));
+        Assert.True(merger.TrySign(evidence2));
+        Assert.True(evidence1.ValidateAndVerify());
+        Assert.True(evidence2.ValidateAndVerify());
+
+        Assert.False(Linkage.TryCreate(evidence1, evidence2, out var linkage));
+        Assert.Null(linkage);
+        Assert.False(new LinkageProbe(evidence1.Contract1, evidence1.Contract2).Validate());
+        Assert.False(new LinkageProbe(evidence1.Contract1.StripProof(), evidence1.Contract2).Validate());
+        Assert.False(new LinkageProbe(evidence1.Contract1, evidence1.Contract2.StripProof()).Validate());
+    }
+
     [Theory]
     [InlineData(false)]
     [InlineData(true)]
