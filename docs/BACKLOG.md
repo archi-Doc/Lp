@@ -1,11 +1,6 @@
 # Backlog
 
-Known issues that are not fixed yet. Collected from the review reports in [reviews](reviews) and compared with the code on 2026-12-27.
-
-- **Needs decision**: do not fix these without the owner's decision. The fix would define a specification, or change a data format or a network contract.
-- **Ready**: the correct behavior is clear. These can be started without a decision.
-- Before reporting an issue, check that it is not listed here. Give a new issue the next number that is not used in either file.
-- When an item is resolved, move it to [BACKLOG-DONE.md](BACKLOG-DONE.md) in the same unit of work, so that this file contains only open items.
+Known issues that are not fixed yet. The rules for this file are in [AGENTS.md](../AGENTS.md#backlog); resolved items are in [BACKLOG-DONE.md](BACKLOG-DONE.md).
 
 # Needs decision
 

@@ -6,8 +6,8 @@ Run from the repository root. The .NET 11 SDK is required.
 # Build
 dotnet build Lp.slnx -c Release
 
-# Build before landing on main; CI also treats warnings as errors
-dotnet build Lp.slnx -c Release --no-incremental -warnaserror
+# Verify before landing on main: build without warnings, all tests, start and stop of LpConsole
+./scripts/Test-Landing.ps1
 
 # Test (all)
 dotnet test --project xUnitTest/xUnitTest.csproj -c Release
@@ -22,7 +22,8 @@ dotnet run --project LpConsole --no-launch-profile -- -DataDirectory artifacts/r
 - Without `-VaultPass`, the program asks for the vault password. Ctrl+C exits. Options are defined in `Lp/Misc/Lp/LpOptions.cs`.
 - Keep `--no-launch-profile`: the local `launchSettings.json` may contain real keys. Options such as `MasterKey` are also read from environment variables and `lpargs`; clear them for tests.
 - Never run against a real data directory or vault, and never write real keys or passwords to files, logs or command lines.
-- `artifacts/` is ignored by Git; use it for temporary output.
+- `artifacts/` is ignored by Git; use it for temporary output. `Test-Landing.ps1` writes the output of each step to `artifacts/landing`.
+- CI also treats warnings as errors.
 
 # Structure
 
@@ -38,6 +39,7 @@ dotnet run --project LpConsole --no-launch-profile -- -DataDirectory artifacts/r
 | `Lp/Misc` | Options, constants, logging, helpers and strings. |
 | `Lp/Obsolete` | Old code. Do not extend it. |
 | `LpConsole` | The console application. |
+| `scripts` | `Test-Landing.ps1` (verification before landing) and `Measure-Coverage.ps1`. |
 | `xUnitTest`, `Benchmark`, `Playground` | Unit tests, benchmarks and experiments. |
 | `docs` | This guide, the [specification](SPEC.md), the [backlog](BACKLOG.md) of known issues, the [resolved items](BACKLOG-DONE.md), and past review reports in [reviews](reviews). |
 

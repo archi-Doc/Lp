@@ -20,6 +20,17 @@
 - Never weaken a test to make it pass.
 - `LpFixture` loads the persistent data in a temporary directory, so services that depend on it (`DomainControl`, the machines) can be resolved in unit tests. It does not start the unit: the network is inactive and the machines do not run. Check startup, shutdown and console input by running `LpConsole`.
 - Report what was verified and what was not.
+- **Before landing on `main`**, combine the finished units, commit them, and run `./scripts/Test-Landing.ps1` on that commit. Land only if its exit code is 0. Run it again after any later change except documentation, including a merge. Checking each worktree on its own does not replace it.
+
+# Backlog
+
+[docs/BACKLOG.md](docs/BACKLOG.md) lists the known issues that are not fixed. Keep it short.
+
+- Read it before you look for, report or fix defects. Do not report an issue that is already listed.
+- **Ready**: the correct behavior is clear. You can start without asking.
+- **Needs decision**: the fix would define a specification, or change a data format or a network contract. Do not fix it before the owner decides. Then fix it, or move it to Ready.
+- Fix what you find in the unit you are working on. Add only issues that remain, in one row each, with the next number that is not used in either file. If two worktrees used the same number, renumber one when you combine them.
+- When an item is resolved, move it to [docs/BACKLOG-DONE.md](docs/BACKLOG-DONE.md) in the same unit of work, with the result in one row. If a part remains, add that part as a new item.
 
 # Agents
 
@@ -36,5 +47,7 @@
 | `AGENTS.md` | How to work | Owner | The policy changes |
 | [docs/GUIDE.md](docs/GUIDE.md) | Where things are, and how to build, test and run | AI may update it | The structure or a command changes |
 | [docs/SPEC.md](docs/SPEC.md) | What is correct | Owner | A specification is decided |
+| [docs/BACKLOG.md](docs/BACKLOG.md) | What is known, but not fixed | AI may update it; the owner decides the items under Needs decision | An issue is found, decided or resolved |
+| [docs/BACKLOG-DONE.md](docs/BACKLOG-DONE.md) | What was resolved, and how | AI may update it | An item is resolved |
 
 Read GUIDE before building, testing or running the program, and SPEC before changing the value model.
