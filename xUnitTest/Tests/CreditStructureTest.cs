@@ -107,6 +107,7 @@ public class CreditStructureTest
         var text = credit.ToString();
         Assert.True(length >= text.Length);
         Assert.False(credit.TryFormat(new char[text.Length - 1], out written));
+        Assert.Equal(0, written);
     }
 
     [Theory]

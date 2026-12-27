@@ -171,7 +171,6 @@ public sealed partial class Credit : IValidatable, IEquatable<Credit>, IStringCo
         var span = destination;
         span[0] = LpConstants.CreditSymbol;
         span = span.Slice(1);
-        charsWritten += 1;
 
         if (!this.Identifier.TryFormat(span, out var w, conversionOptions))
         {
@@ -179,7 +178,6 @@ public sealed partial class Credit : IValidatable, IEquatable<Credit>, IStringCo
         }
 
         span = span.Slice(w);
-        charsWritten += w;
 
         /*span[0] = StandardSymbol;
         span = span.Slice(1);
@@ -195,7 +193,6 @@ public sealed partial class Credit : IValidatable, IEquatable<Credit>, IStringCo
         {
             if (span.IsEmpty)
             {
-                charsWritten = 0;
                 return false;
             }
 
@@ -204,13 +201,11 @@ public sealed partial class Credit : IValidatable, IEquatable<Credit>, IStringCo
                 isFirst = false;
                 span[0] = LpConstants.MergerSymbol;
                 span = span.Slice(1);
-                charsWritten += 1;
             }
             else
             {
                 span[0] = LpConstants.MergerSeparatorSymbol;
                 span = span.Slice(1);
-                charsWritten += 1;
             }
 
             if (!x.TryFormat(span, out w, conversionOptions))
@@ -219,9 +214,9 @@ public sealed partial class Credit : IValidatable, IEquatable<Credit>, IStringCo
             }
 
             span = span.Slice(w);
-            charsWritten += w;
         }
 
+        charsWritten = destination.Length - span.Length;
         return true;
     }
 

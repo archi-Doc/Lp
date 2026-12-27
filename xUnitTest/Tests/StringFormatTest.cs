@@ -19,6 +19,7 @@ public class StringFormatTest
         var credit = new Credit(default, [publicKey, publicKey]);
 
         Check(credit);
+        Check(new Value(publicKey, 123, credit));
         Check(new CodeAndCredit("Code", credit));
         foreach (var key in new CryptoKey[] { new(ref publicKey, false), new(ref publicKey, true), new(seedKey, ref mergerKey, false), new(seedKey, ref mergerKey, true), })
         {
@@ -57,7 +58,8 @@ public class StringFormatTest
 
         for (var i = 0; i < text.Length; i++)
         {// Too short: neither an exception nor a partial success.
-            Assert.False(value.TryFormat(buffer.AsSpan(0, i), out _, conversionOptions));
+            Assert.False(value.TryFormat(buffer.AsSpan(0, i), out var partial, conversionOptions));
+            Assert.Equal(0, partial);
         }
     }
 }
