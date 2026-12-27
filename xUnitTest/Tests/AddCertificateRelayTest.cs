@@ -144,11 +144,28 @@ public sealed class AddCertificateRelayTest : IClassFixture<LpFixture>, IAsyncLi
         Assert.Equal(0, terminal.OutgoingCircuit.NumberOfRelays);
     }
 
+    [Fact]
+    public async Task ACanceledConnectionToARelayIsNotAFailure()
+    {
+        using var silentSocket = new UdpClient(new IPEndPoint(IPAddress.Loopback, 0));
+        var silentNode = new NetNode(new NetAddress(IPAddress.Loopback, (ushort)((IPEndPoint)silentSocket.Client.LocalEndPoint!).Port), Alternative.PublicKey).ToString();
+        var terminal = await this.CreateNode();
+        terminal.PacketTerminal.RetransmissionTimeoutMics = Mics.FromMilliseconds(10);
+        using var source = new CancellationTokenSource();
+        var log = await this.fixture.ReadLog(() =>
+        {
+            var task = this.AddRelay(terminal, silentNode, false, this.seedKey.UnsafeToString(), source.Token);
+            source.Cancel(); // The attempt to connect has started, and cannot be canceled.
+            return task;
+        });
+        Assert.Empty(log);
+    }
+
     private Task AddRelay(NetTerminal terminal, NetTerminal relay, bool incoming, string? code = null)
         => this.AddRelay(terminal, new NetNode(new NetAddress(IPAddress.Loopback, (ushort)relay.Port), relay.NodePublicKey).ToString(), incoming, code ?? this.seedKey.UnsafeToString());
 
-    private Task AddRelay(NetTerminal terminal, string node, bool incoming, string code)
-        => this.Create<AddCertificateRelaySubcommand>(terminal, this.Create<LpService>(terminal)).Execute(new() { Code = code, RelayNode = node, Incoming = incoming, }, [], TestContext.Current.CancellationToken);
+    private Task AddRelay(NetTerminal terminal, string node, bool incoming, string code, CancellationToken? cancellationToken = null)
+        => this.Create<AddCertificateRelaySubcommand>(terminal, this.Create<LpService>(terminal)).Execute(new() { Code = code, RelayNode = node, Incoming = incoming, }, [], cancellationToken ?? TestContext.Current.CancellationToken);
 
     private T Create<T>(params object[] parameters)
         => ActivatorUtilities.CreateInstance<T>(this.serviceProvider, [this.ui, .. parameters]);

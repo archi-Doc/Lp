@@ -200,6 +200,24 @@ public sealed class NetSubcommandTest : IClassFixture<LpNetworkFixture>, IDispos
     }
 
     [Fact]
+    public async Task ACanceledRequestForTheNodeOfAnAddressIsNotAFailure()
+    {
+        using var source = new CancellationTokenSource();
+        this.packetTerminal.RetransmissionTimeoutMics = Mics.FromMilliseconds(10); // The token is only checked after the request.
+        var log = await this.Execute<GetNetNodeSubcommand>(x => Cancel(x.Execute(new() { Address = this.silentNode.Address.ToString(), }, [], source.Token), source));
+        Assert.Empty(log);
+    }
+
+    [Fact]
+    public async Task ARestartThatIsCanceledWhileTheRunnerIsRequestedIsNotAFailure()
+    {
+        using var source = new CancellationTokenSource();
+        this.packetTerminal.RetransmissionTimeoutMics = Mics.FromMilliseconds(10);
+        var log = await this.Execute<RestartRemoteContainerSubcommand>(x => Cancel(x.Execute(new() { RunnerNode = this.silentNode.Address.ToString(), }, [], source.Token), source));
+        Assert.Empty(log);
+    }
+
+    [Fact]
     public async Task TheInformationOfANodeIsShownAsOneShortLine()
     {
         this.fixture.ClientContext.ServiceProvider.GetRequiredService<LpBase>().Initialize(this.fixture.DataDirectory, new() { NodeName = UnsafeName + new string('a', 5_000), }, false, string.Empty);

@@ -38,7 +38,11 @@ public class RestartRemoteContainerSubcommand : ISimpleCommand<RestartRemoteCont
     {
         if (await NetHelper.TryGetNetNode(this.netTerminal, options.RunnerNode) is not { } netNode)
         {
-            this.logger.GetWriter(LogLevel.Error)?.Write(Hashed.Error.Connect, options.RunnerNode);
+            if (!cancellationToken.IsCancellationRequested)
+            {// Otherwise, canceled while waiting for the response
+                this.logger.GetWriter(LogLevel.Error)?.Write(Hashed.Error.Connect, options.RunnerNode);
+            }
+
             return;
         }
 

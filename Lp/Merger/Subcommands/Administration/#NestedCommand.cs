@@ -79,19 +79,21 @@ public class Command : ISimpleCommand<CommandOptions>
         this.userInterfaceService.WriteLine($"Node: {node.ToString()}");
         this.userInterfaceService.WriteLine($"Remote key: {seedKey.GetSignaturePublicKey()}");
 
-        this.nestedcommand.RobustConnection = this.robustConnectionFactory.Create(node, connection => Authenticate(connection, seedKey, this.logger));
-
-        if (await this.nestedcommand.RobustConnection.Get() is not { } connection)
-        {
-            this.logger.GetWriter(LogLevel.Error)?.Write(Hashed.Error.Connect, node.ToString());
-            return;
-        }
-
-        this.userInterfaceService.WriteLine($"Retention: {connection.Agreement.MinimumConnectionRetentionMics.MicsToTimeSpanString()}");
-        this.userInterfaceService.WriteLine($"Connection successful (merger-admin)");
+        this.nestedcommand.RobustConnection = this.robustConnectionFactory.Create(node, async connection =>
+        {// If the command is canceled while it connects, do not send a token of the remote key.
+            return !cancellationToken.IsCancellationRequested && await Authenticate(connection, seedKey, this.logger);
+        });
 
         try
         {
+            if (await this.nestedcommand.RobustConnection.Get(this.logger, cancellationToken) is not { } connection)
+            {
+                return;
+            }
+
+            this.userInterfaceService.WriteLine($"Retention: {connection.Agreement.MinimumConnectionRetentionMics.MicsToTimeSpanString()}");
+            this.userInterfaceService.WriteLine($"Connection successful (merger-admin)");
+
             await this.nestedcommand.MainAsync(cancellationToken);
         }
         finally

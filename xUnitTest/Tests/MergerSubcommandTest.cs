@@ -1,5 +1,6 @@
 // Copyright (c) All contributors. All rights reserved. Licensed under the MIT license.
 
+using System.Net;
 using System.Security.Cryptography;
 using Arc.Threading;
 using Arc.Unit;
@@ -178,6 +179,37 @@ public sealed class MergerSubcommandTest : IClassFixture<LpNetworkFixture>, IDis
         log = await this.Run<Command>((x, token) => x.Execute(this.AdministratorOptions with { Code = SeedKey.NewSignature().UnsafeToString(), }, [], token));
         Assert.Contains($"[ERR {nameof(Command)}] {HashedString.Get(Hashed.Error.Connect, this.fixture.ServerNode.ToString())}", log);
         Assert.Empty(this.ui.InputTokens); // No session has started.
+    }
+
+    [Theory]
+    [InlineData(true)] // The connection fails after the cancellation. This is not reported.
+    [InlineData(false)]
+    public async Task ACanceledConnectionOfAnAdministratorEndsWithoutAnAuthentication(bool cut)
+    {
+        using var source = new CancellationTokenSource();
+        using var proxy = new UdpProxy(this.fixture.ServerNode.Address.Port);
+        proxy.OnForward = () =>
+        {
+            source.Cancel();
+            if (cut)
+            {
+                proxy.Cut();
+            }
+        };
+
+        var packetTerminal = this.fixture.Client.PacketTerminal;
+        var retransmissionTimeout = packetTerminal.RetransmissionTimeoutMics;
+        packetTerminal.RetransmissionTimeoutMics = cut ? Mics.FromMilliseconds(10) : retransmissionTimeout;
+        try
+        {// The server would refuse the key, which is logged as an error.
+            var options = new CommandOptions() { Node = new NetNode(new NetAddress(IPAddress.Loopback, (ushort)proxy.Port), this.fixture.ServerNode.PublicKey).ToString(), Code = SeedKey.NewSignature().UnsafeToString(), };
+            Assert.Empty(await this.Run<Command>((x, _) => x.Execute(options, [], source.Token)));
+            Assert.True(source.IsCancellationRequested);
+        }
+        finally
+        {
+            packetTerminal.RetransmissionTimeoutMics = retransmissionTimeout;
+        }
     }
 
     [Fact]

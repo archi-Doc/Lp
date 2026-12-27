@@ -60,6 +60,11 @@ public class AddCertificateRelaySubcommand : ISimpleCommand<AddCertificateRelayO
 
         using (var relayConnection = await this.netTerminal.ConnectForRelay(netNode, options.Incoming, relayCircuit.NumberOfRelays))
         {
+            if (cancellationToken.IsCancellationRequested)
+            {// Canceled while connecting
+                return;
+            }
+
             if (relayConnection is null)
             {
                 this.logger.GetWriter(LogLevel.Error)?.Write(Hashed.Error.Connect, netNode.ToString());

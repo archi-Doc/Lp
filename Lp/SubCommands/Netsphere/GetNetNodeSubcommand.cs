@@ -26,6 +26,11 @@ public class GetNetNodeSubcommand : ISimpleCommand<GetNetNodeOptions>
         }
 
         var node = await this.netTerminal.UnsafeGetNetNode(address);
+        if (cancellationToken.IsCancellationRequested)
+        {// Canceled while waiting for the response
+            return;
+        }
+
         if (node is not null)
         {
             this.logger.GetWriter()?.Write($"{node.ToString()}");
