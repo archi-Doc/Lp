@@ -13,6 +13,9 @@ using xUnitTest.Lp;
 
 namespace xUnitTest;
 
+/// <summary>
+/// Tests <see cref="CredentialProof"/>: a credential needs a public node and a name, and only a newer proof replaces a stored one.
+/// </summary>
 [Collection(LpFixtureCollection.Name)] // Other classes of the collection set NetAddress.SkipValidation, which accepts private addresses in the whole process.
 public class CredentialProofTest
 {

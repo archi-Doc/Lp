@@ -14,6 +14,9 @@ using xUnitTest.Lp;
 
 namespace xUnitTest;
 
+/// <summary>
+/// Tests who can use the services of a node: the owner of a credit is connected to its merger, and only Lp gets the keys and signatures of the node.
+/// </summary>
 [Collection(LpFixtureCollection.Name)]
 public class ServiceAuthenticationTest : IClassFixture<LpNetworkFixture>
 {// Calls the services that require the key of an owner or of Lp from another node.

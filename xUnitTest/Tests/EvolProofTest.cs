@@ -8,6 +8,9 @@ using Xunit;
 
 namespace xUnitTest;
 
+/// <summary>
+/// Tests <see cref="EvolProof"/>: its validation, its content, and the mergers that sign its evidence.
+/// </summary>
 public class EvolProofTest
 {
     private readonly SeedKey owner = SeedKey.NewSignature();

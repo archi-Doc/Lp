@@ -8,6 +8,9 @@ using xUnitTest.Lp;
 
 namespace xUnitTest;
 
+/// <summary>
+/// Tests <see cref="LpBase"/>: the paths of the options are relative to the data directory, and an invalid remote key is ignored.
+/// </summary>
 public sealed class LpBaseTest : IDisposable
 {
     private readonly string directory = TestUnit.NewDataDirectory();

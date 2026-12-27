@@ -9,6 +9,9 @@ using xUnitTest.Lp;
 
 namespace xUnitTest;
 
+/// <summary>
+/// Tests <see cref="OwnerToken"/>: a token is valid only for its connection and its credit.
+/// </summary>
 [Collection(LpFixtureCollection.Name)]
 public class OwnerTokenTest : IClassFixture<LpNetworkFixture>
 {

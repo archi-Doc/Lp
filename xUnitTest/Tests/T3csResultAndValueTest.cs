@@ -6,6 +6,9 @@ using Xunit;
 
 namespace xUnitTest;
 
+/// <summary>
+/// Tests <see cref="T3csResultAndValue{TValue}"/>: the result and the value are serialized together.
+/// </summary>
 public class T3csResultAndValueTest
 {
     [Fact]

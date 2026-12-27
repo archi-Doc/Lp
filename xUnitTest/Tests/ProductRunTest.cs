@@ -946,6 +946,9 @@ public sealed class ProductRunTest : IDisposable
     }
 }
 
+/// <summary>
+/// A machine that ignores the request to stop until <see cref="End"/> is called. Used by <see cref="ProductRunTest"/>.
+/// </summary>
 [MachineObject]
 public partial class StuckMachine : Machine
 {// Ignores the request to stop until End() is called.

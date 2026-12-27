@@ -10,6 +10,9 @@ using Xunit;
 
 namespace xUnitTest;
 
+/// <summary>
+/// Tests <see cref="MergerProof"/>: who can enable or disable a merger, and which proof replaces a stored one.
+/// </summary>
 public class MergerProofTest
 {
     [Fact]

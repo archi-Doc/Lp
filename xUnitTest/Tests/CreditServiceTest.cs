@@ -10,6 +10,9 @@ using xUnitTest.Lp;
 
 namespace xUnitTest;
 
+/// <summary>
+/// Tests <see cref="CreditService"/>: a credit is created once and then locked, and an invalid identity creates no credit.
+/// </summary>
 [Collection(LpFixtureCollection.Name)]
 public class CreditServiceTest : IClassFixture<LpFixture>
 {

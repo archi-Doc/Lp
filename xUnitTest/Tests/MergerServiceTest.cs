@@ -12,6 +12,9 @@ using xUnitTest.Lp;
 
 namespace xUnitTest;
 
+/// <summary>
+/// Tests the authentication of <see cref="IMergerService"/> and <see cref="IMergerAdministration"/> over the network, and that each service belongs to its merger.
+/// </summary>
 [Collection(LpFixtureCollection.Name)]
 public class MergerServiceTest : IClassFixture<LpNetworkFixture>
 {// Calls the services of the merger and of the relay merger from another node.

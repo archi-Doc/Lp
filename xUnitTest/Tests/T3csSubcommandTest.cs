@@ -20,6 +20,9 @@ using xUnitTest.Lp;
 
 namespace xUnitTest;
 
+/// <summary>
+/// Tests the commands for certificates, credits, owners and domains.
+/// </summary>
 [Collection(LpFixtureCollection.Name)]
 public sealed class T3csSubcommandTest : IClassFixture<LpNetworkFixture>, IDisposable
 {

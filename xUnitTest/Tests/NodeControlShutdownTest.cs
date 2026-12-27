@@ -12,6 +12,9 @@ using xUnitTest.Lp;
 
 namespace xUnitTest;
 
+/// <summary>
+/// Tests that a lifeline node that has not answered yet is not reported as offline when the unit stops.
+/// </summary>
 [Collection(LpFixtureCollection.Name)]
 public class LifelineNodeShutdownTest : IClassFixture<LifelineNodeShutdownTest.Fixture>
 {
@@ -34,6 +37,9 @@ public class LifelineNodeShutdownTest : IClassFixture<LifelineNodeShutdownTest.F
         Assert.Equal(0, nodeControl.CountLinfelineOffline);
     }
 
+    /// <summary>
+    /// A unit whose node list contains only a node that does not answer.
+    /// </summary>
     public sealed class Fixture : LpFixture
     {
         private readonly NodeControlShutdown.SilentNode silentNode;
@@ -57,6 +63,9 @@ public class LifelineNodeShutdownTest : IClassFixture<LifelineNodeShutdownTest.F
     }
 }
 
+/// <summary>
+/// Tests that an active node that has not answered yet is not removed when the unit stops.
+/// </summary>
 [Collection(LpFixtureCollection.Name)]
 public class ActiveNodeShutdownTest : IClassFixture<LpNetworkFixture>
 {

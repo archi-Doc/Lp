@@ -58,6 +58,9 @@ public class NodeExchangeTest : IClassFixture<LpNetworkFixture>
     }
 }
 
+/// <summary>
+/// Tests that only a lifeline node that answers becomes an active node.
+/// </summary>
 [Collection(LpFixtureCollection.Name)]
 public class LifelineNodeTest : IClassFixture<LpNetworkFixture>
 {
