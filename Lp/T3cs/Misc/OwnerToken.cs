@@ -92,6 +92,12 @@ public sealed partial class OwnerToken : ISignAndVerify, IEquatable<OwnerToken>,
             EqualityComparer<Credit?>.Default.Equals(this.Credit, other.Credit);
     }
 
+    public override bool Equals(object? obj)
+        => this.Equals(obj as OwnerToken);
+
+    public override int GetHashCode()
+        => HashCode.Combine(this.PublicKey, this.SignedMics, this.Salt);
+
     public override string ToString()
         => TokenHelper.ToBase64(this, Identifier);
 

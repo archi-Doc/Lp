@@ -185,6 +185,9 @@ public sealed partial class Value : IValidatable, IEquatable<Value>, IStringConv
         return true;
     }
 
+    public override bool Equals(object? obj)
+        => this.Equals(obj as Value);
+
     public override int GetHashCode()
     {
         var hash = default(HashCode);

@@ -53,4 +53,10 @@ public abstract partial class ContractableProof : Proof
             this.GetSignatureKey().Equals(other.GetSignatureKey()) &&
             this.LinkerPublicKey.Equals(other.LinkerPublicKey);
     }
+
+    public override bool Equals(object? obj)
+        => this.Equals(obj as ContractableProof);
+
+    public override int GetHashCode()
+        => base.GetHashCode();
 }

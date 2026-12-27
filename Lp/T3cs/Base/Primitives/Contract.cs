@@ -269,6 +269,17 @@ public readonly partial struct Contract : IEquatable<Contract>, ITinyhandSeriali
         }
     }
 
+    public override bool Equals(object? obj)
+        => obj is Contract other && this.Equals(other);
+
+    public override int GetHashCode()
+        => this.proofOrIdentifier switch
+        {
+            ContractableProof proof => HashCode.Combine(this.Partial, this.Total, proof),
+            byte[] identifier => HashCode.Combine(this.Partial, this.Total, BitConverter.ToInt64(identifier)), // The identifier is a hash.
+            _ => HashCode.Combine(this.Partial, this.Total),
+        };
+
     private static bool HashEquals(Contract contract1, Contract contract2)
     {
         Span<byte> hash1 = stackalloc byte[Identifier.Length];

@@ -119,6 +119,9 @@ public sealed partial class Order : IValidatable, IEquatable<Order>
             this.Signature.AsSpan().SequenceEqual(other.Signature);
     }
 
+    public override bool Equals(object? obj)
+        => this.Equals(obj as Order);
+
     public override int GetHashCode()
     {
         return HashCode.Combine(this.OrderType, this.Point, this.Credit, this.Authority, this.OrderCondition, this.ExpirationMics);

@@ -105,6 +105,9 @@ public sealed partial class CodeAndCredit : IValidatable, IEquatable<CodeAndCred
             this.Credit.Equals(other.Credit);
     }
 
+    public override bool Equals(object? obj)
+        => this.Equals(obj as CodeAndCredit);
+
     public override int GetHashCode()
     {
         return this.Credit.GetHashCode();

@@ -296,6 +296,9 @@ public sealed partial class Credit : IValidatable, IEquatable<Credit>, IStringCo
         return true;
     }
 
+    public override bool Equals(object? obj)
+        => this.Equals(obj as Credit);
+
     public override int GetHashCode()
     {
         // MaxMergersCode

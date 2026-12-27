@@ -203,6 +203,12 @@ public abstract partial class Proof : IEquatable<Proof>, ISignable
             this.GetSignatureKey().Equals(other.GetSignatureKey());
     }
 
+    public override bool Equals(object? obj)
+        => this.Equals(obj as Proof);
+
+    public override int GetHashCode()
+        => HashCode.Combine(this.SignedMics, this.ValiditySeconds); // GetSignatureKey() throws if a received proof has no value.
+
     public override string ToString() => this.ToString(default);
 
     public virtual string ToString(IConversionOptions? conversionOptions)
