@@ -3,18 +3,18 @@
 namespace Lp.T3cs;
 
 /// <summary>
-/// Specifies the permitted signers.
+/// Specifies who is permitted to sign a proof.
 /// </summary>
 [Flags]
 public enum PermittedSigner
 {
     /// <summary>
-    /// The owner is permitted to sign.
+    /// The owner of the value is permitted to sign.
     /// </summary>
     Owner = 1 << 0,
 
     /// <summary>
-    /// The merger is permitted to sign.
+    /// Any merger of the credit is permitted to sign.
     /// </summary>
     Merger = 1 << 1,
 

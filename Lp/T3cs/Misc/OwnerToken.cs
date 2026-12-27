@@ -12,7 +12,8 @@ using Tinyhand.IO;
 namespace Lp.T3cs;
 
 /// <summary>
-/// Represents an owner authentication token.
+/// Authenticates the owner of a credit to a merger.<br/>
+/// The signature includes the salt of the connection. The receiver must check both with <see cref="NetHelper.ValidateAndVerify{T}(T, Connection)"/>; <see cref="Validate"/> does not verify the signature.
 /// </summary>
 [TinyhandObject]
 public sealed partial class OwnerToken : ISignAndVerify, IEquatable<OwnerToken>, IStringConvertible<OwnerToken>
