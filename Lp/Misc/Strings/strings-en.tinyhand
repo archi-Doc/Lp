@@ -154,7 +154,7 @@ Peer=
   Confirmation="DomainIdentifier comfirmed '{0}'"
 
 Linker=
-  NoPrivateKey="Linker private key could not be loaded from the environment variable or Vault ('{0}'). It will be newly created and saved in the Vault"
+  NoPrivateKey="The private key '{0}' was not found, so a new key was created and stored in the Vault"
 
 Dogma=
   NoLpKey="Lp key not found"
