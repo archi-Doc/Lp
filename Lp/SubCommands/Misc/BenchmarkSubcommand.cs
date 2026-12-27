@@ -18,14 +18,8 @@ public class BenchmarkSubcommand : ISimpleCommand<BenchmarkOptions>
         this.logger = logger;
         this.userInterfaceService = userInterfaceService;
 
-        try
-        {
-            // var testKeyString = TinyhandSerializer.SerializeToString(AuthorityPrivateKey.Create());
-            this.seedKey = SeedKey.NewSignature();
-        }
-        catch
-        {
-        }
+        // var testKeyString = TinyhandSerializer.SerializeToString(AuthorityPrivateKey.Create());
+        this.seedKey = SeedKey.NewSignature();
     }
 
     public async Task Execute(BenchmarkOptions options, string[] args, CancellationToken cancellationToken)
@@ -47,18 +41,11 @@ public class BenchmarkSubcommand : ISimpleCommand<BenchmarkOptions>
     private async Task RunBenchmark(BenchmarkOptions options, CancellationToken cancellationToken)
     {
         await this.RunCryptoBenchmark(options, cancellationToken);
-        await this.RunCrypto2Benchmark(options, cancellationToken);
         await this.RunSerializeBenchmark(options, cancellationToken);
     }
 
     private async Task RunCryptoBenchmark(BenchmarkOptions options, CancellationToken cancellationToken)
     {
-        if (this.seedKey == null)
-        {
-            this.logger.GetWriter(LogLevel.Error)?.Write("No seed key.");
-            return;
-        }
-
         this.userInterfaceService.WriteLine($"Key: {this.seedKey.ToString()}");
 
         var bytes = TinyhandSerializer.Serialize(TestKeyString);
@@ -81,37 +68,6 @@ public class BenchmarkSubcommand : ISimpleCommand<BenchmarkOptions>
         }
 
         this.logger.GetWriter()?.Write(benchTimer.GetResult("Sign & Verify"));
-    }
-
-    private async Task RunCrypto2Benchmark(BenchmarkOptions options, CancellationToken cancellationToken)
-    {
-        if (this.seedKey == null)
-        {
-            this.logger.GetWriter(LogLevel.Error)?.Write("No seed key.");
-            return;
-        }
-
-        this.userInterfaceService.WriteLine($"Public key compression success.");
-        var bytes = TinyhandSerializer.Serialize(TestKeyString);
-
-        var benchTimer = new BenchTimer();
-        for (var r = 0; r < options.Repetition; r++)
-        {
-            cancellationToken.ThrowIfCancellationRequested();
-
-            benchTimer.Start();
-
-            var sign = new byte[CryptoSign.SignatureSize];
-            for (var i = 0; i < 1000; i++)
-            {
-                this.seedKey.Sign(bytes, sign);
-                var valid = this.seedKey.GetSignaturePublicKey().Verify(bytes, sign);
-            }
-
-            this.userInterfaceService.WriteLine(benchTimer.StopAndGetText());
-        }
-
-        this.logger.GetWriter()?.Write(benchTimer.GetResult("Sign & Decompress & Verify"));
     }
 
     private async Task RunSerializeBenchmark(BenchmarkOptions options, CancellationToken cancellationToken)
@@ -138,7 +94,7 @@ public class BenchmarkSubcommand : ISimpleCommand<BenchmarkOptions>
 
     private IUserInterfaceService userInterfaceService;
     private ILogger<BenchmarkSubcommand> logger;
-    private SeedKey? seedKey;
+    private SeedKey seedKey;
 }
 
 public record BenchmarkOptions
