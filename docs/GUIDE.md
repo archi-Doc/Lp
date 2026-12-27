@@ -6,6 +6,9 @@ Run from the repository root. The .NET 11 SDK is required.
 # Build
 dotnet build Lp.slnx -c Release
 
+# Build before landing on main; CI also treats warnings as errors
+dotnet build Lp.slnx -c Release --no-incremental -warnaserror
+
 # Test (all)
 dotnet test --project xUnitTest/xUnitTest.csproj -c Release
 
@@ -36,9 +39,19 @@ dotnet run --project LpConsole --no-launch-profile -- -DataDirectory artifacts/r
 | `Lp/Obsolete` | Old code. Do not extend it. |
 | `LpConsole` | The console application. |
 | `xUnitTest`, `Benchmark`, `Playground` | Unit tests, benchmarks and experiments. |
-| `docs` | This guide, the [specification](SPEC.md) and review reports. The latest `code-review-*.md` lists known issues that wait for a decision. |
+| `docs` | This guide, the [specification](SPEC.md), the [backlog](BACKLOG.md) of known issues, and past review reports (`code-review-*.md`). |
 
 Lp is built on libraries by the same author: Arc.Unit (dependency injection, lifecycle, logging), Arc.Threading (execution and termination), Tinyhand (serialization), ValueLink (linked collections, integrity), CrystalData (persistence), Netsphere (network, keys), BigMachines (state machines), SimpleCommandLine and SimplePrompt (console). Tinyhand, ValueLink, BigMachines and Netsphere generate code at build time; `partial` types depend on it.
+
+To check how a library behaves:
+
+- API documentation: `~/.nuget/packages/<library>/<version>/lib/<framework>/<library>.xml`. The versions are in `Lp/Lp.csproj`.
+- Source: `https://github.com/archi-Doc/<library>`. On the owner's machine it is checked out at `../../archi-Doc/<library>`, relative to the main checkout. The checkout can differ from the package version; the exact commit is in the `.nuspec` file of the package.
+- Generated code: it is not written to files, and any `Lp/Generated` directory is outdated. To read the current code, run the command below and look in `artifacts/generated`.
+
+```powershell
+dotnet build Lp/Lp.csproj -c Release --no-incremental -p:EmitCompilerGeneratedFiles=true -p:CompilerGeneratedFilesOutputPath=../artifacts/generated
+```
 
 # Startup and Shutdown
 
