@@ -27,9 +27,8 @@ public partial class DimensionProof : ProofWithPublicKey
             return false;
         }
 
-        if (this.Dimension < MinDimension ||
-            this.Dimension > MaxDimension)
-        {
+        if (!(this.Dimension >= MinDimension && this.Dimension <= MaxDimension))
+        {// Also NaN
             return false;
         }
 

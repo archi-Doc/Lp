@@ -202,6 +202,25 @@ public class ProofEqualityTest
 
         var now = Mics.GetCorrected();
         var evidence = new ContractableEvidence(true, proof, proof, now, now + Mics.FromSeconds(60));
-        Assert.Contains(publicKey.ToString(), evidence.ToString());
+        Assert.Equal($"{{{proof}}}/{publicKey}", evidence.ToString()); // The proof, then the merger, which has the same key.
+    }
+
+    [Fact]
+    public void ACredentialEvidenceShowsWhoseCredentialItIs()
+    {
+        var publicKey = SeedKey.NewSignature().GetSignaturePublicKey();
+        var evidence = new CredentialEvidence(new CredentialProof(publicKey, CredentialKind.Merger, new MergerState()));
+        Assert.Equal($"{{ {nameof(CredentialProof)} {publicKey} }}", evidence.ToString());
+
+        var name = "E" + Guid.NewGuid().ToString("N").Substring(0, 12);
+        Alias.Instance.Add(name, publicKey);
+        try
+        {
+            Assert.Contains(name, evidence.ToString(Alias.Instance));
+        }
+        finally
+        {
+            Alias.Instance.Remove(publicKey);
+        }
     }
 }

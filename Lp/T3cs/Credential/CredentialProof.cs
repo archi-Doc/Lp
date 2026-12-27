@@ -73,15 +73,13 @@ public sealed partial class CredentialProof : ProofWithPublicKey
             return false;
         }
 
-        if (!this.State.IsValid)
+        if (this.State is null || !this.State.IsValid)
         {
             return false;
         }
 
         return true;
     }
-
-    public override string ToString() => this.ToString(default);
 
     /*public override string ToString(IConversionOptions? conversionOptions)
         => $"CredentialProof:{this.Kind} {this.SignedMics.MicsToDateTimeString()} {this.Value.ToString(conversionOptions)}, {this.State.ToString(conversionOptions)}";*/

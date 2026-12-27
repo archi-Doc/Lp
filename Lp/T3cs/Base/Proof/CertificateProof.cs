@@ -32,11 +32,26 @@ public partial class CertificateProof : Proof
             return false;
         }
 
-        if (!this.NetNode.Validate())
+        if (this.MergedProof?.Value is null)
+        {// The signature key is not available.
+            return false;
+        }
+
+        if (this.NetNode is null || !this.NetNode.Validate())
         {
             return false;
         }
 
         return true;
+    }
+
+    public override bool PrepareForSigning(ref SignaturePublicKey publicKey, int validitySeconds)
+    {
+        if (!this.MergedProof.Value.Owner.Equals(ref publicKey))
+        {
+            return false;
+        }
+
+        return base.PrepareForSigning(ref publicKey, validitySeconds);
     }
 }

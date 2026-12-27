@@ -29,6 +29,40 @@ public class ProofValidationTest
     }
 
     [Fact]
+    public void SigningAssignsAUniqueIdOnlyIfThereIsNone()
+    {
+        SignaturePublicKey publicKey = default;
+        var proof = new ProofProbe(60);
+        Assert.True(proof.PrepareForSigning(ref publicKey, 60));
+        Assert.False(proof.SignId is 0 or Proof.ReusableSignId);
+
+        foreach (var x in new[] { proof.SignId, Proof.ReusableSignId, 1, })
+        {
+            proof = new(60, x);
+            Assert.True(proof.PrepareForSigning(ref publicKey, 60));
+            Assert.Equal(x, proof.SignId);
+        }
+    }
+
+    [Theory]
+    [InlineData(-1d, true)]
+    [InlineData(0d, true)]
+    [InlineData(1d, true)]
+    [InlineData(-1.01d, false)]
+    [InlineData(1.01d, false)]
+    [InlineData(double.NaN, false)]
+    public void ADimensionOutsideTheRangeIsRejected(double dimension, bool expected)
+    {
+        var key = SeedKey.NewSignature();
+        var proof = new DimensionProof(key.GetSignaturePublicKey());
+        typeof(DimensionProof).GetProperty(nameof(DimensionProof.Dimension))!.SetValue(proof, dimension); // Only the deserializer sets it.
+        Assert.True(key.TrySign(proof, 60));
+
+        var received = TinyhandSerializer.DeserializeObject<Proof>(TinyhandSerializer.SerializeObject<Proof>(proof));
+        Assert.Equal(expected, received!.ValidateAndVerify());
+    }
+
+    [Fact]
     public void TamperedProofFailsVerification()
     {
         var key = SeedKey.NewSignature();
@@ -53,6 +87,33 @@ public class ProofValidationTest
         Assert.True(proof.PrepareForSigning(ref publicKey, 60));
         Assert.True(proof.Validate(ValidationOption.IgnoreExpiration));
         Assert.Equal(publicKey, proof.GetSignatureKey());
+    }
+
+    [Theory]
+    [InlineData(0)]
+    [InlineData(1)]
+    [InlineData(2)]
+    [InlineData(3)]
+    public void EachMergerCanSign(int count)
+    {
+        var mergers = Enumerable.Range(0, count).Select(_ => SeedKey.NewSignature().GetSignaturePublicKey()).ToArray();
+        var value = new Value(SeedKey.NewSignature().GetSignaturePublicKey(), 1, count == 0 ? Credit.UnsafeConstructor() : new Credit(default, mergers));
+        for (var i = 0; i < count; i++)
+        {
+            var proof = new SignerProbe(value, 0);
+            Assert.True(proof.PrepareForSigning(ref mergers[i], 60));
+            Assert.Equal(i + 1, proof.Signer);
+            Assert.Equal(mergers[i], proof.GetSignatureKey());
+
+            var contractableProof = new ContractSignerProbe(value, 0);
+            Assert.True(contractableProof.PrepareForSigning(ref mergers[i], 60));
+            Assert.Equal(i + 1, contractableProof.Signer);
+            Assert.Equal(mergers[i], contractableProof.GetSignatureKey());
+        }
+
+        var stranger = SeedKey.NewSignature().GetSignaturePublicKey();
+        Assert.False(new SignerProbe(value, 0).PrepareForSigning(ref stranger, 60));
+        Assert.False(new ContractSignerProbe(value, 0).PrepareForSigning(ref stranger, 60));
     }
 
     [Theory]
@@ -96,6 +157,72 @@ public class ProofValidationTest
         Assert.False(new MergedProbe(value, 1).Validate(ValidationOption.IgnoreSignatureBeforeSigning));
         Assert.True(new MergedProbe(value, 0).Validate(ValidationOption.IgnoreSignatureBeforeSigning));
         Assert.False(new MergedProbe(new Value(key, 1, Credit.Default), 0).Validate(ValidationOption.IgnoreSignatureBeforeSigning));
+    }
+
+    [Theory]
+    [InlineData(0, 1, true)]
+    [InlineData(LpConstants.MaxPoint, 1, true)]
+    [InlineData(-5, 1, false)]
+    [InlineData(LpConstants.MaxPoint + 1, 1, false)]
+    [InlineData(1, 0, false)]
+    public void AProofWithAValueFollowsItsValue(long point, int mergerCount, bool expected)
+    {
+        var owner = SeedKey.NewSignature();
+        var publicKey = owner.GetSignaturePublicKey();
+        var value = new Value(publicKey, point, mergerCount == 0 ? Credit.UnsafeConstructor() : new Credit(default, [publicKey]));
+        Assert.Equal(expected, value.Validate());
+
+        Assert.Equal(expected, owner.TrySignAndValidate(new ValueProof(value), 60));
+        Assert.Equal(expected, owner.TrySignAndValidate(new TransferProof(value), 60));
+        Assert.Equal(expected, new ContractValueProbe(value).Validate(ValidationOption.IgnoreSignatureBeforeSigning));
+    }
+
+    [Theory]
+    [InlineData(0, false)]
+    [InlineData(1, true)]
+    public void AProofWithACreditFollowsItsCredit(int mergerCount, bool expected)
+    {
+        var owner = SeedKey.NewSignature();
+        var publicKey = owner.GetSignaturePublicKey();
+        var credit = mergerCount == 0 ? Credit.UnsafeConstructor() : new Credit(default, [publicKey]);
+        Assert.Equal(expected, credit.Validate());
+
+        Assert.Equal(expected, owner.TrySignAndValidate(new RequestMergeProof(credit, publicKey), 60));
+        Assert.Equal(expected, owner.TrySignAndValidate(new TransferProof2(credit, new CryptoKey(ref publicKey), new CryptoKey(ref publicKey)), 60));
+    }
+
+    [Fact]
+    public void TheBaseClassesWithoutARegisteredProofRequireAValue()
+    {// The proofs of the union are tested in ProofUnionTest.
+        Assert.False(new SignerProbe(default!, 0).Validate(ValidationOption.IgnoreSignatureBeforeSigning));
+        Assert.False(new SignerProbe(default!, 0).TryGetCredit(out _));
+        Assert.False(new ContractValueProbe(default!).Validate(ValidationOption.IgnoreSignatureBeforeSigning));
+        Assert.False(new ContractValueProbe(default!).TryGetCredit(out _));
+    }
+
+    [Theory]
+    [InlineData("MergedProof={0}, NetNode=\"{1}\"", true)]
+    [InlineData("NetNode=\"{1}\"", false)]
+    [InlineData("MergedProof=null, NetNode=\"{1}\"", false)]
+    [InlineData("MergedProof={0}", false)]
+    [InlineData("MergedProof={0}, NetNode=null", false)]
+    public void ACertificateRequiresBothMembers(string members, bool expected)
+    {
+        var certificate = TestDomain.Create("n", SeedKey.NewSignature(), string.Empty).CertificateProof;
+        var text = string.Format(members, StringHelper.SerializeToString(certificate.MergedProof), certificate.NetNode);
+        var proof = StringHelper.DeserializeFromString<CertificateProof>($"{{SignedMics=1, ValiditySeconds=60, {text}}}");
+        Assert.NotNull(proof);
+        Assert.Equal(expected, proof.Validate(ValidationOption.IgnoreExpiration));
+        Assert.False(proof.ValidateAndVerify(ValidationOption.IgnoreExpiration)); // Not signed
+    }
+
+    [Fact]
+    public void ANodeProofFollowsItsNode()
+    {
+        var key = SeedKey.NewSignature();
+        var publicKey = key.GetSignaturePublicKey();
+        Assert.False(key.TrySignAndValidate(new NodeProof(publicKey, new NetNode()), 60));
+        Assert.True(key.TrySignAndValidate(new NodeProof(publicKey, TestDomain.Create("n", key, string.Empty).CertificateProof.NetNode), 60));
     }
 
     [Fact]
@@ -143,7 +270,11 @@ public class ProofValidationTest
 
     private sealed class ProofProbe : Proof
     {
-        public ProofProbe(int validity) => this.ValiditySeconds = validity;
+        public ProofProbe(int validity, int signId = 0)
+        {
+            this.ValiditySeconds = validity;
+            this.SignId = signId;
+        }
 
         public override SignaturePublicKey GetSignatureKey() => default;
     }

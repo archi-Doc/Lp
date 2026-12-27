@@ -24,8 +24,8 @@ public abstract partial class ProofWithValue : Proof
 
     public override bool TryGetCredit([MaybeNullWhen(false)] out Credit credit)
     {
-        credit = this.Value.Credit;
-        return true;
+        credit = this.Value?.Credit;
+        return credit is not null;
     }
 
     /*public override bool TryGetValue([MaybeNullWhen(false)] out Value value)
@@ -33,6 +33,16 @@ public abstract partial class ProofWithValue : Proof
         value = this.Value;
         return true;
     }*/
+
+    public override bool Validate(ValidationOption validationOptions)
+    {
+        if (!base.Validate(validationOptions))
+        {
+            return false;
+        }
+
+        return this.Value is not null && this.Value.Validate();
+    }
 
     public override bool PrepareForSigning(ref SignaturePublicKey publicKey, int validitySeconds)
     {

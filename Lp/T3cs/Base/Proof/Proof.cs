@@ -211,8 +211,13 @@ public abstract partial class Proof : IEquatable<Proof>, ISignable
 
     public override string ToString() => this.ToString(default);
 
+    /// <summary>
+    /// Gets a short description of the proof for display. It does not contain the whole content and cannot be parsed.
+    /// </summary>
+    /// <param name="conversionOptions">The options that convert the keys, for example to aliases.</param>
+    /// <returns>The description.</returns>
     public virtual string ToString(IConversionOptions? conversionOptions)
-        => "abstract";
+        => this.GetType().Name;
 
     public virtual bool SetSignature(SignaturePair signaturePair)
     {
@@ -227,12 +232,13 @@ public abstract partial class Proof : IEquatable<Proof>, ISignable
 
     public virtual bool PrepareForSigning(ref SignaturePublicKey publicKey, int validitySeconds)
     {
-        if (this.SignId != Proof.ReusableSignId)
+        if (this.SignId == 0)
         {
-            while (this.SignId == 0)
+            do
             {
                 this.SignId = RandomVault.Default.NextInt32();
             }
+            while (this.SignId is 0 or Proof.ReusableSignId);
         }
 
         this.SignedMics = Mics.GetCorrected();

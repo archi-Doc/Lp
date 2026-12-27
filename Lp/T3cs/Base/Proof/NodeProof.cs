@@ -27,4 +27,14 @@ public partial class NodeProof : ProofWithPublicKey
 
     [Key(ProofWithPublicKey.ReservedKeyCount + 1)]
     public bool IsAuthorized { get; set; }
+
+    public override bool Validate(ValidationOption validationOptions)
+    {
+        if (!base.Validate(validationOptions))
+        {
+            return false;
+        }
+
+        return this.NetNode is not null && this.NetNode.Validate();
+    }
 }

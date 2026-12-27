@@ -10,13 +10,11 @@ namespace Lp.Subcommands.T3cs;
 public class SignEvolProofSubcommand : ISimpleCommand<SignOptions>
 {
     private readonly IUserInterfaceService userInterfaceService;
-    private readonly ILogger logger;
     private readonly LpService lpService;
 
-    public SignEvolProofSubcommand(IUserInterfaceService userInterfaceService, ILogger<SignEvolProofSubcommand> logger, LpService lpService)
+    public SignEvolProofSubcommand(IUserInterfaceService userInterfaceService, LpService lpService)
     {
         this.userInterfaceService = userInterfaceService;
-        this.logger = logger;
         this.lpService = lpService;
     }
 
@@ -31,15 +29,14 @@ public class SignEvolProofSubcommand : ISimpleCommand<SignOptions>
         // proof = TinyhandSerializer.DeserializeFromString<EvolProof>(SimpleParserHelper.TrimQuotesAndBracket(options.Proof));
         var proof = StringHelper.DeserializeFromString<EvolProof>(options.Proof);
         if (proof is null ||
-            !proof.Validate(ValidationOption.IgnoreSignatureBeforeSigning) ||
-            !seedKey.TrySign(proof, Seconds.FromDays(1)))
-        {
+            !seedKey.TrySignAndValidate(proof, Seconds.FromDays(1)))
+        {// Signing sets the validity, so an unsigned proof can only be validated afterwards.
             this.userInterfaceService.WriteLineError(Hashed.Subcommands.InvalidEvolProof);
             return;
         }
 
         // this.userInterfaceService.WriteLine($"Proof: {proof.ToString()}");
-        var st = TinyhandSerializer.SerializeToString(proof);
+        var st = StringHelper.SerializeToString(proof);
 
         this.userInterfaceService.WriteLine();
         this.userInterfaceService.WriteLine(st);
