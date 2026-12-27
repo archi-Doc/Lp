@@ -117,8 +117,8 @@ public class LpService
 
         if (connection is null)
         {
-            this.userInterfaceService.WriteLine($"Could not connect to {netNode.ToString()}");
-            return new(NetResult.NoNetwork);
+            this.userInterfaceService.WriteLine(Hashed.Error.Connect, netNode.ToString());
+            return new(NetResult.Timeout);
         }
 
         var transferred = false;
