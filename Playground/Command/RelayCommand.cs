@@ -1,6 +1,5 @@
 ﻿// Copyright (c) All contributors. All rights reserved. Licensed under the MIT license.
 
-using System.Diagnostics;
 using Arc.Crypto;
 using System.Threading;
 using Arc.Unit;
@@ -16,8 +15,6 @@ namespace Playground;
 [SimpleCommand("relay")]
 public class RelayCommand : ISimpleCommand
 {
-    public static bool BreakpointFlag { get; set; } = false;
-
     public RelayCommand(ILogger<RelayCommand> logger, NetUnit netUnit, IRelayControl relayControl)
     {
         this.logger = logger;
@@ -27,12 +24,7 @@ public class RelayCommand : ISimpleCommand
 
     public async Task Execute(string[] args, CancellationToken cancellationToken)
     {
-        this.netUnit.Responders.Register(Netsphere.Responder.MemoryResponder.Instance);
-        this.netUnit.Responders.Register(Netsphere.Responder.TestBlockResponder.Instance);
-
-        var sw = Stopwatch.StartNew();
         var netTerminal = this.netUnit.NetTerminal;
-        var packetTerminal = netTerminal.PacketTerminal;
 
         netTerminal.Services.EnableNetService<ITestService>(); // Applies to connections that are established after this.
 
@@ -109,7 +101,6 @@ public class RelayCommand : ISimpleCommand
             Console.WriteLine($"{rr2}");
         }
 
-        BreakpointFlag = true;
         Console.WriteLine(await netTerminal.OutgoingCircuit.UnsafeDetailedToString());
 
         using (var clientConnection = await netTerminal.Connect(netNode, Connection.ConnectMode.NoReuse, 2))

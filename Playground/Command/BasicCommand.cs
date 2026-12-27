@@ -1,6 +1,5 @@
 ﻿// Copyright (c) All contributors. All rights reserved. Licensed under the MIT license.
 
-using System.Diagnostics;
 using Arc.Crypto;
 using System.Threading;
 using Arc.Unit;
@@ -8,7 +7,6 @@ using Netsphere;
 using Netsphere.Packet;
 using SimpleCommandLine;
 using Netsphere.Crypto;
-using Netsphere.Relay;
 using Lp.T3cs;
 using ValueLink;
 using Lp.Services;
@@ -20,14 +18,12 @@ public class BasicCommand : ISimpleCommand
 {
     private readonly NetUnit netUnit;
     private readonly ILogger logger;
-    private readonly IRelayControl relayControl;
     private readonly CreditService creditService;
 
-    public BasicCommand(ILogger<BasicCommand> logger, NetUnit netUnit, IRelayControl relayControl)
+    public BasicCommand(ILogger<BasicCommand> logger, NetUnit netUnit)
     {
         this.logger = logger;
         this.netUnit = netUnit;
-        this.relayControl = relayControl;
         this.creditService = new(new());
     }
 
@@ -49,9 +45,7 @@ public class BasicCommand : ISimpleCommand
             var credit = dataScope.Data;
         }
 
-        var sw = Stopwatch.StartNew();
         var netTerminal = this.netUnit.NetTerminal;
-        var packetTerminal = netTerminal.PacketTerminal;
 
         netTerminal.Services.EnableNetService<ITestService>();
 
