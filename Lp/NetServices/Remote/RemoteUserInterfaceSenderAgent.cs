@@ -132,7 +132,7 @@ public partial class RemoteUserInterfaceSenderAgent : IRemoteUserInterfaceSender
     Task<NetResult> IRemoteUserInterfaceSender.Cancel(int id)
     {
         if (!this.IsAuthenticated ||
-            TransmissionContext.Current.ServerConnection.BidirectionalConnection is not { } clientConnection)
+            TransmissionContext.Current.ServerConnection.BidirectionalConnection is null)
         {
             return Task.FromResult(NetResult.NotAuthenticated);
         }

@@ -61,7 +61,7 @@ public class BenchmarkSubcommand : ISimpleCommand<BenchmarkOptions>
             for (var i = 0; i < 1000; i++)
             {
                 this.seedKey.Sign(bytes, sign);
-                var valid = this.seedKey.GetSignaturePublicKey().Verify(bytes, sign);
+                _ = this.seedKey.GetSignaturePublicKey().Verify(bytes, sign);
             }
 
             this.userInterfaceService.WriteLine(benchTimer.StopAndGetText());

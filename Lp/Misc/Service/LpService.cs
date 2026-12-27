@@ -292,7 +292,7 @@ public class LpService
         }
 
         // Vault
-        if (this.VaultControl.Root.TryGetObject<SeedKey>(code, out seedKey, out var result))
+        if (this.VaultControl.Root.TryGetObject<SeedKey>(code, out seedKey, out _))
         {// Success
             return seedKey;
         }
