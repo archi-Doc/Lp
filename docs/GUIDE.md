@@ -62,6 +62,7 @@ dotnet build Lp/Lp.csproj -c Release --no-incremental -p:EmitCompilerGeneratedFi
 | `LpFixture` | Services that depend on the persistent data. The network is inactive and the machines do not run; a test can run a machine with `RunAsync()`. |
 | `LpNetworkFixture` | Network services. A second node connects to the unit through the loopback address, with ports assigned by the operating system. |
 | `TestUnit` | A unit with other options or services, for example to run the whole startup and shutdown (`ProductRunTest`). It never reads the environment variables of the developer. |
+| `ScriptedUserInterfaceService`, `TestConsole` | Input and output: the first answers the prompts of a command, the second is a console without a terminal. |
 
 A test class that builds a unit needs `[Collection(LpFixtureCollection.Name)]`, because a unit sets process-wide states. The fixtures are class fixtures (`IClassFixture<LpFixture>`), so each class has its own vault and data.
 
