@@ -13,7 +13,7 @@ namespace Lp.T3cs;
 #pragma warning disable SA1310 // Field names should not contain underscore
 
 /// <summary>
-/// The public key of an owner, either raw or encrypted. Only the owner and one merger can decrypt an encrypted key.<br/>
+/// The public key of an owner, either raw or encrypted. Only the owner and one merger can decrypt an encrypted key. Only types that are not used yet contain it.<br/>
 /// After <c>TryDecrypt</c> and until <see cref="ClearDecrypted"/>, <see cref="TryGetPublicKey"/> returns the decrypted key, and the decrypted key is also written when the object is serialized.<br/>
 /// The optional sub key is a random number with a checksum. Keys with different sub keys are not equal.
 /// </summary>

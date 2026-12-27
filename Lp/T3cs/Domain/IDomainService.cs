@@ -6,7 +6,7 @@ using Netsphere.Crypto;
 namespace Lp.Net;
 
 /// <summary>
-/// The result of <see cref="IDomainService.GetOverview"/>: the number of peers in a domain, and the proof of one of them.
+/// The result of <see cref="IDomainService.GetOverview"/>: the number of peers in a domain, and the proof of one of them. No node returns it yet.
 /// </summary>
 [TinyhandObject]
 public readonly partial record struct DomainOverview(

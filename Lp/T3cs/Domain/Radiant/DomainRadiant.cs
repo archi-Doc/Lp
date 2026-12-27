@@ -7,7 +7,7 @@ using Lp.Net;
 namespace Lp.T3cs;
 
 /// <summary>
-/// Queues certificate proofs, and passes them to their domains every second. The domains do not distribute them yet.<br/>
+/// Queues certificate proofs, and passes them to their domains every second. Nothing uses it yet, and the domains do not distribute the proofs.<br/>
 /// <see cref="TryEnqueue"/> returns <see langword="false"/> while the queue is full (<see cref="LpParameters.DomainRadiantQueueCapacity"/>).
 /// </summary>
 public class DomainRadiant : IClockHandTarget
