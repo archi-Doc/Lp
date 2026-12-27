@@ -16,9 +16,9 @@ public class ShowNodeControlStateSubcommand : ISimpleCommand
 
     public async Task Execute(string[] args, CancellationToken cancellationToken)
     {
-        // One message, because the lines of a remote console can arrive in another order.
         var nodeControl = this.netStats.NodeControl;
-        this.userInterfaceService.WriteLine($"{this.netStats.GetOwnNodeType().ToString()}: {this.netStats.GetOwnNetNode().ToString()}{Environment.NewLine}Lifeline Online/Offline: {nodeControl.CountLinfelineOnline}/{nodeControl.CountLinfelineOffline}, Active: {nodeControl.CountActive}");
+        this.userInterfaceService.WriteLine($"{this.netStats.GetOwnNodeType().ToString()}: {this.netStats.GetOwnNetNode().ToString()}");
+        this.userInterfaceService.WriteLine($"Lifeline Online/Offline: {nodeControl.CountLinfelineOnline}/{nodeControl.CountLinfelineOffline}, Active: {nodeControl.CountActive}");
         nodeControl.ShowNodes(); // Written to the console of this node, even if the user is remote.
     }
 

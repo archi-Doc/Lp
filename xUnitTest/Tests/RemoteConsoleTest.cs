@@ -153,6 +153,29 @@ public class RemoteConsoleTest : IClassFixture<LpNetworkFixture>
     }
 
     [Fact]
+    public async Task ACanceledCommandCanStillStartANestedSession()
+    {// The cancellation can arrive before the command has pushed the group of its session. The session then ends at once, without an exception.
+        var (connection, sender, receiver, _) = await this.Connect(this.fixture.RemoteSeedKey, CommandTimeout);
+        using (connection)
+        {
+            await this.Run(sender, receiver, "freeze 1002", async id =>
+            {
+                await this.WaitForLine(x => x == "[Server] Freeze for 1002 seconds");
+                var command = Assert.IsAssignableFrom<ExecutionGroup>(this.FindCommand(id));
+                bool? isTerminated = default;
+                using var registration = command.CancellationToken.Register(() =>
+                {
+                    using var session = new ExecutionGroup(command);
+                    isTerminated = session.IsTerminated;
+                });
+
+                Assert.Equal(NetResult.Success, await sender.Cancel(id));
+                Assert.True(isTerminated);
+            });
+        }
+    }
+
+    [Fact]
     public async Task OverlappingCommandsAreIndependent()
     {// A user who cancels a command can enter the next one before the server has received the first one.
         var lines = this.fixture.ClientUserInterface.Lines;

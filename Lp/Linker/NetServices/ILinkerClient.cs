@@ -13,13 +13,6 @@ public partial interface ILinkerClient : INetService
 [NetObject]
 internal class LinkerClientAgent : ILinkerClient
 {
-    private readonly Merger merger;
-
-    public LinkerClientAgent(Merger merger)
-    {
-        this.merger = merger;
-    }
-
     Task<T3csResultAndValue<MergeableLinkage>> ILinkerClient.Evol(EvolProof evolProof)
     {
         throw new NotImplementedException();

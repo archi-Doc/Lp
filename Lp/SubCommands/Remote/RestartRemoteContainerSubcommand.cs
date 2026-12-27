@@ -76,6 +76,11 @@ public class RestartRemoteContainerSubcommand : ISimpleCommand<RestartRemoteCont
         // Restart
         using (var connection = await this.netTerminal.Connect(netNode))
         {
+            if (cancellationToken.IsCancellationRequested)
+            {// Canceled while connecting. Do not send a token of the remote key.
+                return;
+            }
+
             if (connection == null)
             {
                 this.logger.GetWriter(LogLevel.Error)?.Write(Hashed.Error.Connect, netNode.ToString());
@@ -84,6 +89,11 @@ public class RestartRemoteContainerSubcommand : ISimpleCommand<RestartRemoteCont
 
             var token = AuthenticationToken.CreateAndSign(seedKey, connection);
             var result = await connection.SetAuthenticationToken(token).ConfigureAwait(false);
+            if (cancellationToken.IsCancellationRequested)
+            {// Canceled while authenticating. Do not restart the container.
+                return;
+            }
+
             if (result != NetResult.Success)
             {
                 this.logger.GetWriter(LogLevel.Error)?.Write(HashedString.FromEnum(result));

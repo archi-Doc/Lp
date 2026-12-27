@@ -27,6 +27,12 @@ internal class RemoteDataSubcommand : ISimpleCommand<RemoteDataOptions>
         }
 
         var r = await NetHelper.TryGetStreamService<IRemoteData>(this.netTerminal, options.Node, options.RemotePrivateKey, 100_000_000);
+        if (cancellationToken.IsCancellationRequested)
+        {// Canceled while connecting. Do not start the upload.
+            r.Connection?.Dispose();
+            return;
+        }
+
         if (r.Connection is null ||
             r.Service is null)
         {// Invalid node or key, or the connection failed.

@@ -98,9 +98,16 @@ public class MachineBehaviorTest : IClassFixture<LpNetworkFixture>
 
         var files = Directory.GetFiles(Path.Combine(this.fixture.DataDirectory, "Storage"), "*", SearchOption.AllDirectories)
             .Select(x => new FileStream(x, FileMode.Open, FileAccess.Read, FileShare.None)).ToArray();
+        string log;
         try
         {
-            await machine.RunAsync();
+            log = await this.fixture.ReadLog(async () =>
+            {
+                for (var i = 0; i < 3; i++)
+                {
+                    await machine.RunAsync();
+                }
+            });
         }
         finally
         {
@@ -108,7 +115,8 @@ public class MachineBehaviorTest : IClassFixture<LpNetworkFixture>
         }
 
         Assert.True(this.bigMachine.DomainMachine.TryGet(assignment.GetDomainHash(), out _));
-        Assert.Contains(nameof(IOException), await this.fixture.ReadLog());
+        Assert.Contains(nameof(IOException), log);
+        Assert.Equal(1, log.AsSpan().Count($"[ERR {nameof(DomainMachine)}]")); // The machine runs every few seconds, and must not fill the log.
         Assert.Null(GetEquityCredit(domainControl.GetDomainData(assignment.GetDomainHash())!));
 
         await machine.RunAsync();

@@ -5,10 +5,9 @@ namespace Lp.Machines;
 [MachineObject(UseServiceProvider = true)]
 public partial class RelayPeerMachine : Machine
 {// Control: context.AddTransient<Machines.RelayPeerMachine>(), Control.RunMachines()
-    public RelayPeerMachine(ILogger<RelayPeerMachine> logger, NetUnit netUnit)
+    public RelayPeerMachine(ILogger<RelayPeerMachine> logger)
     {
         this.logger = logger;
-        this.netUnit = netUnit;
 
         this.DefaultInterval = TimeSpan.FromSeconds(1);
     }
@@ -21,5 +20,4 @@ public partial class RelayPeerMachine : Machine
     }
 
     private readonly ILogger logger;
-    private readonly NetUnit netUnit;
 }

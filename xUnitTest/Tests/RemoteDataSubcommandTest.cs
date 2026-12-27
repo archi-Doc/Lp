@@ -1,6 +1,7 @@
 // Copyright (c) All contributors. All rights reserved. Licensed under the MIT license.
 
 using System.Collections.Concurrent;
+using System.Net;
 using Arc.Unit;
 using Lp;
 using Lp.Logging;
@@ -54,10 +55,12 @@ public sealed class RemoteDataSubcommandTest : IClassFixture<LpNetworkFixture>, 
     private readonly LpNetworkFixture fixture;
     private readonly string networkLogPath;
     private readonly LocalAddressScope localAddresses = new();
+    private readonly long retransmissionTimeout;
 
     public RemoteDataSubcommandTest(LpNetworkFixture fixture)
     {
         this.fixture = fixture;
+        this.retransmissionTimeout = fixture.Client.PacketTerminal.RetransmissionTimeoutMics;
         this.networkLogPath = fixture.ServiceProvider.GetRequiredService<FileLogOutput<NetsphereLoggerOptions>>().GetCurrentPath();
         fixture.ServiceProvider.GetRequiredService<LpUnit>().NetUnit.Services.EnableNetService<IRemoteData>();
         RemoteDataStub.Lengths.Clear();
@@ -67,6 +70,7 @@ public sealed class RemoteDataSubcommandTest : IClassFixture<LpNetworkFixture>, 
     public void Dispose()
     {
         this.localAddresses.Dispose();
+        this.fixture.Client.PacketTerminal.RetransmissionTimeoutMics = this.retransmissionTimeout;
         File.Delete(this.networkLogPath);
     }
 
@@ -88,6 +92,29 @@ public sealed class RemoteDataSubcommandTest : IClassFixture<LpNetworkFixture>, 
     }
 
     [Theory]
+    [InlineData(true)] // The failure is not reported after the cancellation.
+    [InlineData(false)]
+    public async Task ACommandThatIsCanceledWhileItConnectsDoesNotStartTheUpload(bool cut)
+    {
+        this.fixture.Client.PacketTerminal.RetransmissionTimeoutMics = cut ? Mics.FromMilliseconds(10) : this.retransmissionTimeout;
+        using var source = new CancellationTokenSource();
+        using var proxy = new UdpProxy(this.fixture.ServerNode.Address.Port); // Its own address, so the command cannot reuse a connection.
+        proxy.OnForward = () =>
+        {
+            source.Cancel();
+            if (cut)
+            {
+                proxy.Cut();
+            }
+        };
+
+        var log = await this.Execute(source.Token, new(new NetAddress(IPAddress.Loopback, (ushort)proxy.Port), this.fixture.ServerNode.PublicKey));
+        Assert.True(source.IsCancellationRequested);
+        Assert.EndsWith($"[INF {nameof(RemoteDataSubcommand)}] RemoteData", log); // The first message is the only one.
+        Assert.Empty(RemoteDataStub.Lengths);
+    }
+
+    [Theory]
     [InlineData(Data)]
     [InlineData(Log)]
     public async Task ACanceledUploadIsNotAnError(string name)
@@ -95,12 +122,13 @@ public sealed class RemoteDataSubcommandTest : IClassFixture<LpNetworkFixture>, 
         using var source = new CancellationTokenSource();
         RemoteDataStub.OnPut = x =>
         {
+            var result = this.CreateNetworkLog(x); // First, because the test deletes the log as soon as the canceled command returns.
             if (x == name)
             {// The server has not responded yet, so the command is still waiting.
                 source.Cancel();
             }
 
-            return this.CreateNetworkLog(x);
+            return result;
         };
 
         var log = await this.Execute(source.Token);
@@ -126,10 +154,10 @@ public sealed class RemoteDataSubcommandTest : IClassFixture<LpNetworkFixture>, 
         return NetResult.Success;
     }
 
-    private Task<string> Execute(CancellationToken cancellationToken)
+    private Task<string> Execute(CancellationToken cancellationToken, NetNode? node = null)
     {// Returns the log of the command.
         var command = ActivatorUtilities.CreateInstance<RemoteDataSubcommand>(this.fixture.ServiceProvider, this.fixture.Client);
-        var options = new RemoteDataOptions() { Node = this.fixture.ServerNode.ToString(), RemotePrivateKey = SeedKey.NewSignature().UnsafeToString(), };
+        var options = new RemoteDataOptions() { Node = (node ?? this.fixture.ServerNode).ToString(), RemotePrivateKey = SeedKey.NewSignature().UnsafeToString(), };
         return this.fixture.ReadLog(() => command.Execute(options, [], cancellationToken).WaitAsync(TimeSpan.FromSeconds(20), TestContext.Current.CancellationToken));
     }
 }

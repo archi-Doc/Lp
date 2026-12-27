@@ -290,7 +290,7 @@ public class LpUnit
         private static void ConfigureRelay(IUnitConfigurationContext context)
         {
             var options = context.GetOrCreateOptions<LpOptions>();
-            if (SignaturePublicKey.TryParse(options.CertificateRelayPublicKey, out var relayPublicKey, out _))
+            if (SignaturePublicKey.TryParse(options.CertificateRelayPublicKey, out _, out _))
             {// CertificateRelayControl
                 context.AddSingleton<IRelayControl, CertificateRelayControl>();
             }

@@ -30,7 +30,7 @@ public class InfoCommand : ISimpleCommand
         }
 
         this.logger.GetWriter()?.Write(string.Empty);
-        if (await robustConnection.Get(this.logger) is not { } connection)
+        if (await robustConnection.Get(this.logger, cancellationToken) is not { } connection)
         {
             return;
         }

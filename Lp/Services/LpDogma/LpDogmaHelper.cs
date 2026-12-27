@@ -21,6 +21,12 @@ internal static class LpDogmaHelper
         }
 
         var connection = await netTerminal.Connect(node);
+        if (cancellationToken.IsCancellationRequested)
+        {// Canceled while connecting. Do not send a token of the Lp key.
+            connection?.Dispose();
+            return default;
+        }
+
         if (connection is null)
         {
             logger.GetWriter(LogLevel.Error)?.Write(Hashed.Error.Connect, netNode);

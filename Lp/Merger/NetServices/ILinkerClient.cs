@@ -12,13 +12,6 @@ public partial interface ILinkerToMerger : INetServiceWithAuthenticate
 [NetObject]
 internal class LinkerToMergerAgent : ILinkerToMerger
 {
-    private readonly Merger merger;
-
-    public LinkerToMergerAgent(Merger merger)
-    {
-        this.merger = merger;
-    }
-
     public async Task<NetResult> Authenticate(AuthenticationToken token)
     {
         var serverConnection = TransmissionContext.Current.ServerConnection;

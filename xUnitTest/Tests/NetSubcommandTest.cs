@@ -73,7 +73,7 @@ public sealed class NetSubcommandTest : IClassFixture<LpNetworkFixture>, IDispos
         using var source = new CancellationTokenSource();
         var log = await this.Execute<PunchSubcommand>(x => Cancel(x.Execute(new() { DestinationNode = this.silentNode.ToString(), }, [], source.Token), source));
         netStats.Reset();
-        Assert.Contains("[INF PunchSubcommand] (Canceled,", log);
+        Assert.Contains("[ERR PunchSubcommand] (Canceled,", log);
     }
 
     [Fact]
@@ -113,6 +113,15 @@ public sealed class NetSubcommandTest : IClassFixture<LpNetworkFixture>, IDispos
 
         Assert.Contains($"[ERR GetNodeInformationSubcommand] {HashedString.Get(Hashed.Error.Connect, this.fixture.ServerNode.ToString())}", log);
         Assert.Empty(ui.Lines);
+    }
+
+    [Fact]
+    public async Task ACanceledRequestForTheNodeInformationIsNotAFailure()
+    {
+        using var source = new CancellationTokenSource();
+        this.packetTerminal.RetransmissionTimeoutMics = Mics.FromMilliseconds(10); // The token is only checked after the attempt to connect.
+        var log = await this.Execute<GetNodeInformationSubcommand>(x => Cancel(x.Execute([this.silentNode.ToString()], source.Token), source));
+        Assert.Empty(log);
     }
 
     [Fact]

@@ -1,5 +1,6 @@
 // Copyright (c) All contributors. All rights reserved. Licensed under the MIT license.
 
+using System.Net;
 using Lp;
 using Lp.Subcommands;
 using Microsoft.Extensions.DependencyInjection;
@@ -89,6 +90,33 @@ public sealed class RestartRemoteContainerTest : IClassFixture<LpNetworkFixture>
         Assert.EndsWith($"Ping 127.0.0.1:{this.container.Port}: Canceled", log);
     }
 
+    [Theory]
+    [InlineData(1, true)] // The request to connect. The failure is not reported after the cancellation.
+    [InlineData(3, false)] // The authentication, which follows the response
+    public async Task ACommandThatIsCanceledWhileItConnectsDoesNotRestartTheContainer(int packet, bool cut)
+    {
+        this.fixture.Client.PacketTerminal.RetransmissionTimeoutMics = cut ? Mics.FromMilliseconds(10) : this.retransmissionTimeout;
+        using var source = new CancellationTokenSource();
+        using var runner = new UdpProxy(this.fixture.ServerNode.Address.Port); // Its own address, so the command cannot reuse a connection.
+        var count = 0;
+        runner.OnForward = () =>
+        {
+            if (Interlocked.Increment(ref count) == packet)
+            {
+                source.Cancel();
+                if (cut)
+                {
+                    runner.Cut();
+                }
+            }
+        };
+
+        var log = await this.Execute(source.Token, runner: runner);
+        Assert.True(source.IsCancellationRequested);
+        Assert.Equal(0, RemoteControlStub.RestartCount);
+        Assert.Empty(log);
+    }
+
     [Fact]
     public async Task TheReasonOfAFailedAuthenticationIsLogged()
     {
@@ -103,16 +131,16 @@ public sealed class RestartRemoteContainerTest : IClassFixture<LpNetworkFixture>
         Assert.EndsWith($"[ERR {nameof(RestartRemoteContainerSubcommand)}] {HashedString.FromEnum(NetResult.InvalidOperation)}", log);
     }
 
-    private Task<string> Execute(CancellationToken cancellationToken, SeedKey? seedKey = null)
-    {// Returns the log of the command.
+    private Task<string> Execute(CancellationToken cancellationToken, SeedKey? seedKey = null, UdpProxy? runner = null)
+    {// Returns the log of the command. A runner behind a proxy has no container, so no ping precedes the connection.
         var command = ActivatorUtilities.CreateInstance<RestartRemoteContainerSubcommand>(this.fixture.ServiceProvider, this.fixture.Client);
         command.WaitInterval = TimeSpan.Zero;
         command.PingInterval = TimeSpan.FromMilliseconds(1);
         var options = new RestartRemoteContainerOptions()
         {
-            RunnerNode = this.fixture.ServerNode.ToString(),
+            RunnerNode = (runner is null ? this.fixture.ServerNode : new(new NetAddress(IPAddress.Loopback, (ushort)runner.Port), this.fixture.ServerNode.PublicKey)).ToString(),
             RemotePrivault = (seedKey ?? SeedKey).UnsafeToString(),
-            ContainerPort = (ushort)this.container.Port,
+            ContainerPort = runner is null ? (ushort)this.container.Port : (ushort)0,
         };
 
         return this.fixture.ReadLog(() => command.Execute(options, [], cancellationToken).WaitAsync(TimeSpan.FromSeconds(20), TestContext.Current.CancellationToken));

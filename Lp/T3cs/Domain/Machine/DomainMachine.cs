@@ -1,6 +1,7 @@
 ﻿// Copyright (c) All contributors. All rights reserved. Licensed under the MIT license.
 
 using System.Diagnostics.CodeAnalysis;
+using Lp.Logging;
 
 namespace Lp.T3cs.Domain;
 
@@ -8,6 +9,7 @@ namespace Lp.T3cs.Domain;
 public partial class DomainMachine : Machine<ulong>
 {
     private readonly ILogger logger;
+    private readonly ModestLogger modestLogger;
     private readonly NetUnit netUnit;
     private readonly DomainControl domainControl;
     private DomainData? domainData;
@@ -17,6 +19,7 @@ public partial class DomainMachine : Machine<ulong>
     public DomainMachine(ILogger<DomainMachine> logger, NetUnit netUnit, DomainControl domainControl)
     {
         this.logger = logger;
+        this.modestLogger = new(this.logger);
         this.netUnit = netUnit;
         this.domainControl = domainControl;
 
@@ -60,7 +63,7 @@ public partial class DomainMachine : Machine<ulong>
         }
         catch (IOException e)
         {// The credit cannot be read at the moment. An exception that leaves this method would terminate the machine, so try again at the next run.
-            this.logger.GetWriter(LogLevel.Error)?.Write(Hashed.Error.Unexpected, e);
+            this.modestLogger.Interval(TimeSpan.FromMinutes(1), Hashed.Error.Unexpected, LogLevel.Error)?.Write(Hashed.Error.Unexpected, e);
         }
 
         this.TimeUntilRun = TimeSpan.FromSeconds(5);
