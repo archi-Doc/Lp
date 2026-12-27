@@ -4,6 +4,10 @@ using Netsphere.Crypto;
 
 namespace Lp.T3cs;
 
+/// <summary>
+/// The definition of a message: its name, title and content, in addition to its source and originator. Not used yet.<br/>
+/// The accessors cut a text that is too long. Deserialization does not, but <see cref="Validate"/> rejects it.
+/// </summary>
 [TinyhandObject]
 public partial record class MessageIdentity : Identity
 {

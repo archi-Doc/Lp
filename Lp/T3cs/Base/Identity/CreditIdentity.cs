@@ -4,6 +4,10 @@ using Netsphere.Crypto;
 
 namespace Lp.T3cs;
 
+/// <summary>
+/// The definition of a credit: its source, originator and mergers.<br/>
+/// The identifier of the <see cref="Credit"/> is the hash of this definition, so every change defines another credit.
+/// </summary>
 [TinyhandObject(AddAlternateKey = true)]
 public partial record class CreditIdentity : Identity
 {
