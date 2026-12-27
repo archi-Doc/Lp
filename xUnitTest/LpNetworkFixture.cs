@@ -7,6 +7,7 @@ using Lp;
 using Lp.Data;
 using Lp.Net;
 using Lp.NetServices;
+using Lp.T3cs;
 using Microsoft.Extensions.DependencyInjection;
 using Netsphere;
 using Netsphere.Crypto;
@@ -37,6 +38,11 @@ public sealed class LpNetworkFixture : LpFixture
     public NetNode ServerNode { get; private set; } = new();
 
     /// <summary>
+    /// Gets the address of the client, which has both an IPv4 and an IPv6 address.
+    /// </summary>
+    public NetNode ClientNode { get; private set; } = new();
+
+    /// <summary>
     /// Gets the output of the remote console on the client.
     /// </summary>
     internal ScriptedUserInterfaceService ClientUserInterface { get; } = new();
@@ -59,6 +65,8 @@ public sealed class LpNetworkFixture : LpFixture
             context.ClearLogOutputResolvers();
             context.AddSingleton<ExecutionStack>();
             context.AddSingleton<LpSettings>();
+            context.AddSingleton<LpBase>(); // For IBasalService
+            context.AddSingleton<Credentials>();
             context.Services.AddSingleton<IUserInterfaceService>(this.ClientUserInterface);
         }).Build();
         this.ClientContext = this.clientProduct.Context;
@@ -75,7 +83,9 @@ public sealed class LpNetworkFixture : LpFixture
         await this.Context.SendStartAsync();
         this.ServerNode = new(new NetAddress(IPAddress.Loopback, (ushort)netUnit.NetTerminal.Port), netUnit.NetTerminal.NodePublicKey);
 
-        await this.clientProduct.Run(new() { NodeName = "Client", }, false);
+        this.ClientContext.ServiceProvider.GetRequiredService<NetUnit>().Services.EnableNetService<IBasalService>();
+        await this.clientProduct.Run(new() { NodeName = "Client", EnableServer = true, }, false);
+        this.ClientNode = new(new NetAddress(IPAddress.Loopback, IPAddress.IPv6Loopback, (ushort)this.Client.Port), this.Client.NodePublicKey);
     }
 
     public override async ValueTask DisposeAsync()

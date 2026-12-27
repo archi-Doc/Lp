@@ -40,6 +40,4 @@ The question is described in [SPEC.md](SPEC.md); this table only records the eff
 
 # Ready
 
-| ID | Issue |
-| --- | --- |
-| B28 | Not tested: `DomainServiceAgent`, `DomainRadiant`, and the node exchange of `NodeControlMachine`. The latter only accepts nodes with both an IPv4 and an IPv6 address, which the loopback client of `LpNetworkFixture` does not have. |
+None.
