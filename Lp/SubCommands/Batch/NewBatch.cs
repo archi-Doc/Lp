@@ -10,9 +10,10 @@ public partial class Batch
     [SimpleCommand("new-batch")]
     public class NewBatch : ISimpleCommand<Options>
     {
-        public NewBatch(ILogger<Options> logger, VaultControl vaultControl)
+        public NewBatch(ILogger<Options> logger, IUserInterfaceService userInterfaceService, VaultControl vaultControl)
         {
             this.logger = logger;
+            this.userInterfaceService = userInterfaceService;
             this.vaultControl = vaultControl;
         }
 
@@ -29,7 +30,7 @@ public partial class Batch
             if (this.vaultControl.Root.TryAdd(name, commands, out _))
             {
                 this.logger.GetWriter()?.Write(Hashed.CommandGroup.Created, options.Name);
-                ShowCommands(commands, this.logger);
+                ShowCommands(commands, this.userInterfaceService);
             }
             else
             {
@@ -38,6 +39,7 @@ public partial class Batch
         }
 
         private readonly ILogger logger;
+        private readonly IUserInterfaceService userInterfaceService;
         private readonly VaultControl vaultControl;
     }
 }

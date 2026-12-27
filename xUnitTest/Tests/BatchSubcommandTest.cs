@@ -4,6 +4,7 @@ using Lp;
 using Lp.Services;
 using Lp.Subcommands;
 using Microsoft.Extensions.DependencyInjection;
+using Netsphere.Crypto;
 using Xunit;
 using xUnitTest.Lp;
 
@@ -44,6 +45,32 @@ public class BatchSubcommandTest : IClassFixture<LpFixture>
         var name = Guid.NewGuid().ToString("N");
         await this.Subcommand($"{subcommand} {name} \"new-vault a -kind string -plaintext \\\"x \\'y\\'\\\" C:\\Temp\"");
         Assert.Equal(["new-vault a -kind string -plaintext \"x 'y'\" C:\\Temp",], this.GetCommands(name));
+    }
+
+    [Fact]
+    public async Task TheCommandsAreNotLogged()
+    {// A command can contain a secret, and the log file is not encrypted.
+        var name = Guid.NewGuid().ToString("N");
+        var secret = SeedKey.NewSignature().UnsafeToString();
+        await this.Subcommand($"new-batch {name} \"get-seed -code {secret}\"");
+        Assert.DoesNotContain(secret, await this.fixture.ReadLog());
+        await this.Subcommand($"change-batch {name} \"get-seed -code {secret}\"");
+        Assert.DoesNotContain(secret, await this.fixture.ReadLog());
+        await this.Subcommand($"show-batch {name}");
+        Assert.DoesNotContain(secret, await this.fixture.ReadLog());
+        Assert.Equal([$"get-seed -code {secret}",], this.GetCommands(name));
+    }
+
+    [Fact]
+    public async Task TheCommandsAreShown()
+    {
+        var options = new Batch.Options() { Name = Guid.NewGuid().ToString("N"), Command = "mics\nlist-vault", };
+        var ui = new ScriptedUserInterfaceService();
+        var token = TestContext.Current.CancellationToken;
+        await ActivatorUtilities.CreateInstance<Batch.NewBatch>(this.fixture.ServiceProvider, ui).Execute(options, [], token);
+        await ActivatorUtilities.CreateInstance<Batch.ChangeBatch>(this.fixture.ServiceProvider, ui).Execute(options, [], token);
+        await ActivatorUtilities.CreateInstance<Batch.ShowBatch>(this.fixture.ServiceProvider, ui).Execute(new() { Name = options.Name, }, [], token);
+        Assert.Equal(["mics", "list-vault", "mics", "list-vault", "mics", "list-vault",], ui.Lines);
     }
 
     private Task Subcommand(string subcommand)

@@ -10,9 +10,10 @@ public partial class Batch
     [SimpleCommand("show-batch")]
     public class ShowBatch : ISimpleCommand<ExecuteOptions>
     {
-        public ShowBatch(ILogger<ShowBatch> logger, VaultControl vaultControl)
+        public ShowBatch(ILogger<ShowBatch> logger, IUserInterfaceService userInterfaceService, VaultControl vaultControl)
         {
             this.logger = logger;
+            this.userInterfaceService = userInterfaceService;
             this.vaultControl = vaultControl;
         }
 
@@ -25,10 +26,11 @@ public partial class Batch
                 return;
             }
 
-            ShowCommands(commands, this.logger);
+            ShowCommands(commands, this.userInterfaceService);
         }
 
         private readonly ILogger logger;
+        private readonly IUserInterfaceService userInterfaceService;
         private readonly VaultControl vaultControl;
     }
 }

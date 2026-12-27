@@ -44,6 +44,19 @@ public partial class Batch
     }
 
     /// <summary>
+    /// Shows the commands to the user only: they can contain secrets, and a logger also writes to the log file.
+    /// </summary>
+    /// <param name="commands">The commands.</param>
+    /// <param name="userInterfaceService">The user interface.</param>
+    internal static void ShowCommands(string[] commands, IUserInterfaceService userInterfaceService)
+    {
+        foreach (var x in commands)
+        {
+            userInterfaceService.WriteLine(x);
+        }
+    }
+
+    /// <summary>
     /// Splits the option <see cref="Options.Command"/> into commands, one for each line that is not blank.
     /// </summary>
     /// <param name="text">The text as it was entered (<see cref="ArgumentProcessing.AsIs"/>, since the parser would otherwise join the lines). Escaped quotes are unescaped here.</param>
