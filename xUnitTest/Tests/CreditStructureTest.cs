@@ -3,6 +3,7 @@
 using Arc;
 using Lp;
 using Lp.T3cs;
+using Netsphere;
 using Netsphere.Crypto;
 using Tinyhand;
 using Xunit;
@@ -157,6 +158,43 @@ public class CreditStructureTest
         Assert.True(identity.Validate());
         Assert.NotNull(identity.ToCredit());
         Assert.Null(new CreditIdentity(default, key, []).ToCredit());
+    }
+
+    [Fact]
+    public void CreditIdentitiesAreComparedByContent()
+    {
+        var key1 = SeedKey.NewSignature().GetSignaturePublicKey();
+        var key2 = SeedKey.NewSignature().GetSignaturePublicKey();
+        var identity = new CreditIdentity(LpConstants.LpIdentifier, key1, [key1, key2]);
+
+        foreach (var x in new[]
+        {
+            new CreditIdentity(LpConstants.LpIdentifier, key1, [key1, key2]),
+            TinyhandSerializer.CloneObject(identity)!,
+            TinyhandSerializer.Deserialize<CreditIdentity>(TinyhandSerializer.Serialize(identity))!,
+        })
+        {
+            Assert.True(identity == x);
+            Assert.True(identity.Equals(x));
+            Assert.True(((Identity)identity).Equals(x));
+            Assert.True(identity.Equals((object)x));
+            Assert.Equal(identity.GetHashCode(), x.GetHashCode());
+            Assert.Equal(identity.GetIdentifier(), x.GetIdentifier());
+        }
+
+        foreach (var x in new[]
+        {
+            new CreditIdentity(default, key1, [key1, key2]),
+            new CreditIdentity(LpConstants.LpIdentifier, key2, [key1, key2]),
+            new CreditIdentity(LpConstants.LpIdentifier, key1, [key2, key1]),
+            new CreditIdentity(LpConstants.LpIdentifier, key1, [key1]),
+            new CreditIdentity(LpConstants.LpIdentifier, key1, []),
+        })
+        {
+            Assert.True(identity != x);
+            Assert.False(identity.Equals((object)x));
+            Assert.NotEqual(identity.GetIdentifier(), x.GetIdentifier());
+        }
     }
 
     [Fact]

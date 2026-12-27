@@ -51,6 +51,22 @@ public partial record class CreditIdentity : Identity
         return true;
     }
 
+    public virtual bool Equals(CreditIdentity? other)
+        => base.Equals(other) &&
+        this.Mergers.AsSpan().SequenceEqual(other.Mergers); // The generated equality would compare the array by reference.
+
+    public override int GetHashCode()
+    {
+        var hash = default(HashCode);
+        hash.Add(base.GetHashCode());
+        foreach (var x in this.Mergers.AsSpan())
+        {
+            hash.Add(x);
+        }
+
+        return hash.ToHashCode();
+    }
+
     public override string ToString()
         => this.ToString(null);
 
