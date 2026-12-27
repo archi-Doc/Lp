@@ -223,13 +223,14 @@ public sealed class ProductRunTest : IDisposable
         });
 
         var run = this.Run(product);
+        var numberOfRuns = WaitingCommand.NumberOfRuns;
         console.EnterLine("failing-command");
         await Polling.WaitFor(() => console.Output.Contains("The reason of the failure"));
 
         for (var i = 1; i <= 2; i++)
         {
             console.EnterLine("waiting-command");
-            await Polling.WaitFor(() => WaitingCommand.NumberOfRuns == i);
+            await Polling.WaitFor(() => WaitingCommand.NumberOfRuns == numberOfRuns + i);
             foreach (var (key, control) in new[] { (ConsoleKey.W, true), (ConsoleKey.Q, false), })
             {
                 var keyInfo = new ConsoleKeyInfo(default, key, false, false, control);
@@ -245,6 +246,27 @@ public sealed class ProductRunTest : IDisposable
         await run;
         Assert.EndsWith("Terminated", this.ReadLog().TrimEnd());
         Assert.DoesNotContain(nameof(OperationCanceledException), console.Output);
+    }
+
+    [Fact]
+    public async Task ATerminatedApplicationDoesNotExecuteTheNextCommand()
+    {
+        this.DisableNtp();
+        this.options = this.options with { Lifespan = 0, };
+        await using var console = new TestConsole();
+        var product = this.Build(context =>
+        {
+            context.Services.AddSingleton<SimpleConsole>(console.Console);
+            context.AddSubcommand(typeof(WaitingCommand));
+        });
+
+        var run = this.Run(product);
+        var numberOfRuns = WaitingCommand.NumberOfRuns;
+        console.EnterLine("waiting-command", "unknown-command", "exit");
+        await Polling.WaitFor(() => WaitingCommand.NumberOfRuns == numberOfRuns + 1);
+        await product.Context.ServiceProvider.GetRequiredService<ExecutionStack>().TerminateSession(() => run.IsCompleted);
+        await run;
+        Assert.DoesNotContain("Invalid subcommand.", console.Output);
     }
 
     [Fact]

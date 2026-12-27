@@ -104,6 +104,17 @@ public sealed class RemoteSubcommandTest : IClassFixture<LpNetworkFixture>, IDis
     }
 
     [Fact]
+    public async Task ATerminatedSessionDoesNotExecuteTheNextCommand()
+    {
+        this.Enter("freeze 1000", "freeze 0", "exit");
+        var task = this.Execute(this.fixture.ServerNode);
+        await Polling.WaitFor(() => this.ui.Lines.Contains("[Server] Freeze for 1000 seconds"));
+        await this.stack.TerminateSession(() => this.ui.Lines.Contains(HashedString.Get(Hashed.Dialog.Exit)));
+        await task;
+        Assert.DoesNotContain("[Server] Freeze completed", this.ui.Lines);
+    }
+
+    [Fact]
     public async Task ACommandThatCannotBeSentCanBeCanceled()
     {
         using var proxy = new UdpProxy(this.fixture.ServerNode.Address.Port);

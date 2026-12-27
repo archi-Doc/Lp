@@ -173,10 +173,12 @@ public class RemoteSubcommand : ISimpleCommand<RemoteSubcommand.Options>
                     }
 
                     this.logger.GetWriter()?.Write(result.Text);
+                    var canceled = false;
                     using (var executionGroup2 = this.executionStack.PushNew(executionGroup, (x, signal) =>
                     {
                         if (signal == ExecutionSignal.Cancel)
                         {
+                            canceled = true;
                             senderService.Cancel(x.Id);
                             x.RequestTermination(); // Perform cancellation in advance in case the network is disconnected.
                             this.userInterfaceService.WriteLineError(Hashed.Dialog.Canceled);
@@ -208,6 +210,11 @@ public class RemoteSubcommand : ISimpleCommand<RemoteSubcommand.Options>
                         finally
                         {
                             // executionGroup2.RequestTermination();
+                        }
+
+                        if (executionGroup2.IsTerminated && !canceled)
+                        {// The session is being terminated. A command is terminated before its session, so CanContinue may still be true.
+                            break;
                         }
                     }
                 }

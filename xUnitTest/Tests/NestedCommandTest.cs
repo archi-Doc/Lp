@@ -57,6 +57,13 @@ public sealed class NestedCommandTest : IDisposable
     }
 
     [Fact]
+    public async Task ATerminatedSessionDoesNotExecuteTheNextCommand()
+    {
+        await this.Run(() => _ = this.stack.TerminateSession(() => this.ui.Lines.Contains(HashedString.Get(Hashed.Dialog.Exit))));
+        Assert.DoesNotContain(PrintCommand.Text, this.ui.Lines);
+    }
+
+    [Fact]
     public async Task AMistakeOrAFailureIsShownAndDoesNotEndTheApplication()
     {
         await this.Run([string.Empty, "unknown", "print", "fail"], () => true, () => { });

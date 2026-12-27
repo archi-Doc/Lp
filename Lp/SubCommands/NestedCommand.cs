@@ -76,10 +76,12 @@ public class NestedCommand<TCommand>
                 {
                     if (this.SimpleParser.Parse(result.Text))
                     {
+                        var canceled = false;
                         using (var executionContext2 = this.executionStack.PushNew(executionContext, (x, signal) =>
                         {
                             if (signal == ExecutionSignal.Cancel)
                             {
+                                canceled = true;
                                 x.RequestTermination();
                                 this.userInterfaceService.WriteLineError(Hashed.Dialog.Canceled);
                             }
@@ -90,7 +92,12 @@ public class NestedCommand<TCommand>
                                 await this.SimpleParser.Execute(executionContext2.Token);
                             }
                             catch (OperationCanceledException) when (executionContext2.IsTerminated)
-                            {// Canceled by the user
+                            {// Canceled by the user, or terminated
+                            }
+
+                            if (executionContext2.IsTerminated && !canceled)
+                            {// The session is being terminated. A command is terminated before its session, so CanContinue may still be true.
+                                break;
                             }
                         }
                     }

@@ -995,10 +995,12 @@ public class LpUnit
                 }
                 else
                 {// Subcommand
+                    var canceled = false;
                     using (var context2 = this.ExecutionStack.PushNew(executionCore, (x, signal) =>
                     {
                         if (signal == ExecutionSignal.Cancel)
                         {
+                            canceled = true;
                             x.RequestTermination();
                             this.UserInterfaceService.WriteLineError("Canceled");
                         }
@@ -1009,11 +1011,16 @@ public class LpUnit
                             await this.Subcommand(inputResult.Text, context2.CancellationToken);
                         }
                         catch (OperationCanceledException) when (context2.IsTerminated)
-                        {// Canceled by the user
+                        {// Canceled by the user, or terminated
                         }
                         catch (Exception e)
                         {
                             this.UserInterfaceService.WriteLine(e.ToString());
+                        }
+
+                        if (context2.IsTerminated && !canceled)
+                        {// The application is being terminated. A command is terminated before the console, so IsTerminated of the console may still be false.
+                            return;
                         }
                     }
                 }
