@@ -109,6 +109,12 @@ public class LpService
         }
 
         var connection = await this.NetTerminal.Connect(netNode).ConfigureAwait(false);
+        if (cancellationToken.IsCancellationRequested)
+        {// Canceled while connecting. Do not send a token of the owner.
+            connection?.Dispose();
+            return new(NetResult.Canceled);
+        }
+
         if (connection is null)
         {
             this.userInterfaceService.WriteLine($"Could not connect to {netNode.ToString()}");

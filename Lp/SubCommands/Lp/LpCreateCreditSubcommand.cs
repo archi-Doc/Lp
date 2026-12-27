@@ -50,7 +50,7 @@ public class LpCreateCreditSubcommand : ISimpleCommand<LpCreateCreditOptions>
             return;
         }
 
-        using (var connectionAndService = await this.lpService.ConnectAndAuthenticate<IMergerService>(r.Credit, r.SeedKey, default))
+        using (var connectionAndService = await this.lpService.ConnectAndAuthenticate<IMergerService>(r.Credit, r.SeedKey, cancellationToken))
         {
             if (connectionAndService.IsFailure)
             {

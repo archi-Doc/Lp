@@ -5,6 +5,7 @@ using System.Net.Sockets;
 using CrystalData;
 using Lp;
 using Lp.Net;
+using Lp.Services;
 using Lp.Subcommands;
 using Lp.Subcommands.MergerClient;
 using Lp.T3cs;
@@ -71,6 +72,19 @@ public sealed class NetSubcommandTest : IClassFixture<LpNetworkFixture>, IDispos
     }
 
     [Fact]
+    public async Task ACanceledConnectionToAMergerIsNotAFailure()
+    {
+        var ui = new ScriptedUserInterfaceService();
+        var seedKey = SeedKey.NewSignature();
+        var credentialEvidence = new CredentialEvidence(new(seedKey.GetSignaturePublicKey(), CredentialKind.Merger, new MergerState() { NetNode = this.silentNode, }));
+        var lpService = ActivatorUtilities.CreateInstance<LpService>(this.fixture.ServiceProvider, ui);
+        using var source = new CancellationTokenSource();
+        using var result = await Cancel(lpService.ConnectAndAuthenticate<IMergerService>(credentialEvidence, seedKey, default, source.Token), source);
+        Assert.Equal(NetResult.Canceled, result.Result);
+        Assert.Empty(ui.Lines);
+    }
+
+    [Fact]
     public async Task AFailedRequestForTheNodeInformationIsReported()
     {
         var ui = new ScriptedUserInterfaceService();
@@ -126,8 +140,9 @@ public sealed class NetSubcommandTest : IClassFixture<LpNetworkFixture>, IDispos
         Assert.DoesNotContain(UnsafeName, log);
     }
 
-    private static Task Cancel(Task task, CancellationTokenSource source)
-    {// The command has returned the task, so it is waiting for the response.
+    private static TTask Cancel<TTask>(TTask task, CancellationTokenSource source)
+        where TTask : Task
+    {// The method has returned the task, so it is waiting for the response.
         source.Cancel();
         return task;
     }
