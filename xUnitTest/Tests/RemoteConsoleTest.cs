@@ -40,6 +40,17 @@ public class RemoteConsoleTest : IClassFixture<LpNetworkFixture>
     }
 
     [Fact]
+    public async Task TheStateOfTheNodesIsSentToTheClient()
+    {// The logger of the machine would write only to the log and the console of the server.
+        var (connection, sender, receiver, _) = await this.Connect(this.fixture.RemoteSeedKey, CommandTimeout);
+        using (connection)
+        {
+            await this.Run(sender, receiver, "show-nodecontrol-state");
+            await this.WaitForLine(x => x.Contains("[Server] Lifeline Online/Offline: "));
+        }
+    }
+
+    [Fact]
     public async Task AnExceptionOfACommandIsReportedToTheClient()
     {
         var (connection, sender, receiver, _) = await this.Connect(this.fixture.RemoteSeedKey, CommandTimeout);

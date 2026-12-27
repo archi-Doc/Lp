@@ -8,17 +8,20 @@ namespace Lp.Subcommands;
 [SimpleCommand("show-nodecontrol-state")]
 public class ShowNodeControlStateSubcommand : ISimpleCommand
 {
-    public ShowNodeControlStateSubcommand(IUserInterfaceService userInterfaceService, BigMachine bigMachine)
+    public ShowNodeControlStateSubcommand(IUserInterfaceService userInterfaceService, NetStats netStats)
     {
         this.userInterfaceService = userInterfaceService;
-        this.bigMachine = bigMachine;
+        this.netStats = netStats;
     }
 
     public async Task Execute(string[] args, CancellationToken cancellationToken)
     {
-        await this.bigMachine.NodeControlMachine.GetOrCreate().Command.ShowStatus(true);
+        // One message, because the lines of a remote console can arrive in another order.
+        var nodeControl = this.netStats.NodeControl;
+        this.userInterfaceService.WriteLine($"{this.netStats.GetOwnNodeType().ToString()}: {this.netStats.GetOwnNetNode().ToString()}{Environment.NewLine}Lifeline Online/Offline: {nodeControl.CountLinfelineOnline}/{nodeControl.CountLinfelineOffline}, Active: {nodeControl.CountActive}");
+        nodeControl.ShowNodes(); // Written to the console of this node, even if the user is remote.
     }
 
     private readonly IUserInterfaceService userInterfaceService;
-    private readonly BigMachine bigMachine;
+    private readonly NetStats netStats;
 }
