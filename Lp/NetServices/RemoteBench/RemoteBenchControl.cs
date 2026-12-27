@@ -10,6 +10,11 @@ namespace Lp.NetServices;
 
 public class RemoteBenchControl
 {
+    /// <summary>
+    /// Gets or sets the interval of the check whether every runner has reported its record.
+    /// </summary>
+    internal TimeSpan CheckInterval { get; set; } = TimeSpan.FromSeconds(1);
+
     public RemoteBenchControl(IServiceProvider serviceProvider, ILogger<RemoteBenchControl> logger, NetTerminal netTerminal)
     {
         this.logger = logger;
@@ -92,7 +97,7 @@ public class RemoteBenchControl
             }
 
             var sw = Stopwatch.StartNew();
-            while (await Task.TryDelay(1_000, cancellationToken))
+            while (await Task.TryDelay(this.CheckInterval, cancellationToken))
             {
                 lock (this.syncObject)
                 {

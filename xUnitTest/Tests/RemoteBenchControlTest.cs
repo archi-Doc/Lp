@@ -25,6 +25,7 @@ public class RemoteBenchControlTest : IClassFixture<LpNetworkFixture>
     {
         this.fixture = fixture;
         this.control = fixture.ServiceProvider.GetRequiredService<RemoteBenchControl>();
+        this.control.CheckInterval = TimeSpan.FromMilliseconds(10);
     }
 
     [Fact]
@@ -73,15 +74,28 @@ public class RemoteBenchControlTest : IClassFixture<LpNetworkFixture>
     [Fact]
     public async Task ARecordOfACanceledRunIsIgnored()
     {
-        using var connection = await this.Register();
-        await this.Run(new() { Total = TestBenchRunner.NoReport, }, () => this.WaitForLog("Start: "));
+        var options = new RemoteBenchOptions() { Total = TestBenchRunner.NoReport, };
+        using var connection1 = await this.Register();
+        await this.Run(options, () => this.WaitForLog("Start: "));
 
-        this.position = (await this.fixture.ReadLog()).Length;
-        var task = this.control.Start(new(), TestContext.Current.CancellationToken); // No runner
-        Assert.NotNull(task);
-        await connection.GetService<IRemoteBenchHost>().Report(new() { SuccessCount = 1, });
-        await task.WaitAsync(Timeout, TestContext.Current.CancellationToken);
-        Assert.Contains("No record", await this.ReadLog());
+        using var connection2 = await this.Register();
+        var log = await this.Run(options, async () =>
+        {
+            await this.WaitForLog("Start: ");
+            await connection1.GetService<IRemoteBenchHost>().Report(new() { SuccessCount = 1, });
+            await connection2.GetService<IRemoteBenchHost>().Report(new() { SuccessCount = 2, });
+            await this.WaitForLog("Success/Failure");
+        });
+
+        Assert.Contains("1 Records:", log);
+        Assert.Contains("Success/Failure 2/0", log);
+    }
+
+    [Fact]
+    public async Task ARunWithoutARunnerEnds()
+    {
+        var log = await this.Run(new(), () => this.WaitForLog("No record"));
+        Assert.DoesNotContain("Records:", log);
     }
 
     [Fact]
