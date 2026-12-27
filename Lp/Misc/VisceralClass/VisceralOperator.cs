@@ -55,7 +55,7 @@ internal class VisceralOperator<T>
 
     public string[] GetNames() => this.nameToItem.Keys.ToArray();
 
-    public bool TrySet<TValue>(T instance, string name, object? value)
+    public bool TrySet<TValue>(object? instance, string name, object? value)
     {
         if (!this.nameToItem.TryGetValue(name, out var item))
         {
@@ -82,7 +82,7 @@ internal class VisceralOperator<T>
         return false;
     }
 
-    public bool TryGet(T instance, string name, out object? value)
+    public bool TryGet(object? instance, string name, out object? value)
     {
         if (!this.nameToItem.TryGetValue(name, out var item))
         {

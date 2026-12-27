@@ -28,6 +28,27 @@ public class VisceralClassTest
         Assert.Contains("p", operation.GetNames());
     }
 
+    [Fact]
+    public void AStructureKeepsTheWrittenValues()
+    {
+        var operation = VisceralClass.TryGet(new TargetStruct() { Field = 1, })!;
+        foreach (var x in new[] { "Field", "Property", })
+        {
+            Assert.True(operation.TrySet(x, 5));
+            Assert.True(operation.TryGet<int>(x, out var value));
+            Assert.Equal(5, value);
+        }
+    }
+
+    private struct TargetStruct
+    {
+#pragma warning disable SA1401 // Fields should be private
+        public int Field;
+#pragma warning restore SA1401 // Fields should be private
+
+        public int Property { get; set; }
+    }
+
     private sealed class Target
     {
 #pragma warning disable SA1401 // Fields should be private
