@@ -6,6 +6,7 @@ global using Arc;
 global using Arc.Threading;
 global using Arc.Unit;
 global using Lp;
+using System.Runtime.InteropServices;
 using Lp.Data;
 using Microsoft.Extensions.DependencyInjection;
 using SimpleCommandLine;
@@ -61,6 +62,10 @@ public class Program
             // SimpleConsole.GetOrCreate().EnqueueKey(keyInfo);
         };
 
+        // Without a handler, these signals end the process at once ("docker stop", "systemctl stop", a closed terminal). On Windows, SIGHUP is the close of the window, which is handled above.
+        using var sigterm = PosixSignalRegistration.Create(PosixSignal.SIGTERM, OnSignal);
+        using var sighup = OperatingSystem.IsWindows() ? default : PosixSignalRegistration.Create(PosixSignal.SIGHUP, OnSignal);
+
         try
         {
             await Run(args);
@@ -68,6 +73,15 @@ public class Program
         finally
         {
             Completed.Set();
+        }
+    }
+
+    private static void OnSignal(PosixSignalContext context)
+    {
+        if (unit is not null)
+        {// Shut down in the usual order. While the unit is built, there is nothing to save, and the signal ends the process.
+            context.Cancel = true;
+            TerminateAndWait();
         }
     }
 
