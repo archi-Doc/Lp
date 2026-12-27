@@ -59,7 +59,14 @@ public partial class VaultControl
     /// If another process has saved the vault with other items in the meantime, its file is kept under another name, unless a file that was kept before holds the same items.
     /// </summary>
     /// <returns>A <see cref="Task"/> that completes when the changes made before the call have been written, or when the save has failed.</returns>
-    public async Task SaveAsync()
+    public Task SaveAsync()
+        => this.TrySaveAsync();
+
+    /// <summary>
+    /// Saves the vault in the same way as <see cref="SaveAsync"/>, for a caller that reports the success to the user.
+    /// </summary>
+    /// <returns><see langword="true"/> if the vault is saved; <see langword="false"/> if the save has failed, which is already logged.</returns>
+    internal async Task<bool> TrySaveAsync()
     {
         await this.saveSemaphore.WaitAsync().ConfigureAwait(false); // A save uses one temporary file.
         try
@@ -68,7 +75,7 @@ public partial class VaultControl
             {
                 if (await this.IsFileUnchanged().ConfigureAwait(false))
                 {
-                    return;
+                    return true;
                 }
 
                 data = this.Root.SerializeVault(); // The file is missing, or another process has saved the vault.
@@ -125,11 +132,14 @@ public partial class VaultControl
             {
                 this.userInterfaceService.WriteLineWarning(Hashed.Vault.OtherVersion, preservedPath);
             }
+
+            return true;
         }
         catch (Exception e)
         {
             this.Root.SetModifiedFlag(); // The changes are not in the file yet.
             this.logger.GetWriter(LogLevel.Error)?.Write(Hashed.Error.Save, this.path, e.Message);
+            return false;
         }
         finally
         {

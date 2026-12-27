@@ -1,12 +1,14 @@
 // Copyright (c) All contributors. All rights reserved. Licensed under the MIT license.
 
 using Arc.Threading;
+using Lp;
 using Lp.Services;
 using Lp.Subcommands;
 using Lp.Subcommands.AuthorityCommand;
 using Lp.Subcommands.VaultCommand;
 using Microsoft.Extensions.DependencyInjection;
 using Netsphere.Crypto;
+using Tinyhand;
 using Xunit;
 using xUnitTest.Lp;
 
@@ -86,6 +88,47 @@ public class VaultSavingTest : IClassFixture<LpFixture>
 
         bool IsAvailable(Vault vault, string password)
             => vault.TryGetVault(AuthorityControl.VaultPrefix + this.name, password, out var authorityVault, out _) && Authority.GetFromVault(authorityVault) is not null;
+    }
+
+    [Fact]
+    public async Task AChangeThatIsNotSavedIsNotReportedAsSuccessful()
+    {
+        var provider = this.fixture.ServiceProvider;
+        var cancellationToken = TestContext.Current.CancellationToken;
+        var ui = new ScriptedUserInterfaceService(string.Empty, "pass", "pass", "old", "new", "new") { AnswersYes = true, };
+        var vaultControl = provider.GetRequiredService<VaultControl>();
+        var lockDirectory = Directory.CreateDirectory(Path.Combine(this.fixture.DataDirectory, VaultControl.Filename + ".lock")); // Every save fails.
+        var retryInterval = vaultControl.RetryInterval;
+        vaultControl.RetryInterval = TimeSpan.FromMilliseconds(1);
+        vaultControl.Root.AddByteArray(this.name, [1]);
+        try
+        {
+            await Assert.MultipleAsync(
+                () => AssertFailure(Hashed.Dialog.Password.Changed, () => ActivatorUtilities.CreateInstance<ChangeVaultPasswordSubcommand>(provider, ui).Execute([], cancellationToken)),
+                () => AssertFailure(Hashed.Authority.Created, () => ActivatorUtilities.CreateInstance<NewAuthoritySubcommand>(provider, ui).Execute(new() { Name = this.name, Passphrase = "old", }, [], cancellationToken)),
+                () => AssertFailure(Hashed.Dialog.Password.Changed, () => ActivatorUtilities.CreateInstance<ChangeAuthorityPasswordSubcommand>(provider, ui).Execute(new() { AuthorityName = this.name, }, [], cancellationToken)),
+                () => AssertFailure(Hashed.Authority.Removed, () => ActivatorUtilities.CreateInstance<RemoveAuthoritySubcommand>(provider, ui).Execute(new() { AuthorityName = this.name, }, [], cancellationToken)),
+                () => AssertFailure(Hashed.CommandGroup.Created, () => ActivatorUtilities.CreateInstance<Batch.NewBatch>(provider, ui).Execute(new() { Name = this.name, Command = "mics", }, [], cancellationToken)),
+                () => AssertFailure(Hashed.CommandGroup.Set, () => ActivatorUtilities.CreateInstance<Batch.ChangeBatch>(provider, ui).Execute(new() { Name = this.name, Command = "mics", }, [], cancellationToken)),
+                () => AssertFailure(Hashed.CommandGroup.Removed, () => ActivatorUtilities.CreateInstance<Batch.RemoveBatch>(provider).Execute(new() { Name = this.name, }, [], cancellationToken)),
+                () => AssertFailure(Hashed.Vault.Removed, () => ActivatorUtilities.CreateInstance<RemoveVaultSubcommand>(provider, ui).Execute(new() { Name = this.name, }, [], cancellationToken)));
+        }
+        finally
+        {// The other tests expect no password.
+            vaultControl.Root.SetPassword(string.Empty);
+            vaultControl.RetryInterval = retryInterval;
+            lockDirectory.Delete();
+        }
+
+        async Task AssertFailure(ulong success, Func<Task> command)
+        {
+            var text = HashedString.Get(success).Split("{0}")[^1];
+            ui.Lines.Clear();
+            var log = await this.fixture.ReadLog(command);
+            Assert.Contains($"[ERR {nameof(VaultControl)}]", log);
+            Assert.DoesNotContain(text, log);
+            Assert.Empty(ui.Lines);
+        }
     }
 
     /// <summary>

@@ -40,8 +40,10 @@ public class RemoveAuthoritySubcommand : ISimpleCommand<AuthoritySubcommandNameO
 
         if (result)
         {// Success
-            await this.vaultControl.SaveAsync();
-            this.logger.GetWriter()?.Write(Hashed.Authority.Removed, options.AuthorityName);
+            if (await this.vaultControl.TrySaveAsync())
+            {
+                this.logger.GetWriter()?.Write(Hashed.Authority.Removed, options.AuthorityName);
+            }
         }
         else
         {// Failed
