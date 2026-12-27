@@ -119,6 +119,17 @@ public sealed class LpOptionsTest : IDisposable
         Assert.Equal((expected, 5000), (options.NodeName, options.Port));
     }
 
+    [Fact]
+    public async Task TheCommandLineReplacesOnlyItsOptionsOfTheOptionFile()
+    {
+        Directory.CreateDirectory(this.dataDirectory);
+        var path = Path.Combine(this.dataDirectory, "options.tinyhand");
+        await File.WriteAllTextAsync(path, "Port = 5000, NodeName = \"File\", ConfirmExit = true", TestContext.Current.CancellationToken);
+
+        var (options, _) = await this.Build($"-LoadOptions \"{path}\" -Port 6000");
+        Assert.Equal((6000, "File", true, path), (options.Port, options.NodeName, options.ConfirmExit, options.OptionsPath));
+    }
+
     private async Task<(LpOptions Options, string Output)> Build(string args)
     {
         var writer = new StringWriter();

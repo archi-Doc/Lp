@@ -4,8 +4,12 @@ using Arc;
 using Arc.Threading;
 using Arc.Unit;
 using BigMachines;
+using CrystalData;
+using CrystalData.UserInterface;
 using Lp;
 using Lp.Data;
+using Lp.Net;
+using Lp.NetServices;
 using Lp.Services;
 using Lp.T3cs;
 using Lp.T3cs.Domain;
@@ -13,6 +17,8 @@ using Microsoft.Extensions.DependencyInjection;
 using Netsphere;
 using Netsphere.Crypto;
 using Netsphere.Misc;
+using SimpleCommandLine;
+using SimplePrompt;
 using Tinyhand;
 using Xunit;
 using xUnitTest.Lp;
@@ -41,6 +47,48 @@ public sealed class ProductRunTest : IDisposable
     }
 
     [Theory]
+    [InlineData("")]
+    [InlineData("Merger", typeof(IMergerService), typeof(LpDogmaNetService))]
+    [InlineData("RelayMerger", typeof(IRelayMergerService), typeof(LpDogmaNetService))]
+    [InlineData("Remote", typeof(IRemoteUserInterfaceSender))]
+    [InlineData("Merger Remote", typeof(IMergerService), typeof(LpDogmaNetService), typeof(IRemoteUserInterfaceSender), typeof(IMergerAdministration))]
+    [InlineData("Test", typeof(IRemoteBenchHost))]
+    public async Task ANodeOffersOnlyTheServicesOfItsOptions(string options, params Type[] expected)
+    {
+        using var localAddresses = new LocalAddressScope(); // Restores the setting that the test features change.
+        this.options = this.options with
+        {
+            MergerCode = options.StartsWith("Merger") ? "my-merger" : string.Empty,
+            RelayMergerCode = options == "RelayMerger" ? "my-relay" : string.Empty,
+            RemotePublicKey = options.Contains("Remote") ? SeedKey.NewSignature().GetSignaturePublicKey().ToString() : string.Empty,
+            TestFeatures = options.Contains("Test"),
+        };
+
+        var context = await this.Prepare(new ScriptedUserInterfaceService());
+        var services = context.ServiceProvider.GetRequiredService<NetUnit>().Services;
+        var enabled = new List<Type>();
+        Add<IBasalService>();
+        Add<IMergerService>();
+        Add<IRelayMergerService>();
+        Add<LpDogmaNetService>();
+        Add<IMergerAdministration>();
+        Add<IRemoteUserInterfaceSender>();
+        Add<IRemoteUserInterfaceReceiver>();
+        Add<IRemoteBenchHost>();
+        Add<IDomainService>();
+        Assert.Equivalent(expected.Append(typeof(IBasalService)).Append(typeof(IDomainService)), enabled, true); // Every node has the last two.
+
+        void Add<TService>()
+            where TService : class, INetService
+        {
+            if (services.DisableService<TService>())
+            {
+                enabled.Add(typeof(TService));
+            }
+        }
+    }
+
+    [Theory]
     [InlineData(NetConstants.RemotePublicKeyName, true)]
     [InlineData(LpOptions.CertificateRelayPublicKeyName, true)]
     [InlineData(NetConstants.RemotePublicKeyName, false)]
@@ -64,6 +112,136 @@ public sealed class ProductRunTest : IDisposable
     {
         await this.Run(context => context.Services.AddSingleton<LpUnit>(x => throw new InvalidOperationException("The reason of the failure")));
         Assert.Contains("The reason of the failure", this.ReadLog());
+    }
+
+    [Fact]
+    public async Task TheApplicationDoesNotStartWithoutItsStoredData()
+    {
+        this.DisableNtp();
+        await this.Run(_ => { });
+        var path = Assert.Single(Directory.GetFiles(this.options.DataDirectory, LpSettings.Filename));
+        File.Delete(path);
+
+        VaultReaderUnit.Vault = default;
+        var query = new RefusingQuery();
+        await this.Run(context =>
+        {
+            context.Services.AddSingleton<ICrystalDataQuery>(query);
+            AddUnit<VaultReaderUnit>(context);
+        });
+
+        Assert.Equal(CrystalResult.NotFound, query.Result);
+        Assert.Contains(HashedString.Get(Hashed.Error.LoadData, CrystalResult.NotFound), this.ReadLog());
+        Assert.Null(VaultReaderUnit.Vault); // The units have not been loaded.
+        Assert.False(File.Exists(path)); // The data has not been replaced, so the user can still restore it.
+    }
+
+    [Fact]
+    public async Task ATerminationRequestDuringThePreparationEndsTheStartup()
+    {
+        VaultReaderUnit.Vault = default;
+        this.options = this.options with { MergerCode = "my-merger", };
+        var context = await this.Run(context =>
+        {
+            AddUnit<VaultReaderUnit>(context);
+            context.Services.AddSingleton<Merger>(x =>
+            {// Is needed by LpUnit, so the preparation has not started.
+                x.GetRequiredService<ExecutionRoot>().RequestTermination();
+                return ActivatorUtilities.CreateInstance<Merger>(x);
+            });
+        });
+
+        Assert.Null(VaultReaderUnit.Vault); // The units have not been loaded.
+        Assert.EndsWith("Aborted", this.ReadLog().TrimEnd());
+        Assert.True((await LoadVault(context)).Root.Contains("my-merger")); // The new key has been announced, so it is saved.
+    }
+
+    [Fact]
+    public async Task TheDataIsSavedAfterAFailureOfTheStart()
+    {
+        this.DisableNtp();
+        await this.Run(context => AddUnit<StartFailureUnit>(context));
+
+        Assert.True(StartFailureUnit.HasSaved);
+        var log = this.ReadLog();
+        Assert.Contains("The reason of the failure", log);
+        Assert.EndsWith("Aborted", log.TrimEnd());
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task TheUserConfirmsTheEndOfTheApplication(bool signal)
+    {// Either the command "exit" or Ctrl+C
+        this.DisableNtp();
+        this.options = this.options with { Lifespan = 0, ConfirmExit = true, };
+        await using var console = new TestConsole();
+        var product = this.Build(context => context.Services.AddSingleton<SimpleConsole>(console.Console));
+        var run = this.Run(product);
+
+        await Exit("n");
+        console.EnterLine("no-such-command"); // The application continues.
+        await Polling.WaitFor(() => console.Output.Contains("Invalid subcommand."));
+        Assert.False(product.Context.ExecutionRoot.IsTerminated);
+
+        await Exit("y");
+        await run;
+        Assert.EndsWith("Terminated", this.ReadLog().TrimEnd());
+
+        async Task Exit(string answer)
+        {
+            if (signal)
+            {
+                await Polling.WaitFor(() => console.Console.IsReadLineInProgress);
+                product.Context.ServiceProvider.GetRequiredService<ExecutionStack>().LastCore!.SendSignal(ExecutionSignal.Terminate);
+            }
+            else
+            {
+                console.EnterLine("EXIT");
+            }
+
+            var question = $"{HashedString.Get(Hashed.Dialog.ConfirmExit)} {ConsoleUserInterfaceService.YesOrNoSuffix}{answer}";
+            console.EnterLine(answer);
+            await Polling.WaitFor(() => console.Output.Contains(question));
+        }
+    }
+
+    [Fact]
+    public async Task ACommandThatFailsOrIsCanceledDoesNotEndTheApplication()
+    {
+        this.DisableNtp();
+        this.options = this.options with { Lifespan = 0, };
+        await using var console = new TestConsole();
+        var product = this.Build(context =>
+        {
+            context.Services.AddSingleton<SimpleConsole>(console.Console);
+            context.AddSubcommand(typeof(FailingCommand));
+            context.AddSubcommand(typeof(WaitingCommand));
+        });
+
+        var run = this.Run(product);
+        console.EnterLine("failing-command");
+        await Polling.WaitFor(() => console.Output.Contains("The reason of the failure"));
+
+        for (var i = 1; i <= 2; i++)
+        {
+            console.EnterLine("waiting-command");
+            await Polling.WaitFor(() => WaitingCommand.NumberOfRuns == i);
+            foreach (var (key, control) in new[] { (ConsoleKey.W, true), (ConsoleKey.Q, false), })
+            {
+                var keyInfo = new ConsoleKeyInfo(default, key, false, false, control);
+                Assert.Equal(KeyInputHookResult.NotHandled, console.Console.KeyInputHook!(ref keyInfo));
+            }
+
+            Assert.Equal(i, console.Output.Split("Canceled").Length);
+            console.Press(ConsoleKey.Q, true);
+            await Polling.WaitFor(() => console.Output.Split("Canceled").Length == i + 1);
+        }
+
+        console.EnterLine("exit");
+        await run;
+        Assert.EndsWith("Terminated", this.ReadLog().TrimEnd());
+        Assert.DoesNotContain(nameof(OperationCanceledException), console.Output);
     }
 
     [Theory]
@@ -287,6 +465,23 @@ public sealed class ProductRunTest : IDisposable
     }
 
     [Fact]
+    public async Task AMissingNodeKeyIsReportedAndCreatedAgain()
+    {
+        var message = HashedString.Get(Hashed.Vault.NoData, NetConstants.NodeSecretKeyName);
+        var ui = new ScriptedUserInterfaceService();
+        var vaultControl = await LoadVault(await this.Prepare(ui));
+        Assert.DoesNotContain(message, ui.Lines); // A new vault never has a key.
+        Assert.True(vaultControl.Root.Remove(NetConstants.NodeSecretKeyName));
+        await vaultControl.SaveAsync();
+
+        ui = new ScriptedUserInterfaceService();
+        var context = await this.Prepare(ui);
+        Assert.Contains(message, ui.Lines);
+        Assert.True((await LoadVault(context)).Root.TryGetObject<SeedKey>(NetConstants.NodeSecretKeyName, out var nodeKey, out _));
+        Assert.Equal(context.ServiceProvider.GetRequiredService<NetBase>().NodeSeedKey, nodeKey);
+    }
+
+    [Fact]
     public async Task AnUnreadableNodeKeyIsNotReplaced()
     {
         this.DisableNtp();
@@ -432,6 +627,67 @@ public sealed class ProductRunTest : IDisposable
 
         async Task IUnitPreparable.PrepareAsync(UnitContext unitContext, CancellationToken cancellationToken)
             => throw new PanicException();
+    }
+
+    [SimpleCommand("failing-command")]
+    private class FailingCommand : ISimpleCommand
+    {
+        async Task ISimpleCommand.Execute(string[] args, CancellationToken cancellationToken)
+            => throw new InvalidOperationException("The reason of the failure");
+    }
+
+    [SimpleCommand("waiting-command")]
+    private class WaitingCommand : ISimpleCommand
+    {// Runs until it is canceled.
+        public static int NumberOfRuns { get; private set; }
+
+        async Task ISimpleCommand.Execute(string[] args, CancellationToken cancellationToken)
+        {
+            NumberOfRuns++;
+            await Task.Delay(System.Threading.Timeout.Infinite, cancellationToken);
+        }
+    }
+
+    private class RefusingQuery : ICrystalDataQuery
+    {// The user refuses to continue without the data.
+        public CrystalResult? Result { get; private set; }
+
+        async Task<AbortOrContinue> ICrystalDataQuery.FailedToLoad(FileConfiguration configuration, CrystalResult result)
+        {
+            this.Result = result;
+            return AbortOrContinue.Abort;
+        }
+
+        async Task<YesOrNo> ICrystalDataQuery.LoadBackup(string path)
+            => YesOrNo.No;
+    }
+
+    private class StartFailureUnit : UnitBase, IUnitExecutable, IUnitPersistable
+    {
+        public StartFailureUnit(UnitContext context)
+            : base(context)
+        {
+        }
+
+        public static bool HasSaved { get; private set; }
+
+        async Task IUnitExecutable.StartAsync(UnitContext unitContext, CancellationToken cancellationToken)
+            => throw new InvalidOperationException("The reason of the failure");
+
+        async Task IUnitExecutable.StopAsync(UnitContext unitContext, CancellationToken cancellationToken)
+        {
+        }
+
+        async Task IUnitExecutable.TerminateAsync(UnitContext unitContext, CancellationToken cancellationToken)
+        {
+        }
+
+        async Task IUnitPersistable.LoadAsync(UnitContext unitContext, CancellationToken cancellationToken)
+        {
+        }
+
+        async Task IUnitPersistable.SaveAsync(UnitContext unitContext, CancellationToken cancellationToken)
+            => HasSaved = true;
     }
 
     private class AuthorityUnit : UnitBase, IUnitPreparable
