@@ -29,38 +29,7 @@ public class RelayMerger : Merger
 
     public override void Initialize(CrystalControl crystalControl, SeedKey seedKey)
     {
-        var mergerStorage = new SimpleStorageConfiguration(new GlobalDirectoryConfiguration("RelayMerger/Storage"));
-
-        this.Configuration = crystalControl.CreateCrystal<MergerConfiguration>(new()
-        {
-            NumberOfHistoryFiles = 0,
-            FileConfiguration = new GlobalFileConfiguration(MergerConfiguration.RelayMergerFilename),
-            RequiredForLoading = true,
-        }).Data;
-
-        this.creditDataCrystal = crystalControl.CreateCrystal<FullCredit.GoshujinClass>(new()
-        {
-            SaveFormat = SaveFormat.Binary,
-            NumberOfHistoryFiles = 3,
-            FileConfiguration = new GlobalFileConfiguration("RelayMerger/Credits"),
-            StorageConfiguration = mergerStorage,
-        });
-
-        this.equityCreditCrystal = crystalControl.CreateCrystal<EquityCreditPoint.GoshujinClass>(new()
-        {
-            SaveFormat = SaveFormat.Binary,
-            NumberOfHistoryFiles = 3,
-            FileConfiguration = new GlobalFileConfiguration("RelayMerger/EquityCredits"),
-            StorageConfiguration = mergerStorage,
-        });
-
-        if (string.IsNullOrEmpty(this.Configuration.Name))
-        {
-            this.Configuration.Name = $"{this.netBase.NetOptions.NodeName}{NameSuffix}";
-        }
-
-        this.creditData = this.creditDataCrystal.Data;
-        this.equityCreditPoints = this.equityCreditCrystal.Data;
+        this.InitializeCredits(crystalControl, seedKey, "RelayMerger", MergerConfiguration.RelayMergerFilename, NameSuffix);
 
         this.relayStatusCrystal = crystalControl.CreateCrystal<RelayStatus.GoshujinClass>(new()
         {
@@ -70,9 +39,6 @@ public class RelayMerger : Merger
         });
 
         this.relayStatusData = this.relayStatusCrystal.Data;
-
-        this.seedKey = seedKey;
-        this.PublicKey = this.seedKey.GetSignaturePublicKey();
 
         this.Initialized = true;
     }
