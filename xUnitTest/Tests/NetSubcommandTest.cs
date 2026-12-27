@@ -3,6 +3,7 @@
 using System.Net;
 using System.Net.Sockets;
 using Lp;
+using Lp.Net;
 using Lp.Subcommands;
 using Microsoft.Extensions.DependencyInjection;
 using Netsphere;
@@ -40,6 +41,32 @@ public sealed class NetSubcommandTest : IClassFixture<LpNetworkFixture>, IDispos
         Assert.Contains("Could not parse: typo", log);
         Assert.DoesNotContain(HashedString.Get(Hashed.Error.NoOwnAddress), log); // Ends before it needs its own address.
     }
+
+    [Fact]
+    public async Task AFailedRequestForTheNodeInformationIsReported()
+    {
+        var ui = new ScriptedUserInterfaceService();
+        var log = await this.GetNodeInformation(this.silentNode, ui);
+        Assert.Contains($"[ERR GetNodeInformationSubcommand] {HashedString.Get(Hashed.Error.Connect, this.silentNode.ToString())}", log);
+
+        var node = new NetNode(new NetAddress(IPAddress.Loopback, (ushort)this.fixture.Client.Port), this.fixture.Client.NodePublicKey);
+        var services = this.fixture.ClientContext.ServiceProvider.GetRequiredService<NetUnit>().Services;
+        Assert.True(services.DisableService<IBasalService>());
+        try
+        {// The connection succeeds, but the request does not.
+            log = await this.GetNodeInformation(node, ui);
+        }
+        finally
+        {
+            services.EnableNetService<IBasalService>();
+        }
+
+        Assert.Contains($"[ERR GetNodeInformationSubcommand] {HashedString.Get(Hashed.Error.Connect, node.ToString())}", log);
+        Assert.Empty(ui.Lines);
+    }
+
+    private Task<string> GetNodeInformation(NetNode node, ScriptedUserInterfaceService ui)
+        => this.Execute<GetNodeInformationSubcommand>(x => x.Execute([node.ToString()], TestContext.Current.CancellationToken), ui);
 
     private async Task<string> Execute<TCommand>(Func<TCommand, Task> execute, params object[] parameters)
     {// Returns the log of the command.

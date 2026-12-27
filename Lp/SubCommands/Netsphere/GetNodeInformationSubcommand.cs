@@ -27,12 +27,18 @@ public class GetNodeInformationSubcommand : ISimpleCommand
         {
             if (connection == null)
             {
-                this.logger.GetWriter()?.Write(Hashed.Error.Connect, node.ToString());
+                this.logger.GetWriter(LogLevel.Error)?.Write(Hashed.Error.Connect, node.ToString());
                 return;
             }
 
             var service = connection.GetService<IBasalService>();
             var result = await service.GetNodeInformation();
+            if (result is null)
+            {// The request failed, or the node does not provide the service.
+                this.logger.GetWriter(LogLevel.Error)?.Write(Hashed.Error.Connect, node.ToString());
+                return;
+            }
+
             this.userInterfaceService.WriteLine(result);
         }
     }
