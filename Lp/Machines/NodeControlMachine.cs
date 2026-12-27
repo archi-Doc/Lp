@@ -79,8 +79,8 @@ public partial class NodeControlMachine : Machine
         {
             await Task.WhenAll(tasks).WaitAsync(this.CancellationToken);
         }
-        catch
-        {
+        catch (OperationCanceledException)
+        {// The machines are being stopped. Another exception is reported by BigMachine.
             return StateResult.Terminate;
         }
 
