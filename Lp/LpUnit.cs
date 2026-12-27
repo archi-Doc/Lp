@@ -208,6 +208,8 @@ public class LpUnit
                     },
                 });
 
+                SimpleConsole.Instance.EnableColor = lpOptions.ColorConsole; // The console services write to it, also before LpUnit is created.
+
                 var netOptions = context.GetOrCreateOptions<NetOptions>();
 
                 var lpBase = context.ServiceProvider.GetRequiredService<LpBase>();

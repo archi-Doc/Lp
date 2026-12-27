@@ -28,7 +28,11 @@ public class ConsoleUserInterfaceService : IUserInterfaceService
         this.lpSettings = new();
     }
 
-    public bool EnableColor { get; set; } = true;
+    public bool EnableColor
+    {
+        get => this.simpleConsole.EnableColor;
+        set => this.simpleConsole.EnableColor = value;
+    }
 
     public void Write(ReadOnlySpan<char> message = default, ConsoleColor color = ConsoleHelper.DefaultColor)
         => this.simpleConsole.Write(message, color);
