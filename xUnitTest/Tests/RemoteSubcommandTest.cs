@@ -94,6 +94,15 @@ public sealed class RemoteSubcommandTest : IClassFixture<LpNetworkFixture>, IDis
     }
 
     [Fact]
+    public async Task ARefusedConnectionIsAnError()
+    {
+        this.Enter("freeze 0");
+        await this.Execute(this.fixture.ServerNode, SeedKey.NewSignature());
+        Assert.Contains($"[ERR {nameof(RemoteSubcommand)}] {HashedString.Get(Hashed.Error.Connect, this.fixture.ServerNode.ToString())}", await this.fixture.ReadLog());
+        Assert.Contains(HashedString.FromEnum(NetResult.NotAuthenticated), this.ui.Lines);
+    }
+
+    [Fact]
     public async Task TheNameOfTheServerCannotControlTheConsole()
     {// The name comes from the server, and precedes every line and prompt.
         var lpBase = this.fixture.ServiceProvider.GetRequiredService<LpBase>();

@@ -94,7 +94,7 @@ public class RemoteSubcommand : ISimpleCommand<RemoteSubcommand.Options>
         {
             if (connection is null)
             {// Failed to connect
-                this.logger.GetWriter()?.Write(Hashed.Error.Connect, node.ToString());
+                this.logger.GetWriter(LogLevel.Error)?.Write(Hashed.Error.Connect, node.ToString());
                 return;
             }
 
@@ -114,7 +114,7 @@ public class RemoteSubcommand : ISimpleCommand<RemoteSubcommand.Options>
             }
             else
             {
-                this.logger.GetWriter()?.Write(Hashed.Error.Connect, node.ToString());
+                this.logger.GetWriter(LogLevel.Error)?.Write(Hashed.Error.Connect, node.ToString());
                 this.userInterfaceService.WriteLine(HashedString.FromEnum(resultAndValue.Result));
                 return;
             }

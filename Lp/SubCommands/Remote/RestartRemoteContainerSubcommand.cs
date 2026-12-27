@@ -53,7 +53,7 @@ public class RestartRemoteContainerSubcommand : ISimpleCommand<RestartRemoteCont
         {
             if (connection == null)
             {
-                this.logger.GetWriter()?.Write(Hashed.Error.Connect, netNode.ToString());
+                this.logger.GetWriter(LogLevel.Error)?.Write(Hashed.Error.Connect, netNode.ToString());
                 return;
             }
 
