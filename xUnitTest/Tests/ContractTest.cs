@@ -62,6 +62,8 @@ public class ContractTest
         new Contract(proof, 1, 2).GetHash(first);
         new Contract(proof, 1, 3).GetHash(second);
         Assert.False(first.SequenceEqual(second));
+        new Contract(proof, 2, 2).GetHash(second);
+        Assert.False(first.SequenceEqual(second));
     }
 
     [Fact]

@@ -144,6 +144,7 @@ public class CreditStructureTest
         Assert.True(credit.Equals(new Credit(default, [key1])));
         Assert.False(credit.Equals(new Credit(default, [key2])));
         Assert.False(credit.Equals(new Credit(default, [key1, key2])));
+        Assert.False(credit.Equals(new CreditIdentity(default, key2, [key1]).ToCredit())); // The same merger, but another identifier.
     }
 
     [Fact]

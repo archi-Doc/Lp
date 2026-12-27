@@ -47,8 +47,7 @@ public class OrderTest
         Assert.False(original.Equals(null));
         var copy = TinyhandSerializer.Deserialize<Order>(TinyhandSerializer.Serialize(other));
         Assert.NotNull(copy);
-        Assert.Equal(other.Point, copy.Point);
-        Assert.Equal(other.OrderType, copy.OrderType);
+        Assert.True(other.Equals(copy));
     }
 
     [Fact]
