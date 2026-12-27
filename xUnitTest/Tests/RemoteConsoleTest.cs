@@ -366,6 +366,30 @@ public class RemoteConsoleTest : IClassFixture<LpNetworkFixture>
     }
 
     [Fact]
+    public async Task ACommandWithoutAnIdIsNotExecuted()
+    {// Nobody could cancel it, or get the control back.
+        var (connection, sender, receiver, _) = await this.Connect(this.fixture.RemoteSeedKey, CommandTimeout);
+        using (connection)
+        {
+            Assert.Equal(NetResult.InvalidData, await sender.Send(0, "unknown-command"));
+            var count = this.fixture.ClientUserInterface.Lines.Count;
+            await this.Run(sender, receiver, "freeze 0");
+            Assert.Equal(count + 2, this.fixture.ClientUserInterface.Lines.Count); // Only the output of the second command
+        }
+    }
+
+    [Fact]
+    public async Task ATextWithoutANewLineAlsoHasThePrefixOfTheServer()
+    {
+        var (connection, _, receiver, _) = await this.Connect(this.fixture.RemoteSeedKey, CommandTimeout);
+        using (connection)
+        {
+            await receiver.Write("Text", ConsoleColor.Gray);
+            Assert.Contains("[Server] Text", this.fixture.ClientUserInterface.Texts);
+        }
+    }
+
+    [Fact]
     public async Task OnlyTheRemoteKeyIsAccepted()
     {
         var (connection, sender, _, result) = await this.Connect(SeedKey.NewSignature(), CommandTimeout);

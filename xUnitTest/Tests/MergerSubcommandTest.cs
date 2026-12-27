@@ -1,8 +1,11 @@
 // Copyright (c) All contributors. All rights reserved. Licensed under the MIT license.
 
+using System.Security.Cryptography;
+using Arc.Threading;
 using Arc.Unit;
 using CrystalData;
 using Lp;
+using Lp.NetServices;
 using Lp.Services;
 using Lp.Subcommands.MergerRemote;
 using Lp.T3cs;
@@ -12,6 +15,7 @@ using Netsphere.Crypto;
 using Tinyhand;
 using Xunit;
 using xUnitTest.Lp;
+using MergerClient = Lp.Subcommands.MergerClient;
 
 namespace xUnitTest;
 
@@ -19,10 +23,14 @@ namespace xUnitTest;
 /// Tests <see cref="ShowMergerKeySubcommand"/> and the network services of a merger: they require an authentication, and a failure is reported with its reason.
 /// </summary>
 [Collection(LpFixtureCollection.Name)]
-public class MergerSubcommandTest : IClassFixture<LpNetworkFixture>
+public sealed class MergerSubcommandTest : IClassFixture<LpNetworkFixture>, IDisposable
 {
     private readonly LpNetworkFixture fixture;
     private readonly Merger merger;
+    private readonly LocalAddressScope localAddresses = new();
+    private readonly ScriptedUserInterfaceService ui = new();
+
+    private CommandOptions AdministratorOptions => new() { Node = this.fixture.ServerNode.ToString(), Code = this.fixture.RemoteSeedKey.UnsafeToString(), };
 
     public MergerSubcommandTest(LpNetworkFixture fixture)
     {
@@ -35,6 +43,9 @@ public class MergerSubcommandTest : IClassFixture<LpNetworkFixture>
 
         fixture.ServiceProvider.GetRequiredService<NetUnit>().Services.EnableNetService<IMergerAdministration>();
     }
+
+    public void Dispose()
+        => this.localAddresses.Dispose();
 
     [Fact]
     public async Task TheMergerKeyIsShownOnlyIfItIsReceived()
@@ -104,11 +115,9 @@ public class MergerSubcommandTest : IClassFixture<LpNetworkFixture>
 
         async Task Fail(SeedKey seedKey, NetResult result)
         {
-            var expected = $"[ERR {nameof(Command)}] {HashedString.FromEnum(result)}";
-            Assert.DoesNotContain(expected, await this.fixture.ReadLog());
             using var robustConnection = this.fixture.CreateRobustConnection(x => Command.Authenticate(x, seedKey, logger));
-            Assert.Null(await robustConnection.Get());
-            Assert.Contains(expected, await this.fixture.ReadLog());
+            var log = await this.fixture.ReadLog(async () => Assert.Null(await robustConnection.Get()));
+            Assert.Contains($"[ERR {nameof(Command)}] {HashedString.FromEnum(result)}", log);
         }
     }
 
@@ -144,6 +153,104 @@ public class MergerSubcommandTest : IClassFixture<LpNetworkFixture>
     [Fact]
     public void EveryNetResultHasAText()
         => Assert.All(Enum.GetValues<NetResult>(), x => Assert.NotEqual(HashedString.NotFoundMessage, HashedString.FromEnum(x)));
+
+    [Fact]
+    public async Task AnAdministratorCreatesACredit()
+    {
+        var creditIdentity = new CreditIdentity(default, SeedKey.NewSignature().GetSignaturePublicKey(), [this.merger.PublicKey]);
+        var command = $"create-credit {StringHelper.SerializeToString(creditIdentity)}";
+        var log = await this.Run<Command>((x, token) => x.Execute(this.AdministratorOptions, [], token), "create-credit", "create-credit typo", command, command, "exit");
+
+        Assert.Equal(2, this.ui.Lines.Count(x => x == HashedString.Get(Hashed.Subcommands.InvalidCreditIdentity)));
+        Assert.Equal(["Success", "AlreadyExists"], log.Split($"{nameof(CreateCreditSubcommand)}] ").Skip(1).Select(x => x.Split('\r', '\n')[0]));
+        Assert.Equal(creditIdentity, (await this.merger.GetEquityCredit(creditIdentity.ToCredit()!))?.CreditIdentity);
+    }
+
+    [Fact]
+    public async Task AnAdministratorNeedsANodeAndItsKey()
+    {
+        var log = await this.Run<Command>((x, token) => x.Execute(this.AdministratorOptions with { Node = "typo", }, [], token));
+        Assert.Contains("Could not parse: typo", log);
+
+        await this.Run<Command>((x, token) => x.Execute(this.AdministratorOptions with { Code = "unknown", }, [], token));
+        Assert.Contains(HashedString.Get(Hashed.Error.NoPrivateKey), this.ui.Lines);
+
+        log = await this.Run<Command>((x, token) => x.Execute(this.AdministratorOptions with { Code = SeedKey.NewSignature().UnsafeToString(), }, [], token));
+        Assert.Contains($"[ERR {nameof(Command)}] {HashedString.Get(Hashed.Error.Connect, this.fixture.ServerNode.ToString())}", log);
+        Assert.Empty(this.ui.InputTokens); // No session has started.
+    }
+
+    [Fact]
+    public async Task AClientNeedsANodeAndAnAuthority()
+    {
+        this.fixture.ServiceProvider.GetRequiredService<NetUnit>().Services.EnableNetService<IMergerService>();
+        this.fixture.ServiceProvider.GetRequiredService<AuthorityControl>().NewAuthority("client", string.Empty, NewAuthority());
+        var options = new MergerClient.Command.Options() { Node = this.fixture.ServerNode.ToString(), Authority = "client", };
+
+        var log = await this.Run<MergerClient.Command>((x, token) => x.Execute(options with { Node = "typo", }, [], token));
+        Assert.Contains("Could not parse: typo", log);
+
+        log = await this.Run<MergerClient.Command>((x, token) => x.Execute(options with { Authority = "unknown", }, [], token));
+        Assert.Contains($"[ERR {nameof(MergerClient.Command)}] {HashedString.Get(Hashed.Authority.NotFound, "unknown")}", log);
+        Assert.Empty(this.ui.InputTokens); // No session has started.
+
+        log = await this.Run<MergerClient.Command>((x, token) => x.Execute(options, [], token), "info", "create-credit", "exit");
+        Assert.Contains($"[INF {nameof(MergerClient.InfoCommand)}] {this.merger.GetName()}", log);
+        Assert.Contains($"{nameof(MergerClient.CreateCreditCommand)}] ", log);
+        Assert.DoesNotContain(nameof(T3csResult.NotAuthenticated), log); // The session uses the key of the authority.
+    }
+
+    [Fact]
+    public async Task ACreditIsRequestedWithTheKeyOfTheAuthority()
+    {
+        this.fixture.ServiceProvider.GetRequiredService<NetUnit>().Services.EnableNetService<IMergerService>();
+        Assert.DoesNotContain(nameof(T3csResult.NotAuthenticated), await CreateCredit(x => x));
+        Assert.Contains($"[ERR {nameof(MergerClient.CreateCreditCommand)}] Result: {nameof(T3csResult.NotAuthenticated)}", await CreateCredit(x => NewAuthority()));
+
+        async Task<string> CreateCredit(Func<Authority, Authority> getAuthorityOfTheConnection)
+        {
+            await using var scope = this.fixture.ServiceProvider.CreateAsyncScope();
+            var session = scope.ServiceProvider.GetRequiredService<MergerClient.NestedCommand>();
+            session.Authority = NewAuthority();
+            var authority = getAuthorityOfTheConnection(session.Authority);
+            using var robustConnection = session.RobustConnection = this.fixture.CreateRobustConnection(x => NetsphereHelper.SetAuthenticationToken(x, authority));
+            return await this.fixture.ReadLog(() => scope.ServiceProvider.GetRequiredService<MergerClient.CreateCreditCommand>().Execute(new(), [], TestContext.Current.CancellationToken));
+        }
+    }
+
+    [Fact]
+    public async Task MissingInformationOfAMergerIsAnError()
+    {
+        this.fixture.ServiceProvider.GetRequiredService<NetUnit>().Services.DisableService<IMergerService>();
+        await using var scope = this.fixture.ServiceProvider.CreateAsyncScope();
+        using var robustConnection = scope.ServiceProvider.GetRequiredService<MergerClient.NestedCommand>().RobustConnection = this.fixture.CreateRobustConnection(null);
+        var log = await this.fixture.ReadLog(() => scope.ServiceProvider.GetRequiredService<MergerClient.InfoCommand>().Execute([], TestContext.Current.CancellationToken));
+        Assert.Contains($"[ERR {nameof(MergerClient.InfoCommand)}] {HashedString.Get(Hashed.Error.Connect, this.fixture.ServerNode.ToString())}", log);
+    }
+
+    private static Authority NewAuthority()
+        => new(RandomNumberGenerator.GetBytes(32), AuthorityLifecycle.Application, 0);
+
+    private async Task<string> Run<TCommand>(Func<TCommand, CancellationToken, Task> execute, params string[] lines)
+    {// The client executes the command, and the user enters the lines in its session. Returns the log.
+        var queue = new Queue<string>(lines);
+        this.ui.LineSource = () => queue.TryDequeue(out var line) ? line : null;
+
+        await using var scope = this.fixture.ServiceProvider.CreateAsyncScope();
+        var root = this.fixture.Context.ExecutionRoot;
+        var stack = scope.ServiceProvider.GetRequiredService<ExecutionStack>();
+        using var group = stack.PushNew(root);
+        var receiver = new RemoteUserInterfaceReceiverAgent(root, stack, this.ui, new()) { Id = group.Id, OutputPrefix = string.Empty, };
+        scope.ServiceProvider.GetRequiredService<UserInterfaceServiceContext>().InitializeRemote(receiver); // The session gets the user interface from its scope.
+        var command = ActivatorUtilities.CreateInstance<TCommand>(scope.ServiceProvider, new RobustConnection.Factory(this.fixture.Client));
+        var log = await this.fixture.ReadLog(() => execute(command, group.CancellationToken).WaitAsync(TimeSpan.FromSeconds(20), TestContext.Current.CancellationToken));
+        await ((RemoteUserInterfaceService)scope.ServiceProvider.GetRequiredService<IUserInterfaceService>()).Flush();
+
+        Assert.Empty(queue);
+        Assert.NotEqual(true, scope.ServiceProvider.GetRequiredService<NestedCommand>().RobustConnection?.IsConnected); // Closed at the end of the session.
+        Assert.NotEqual(true, scope.ServiceProvider.GetRequiredService<MergerClient.NestedCommand>().RobustConnection?.IsConnected);
+        return log;
+    }
 
     private CreditIdentity NewCreditIdentity()
         => new(default, SeedKey.NewSignature().GetSignaturePublicKey(), [this.merger.PublicKey]);

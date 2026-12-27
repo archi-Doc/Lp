@@ -32,6 +32,11 @@ internal sealed class ScriptedUserInterfaceService : IUserInterfaceService
     public ConcurrentQueue<string> Lines { get; } = new(); // Remote output is written by several threads.
 
     /// <summary>
+    /// Gets the texts that have been written without a newline.
+    /// </summary>
+    public ConcurrentQueue<string> Texts { get; } = new();
+
+    /// <summary>
     /// Gets or sets the function that is called for each ReadLine and returns the line that the user enters, or <see langword="null"/> if there is no scripted answer.
     /// </summary>
     public Func<string?>? LineSource { get; set; }
@@ -94,12 +99,10 @@ internal sealed class ScriptedUserInterfaceService : IUserInterfaceService
     }
 
     public void Write(string? message = null, ConsoleColor color = ConsoleColor.Gray)
-    {
-    }
+        => this.Write(message.AsSpan(), color);
 
     public void Write(ReadOnlySpan<char> message, ConsoleColor color = ConsoleColor.Gray)
-    {
-    }
+        => this.Texts.Enqueue(message.ToString());
 
     public void WriteLine(string? message = null, ConsoleColor color = ConsoleColor.Gray)
         => this.WriteLine(message.AsSpan(), color);

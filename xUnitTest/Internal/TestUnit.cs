@@ -1,6 +1,7 @@
 // Copyright (c) All contributors. All rights reserved. Licensed under the MIT license.
 
 using Arc.Unit;
+using CrystalData;
 using Lp;
 using Lp.Data;
 
@@ -29,6 +30,9 @@ internal static class TestUnit
         {// Runs after LpUnit.Builder has read the options.
             context.DataDirectory = options.DataDirectory;
             context.SetOptions(options);
+        }).PostConfigure(context =>
+        {// Runs after LpUnit.Builder has set the options. With the default of 3 seconds, a unit does not start if the computer is busy.
+            context.SetOptions(context.GetOrCreateOptions<CrystalOptions>() with { FilerTimeout = TimeSpan.FromMinutes(1), });
         });
 
     /// <summary>
