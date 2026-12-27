@@ -125,6 +125,22 @@ public class MachineBehaviorTest : IClassFixture<LpNetworkFixture>
     }
 
     [Fact]
+    public async Task ADomainWithAnInvalidCertificateHasNoRoot()
+    {// Even if this node has the key of its merger.
+        var domainControl = this.fixture.ServiceProvider.GetRequiredService<DomainControl>();
+        var seedKey = SeedKey.NewSignature();
+        var assignment = TestDomain.CreateUnsigned("invalid", seedKey, seedKey.UnsafeToString());
+        var hash = assignment.GetDomainHash();
+        Assert.Equal(T3csResult.Success, await domainControl.AddDomain(assignment, cancellationToken: TestContext.Current.CancellationToken));
+        Assert.True(this.bigMachine.DomainMachine.TryGet(hash, out var machine));
+
+        await machine.RunAsync();
+        Assert.False(this.bigMachine.DomainMachine.TryGet(hash, out _));
+        Assert.NotEqual(DomainRole.Root, domainControl.GetDomainData(hash)!.Role);
+        Assert.True(domainControl.TryRemoveDomain(hash));
+    }
+
+    [Fact]
     public async Task TheDogmaMachineStopsIfTheAuthorityIsNotUsable()
     {
         var authorityControl = this.fixture.ServiceProvider.GetRequiredService<AuthorityControl>();
