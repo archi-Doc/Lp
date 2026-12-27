@@ -1,6 +1,5 @@
 ﻿// Copyright (c) All contributors. All rights reserved. Licensed under the MIT license.
 
-using System.ComponentModel;
 using Lp.Services;
 using Lp.T3cs;
 using Netsphere.Crypto;
