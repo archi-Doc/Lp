@@ -34,6 +34,8 @@ public class RelayCommand : ISimpleCommand
         var netTerminal = this.netUnit.NetTerminal;
         var packetTerminal = netTerminal.PacketTerminal;
 
+        netTerminal.Services.EnableNetService<ITestService>(); // Applies to connections that are established after this.
+
         var seedKey = SeedKey.NewSignature();
         if (this.relayControl is CertificateRelayControl rc)
         {
