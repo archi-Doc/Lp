@@ -217,7 +217,7 @@ public class MergerNameTest : IClassFixture<MergerNameTest.Fixture>
     }
 
     /// <summary>
-    /// An <see cref="LpFixture"/> with the longest possible node name.
+    /// An <see cref="LpFixture"/> with a node name that is as long as the name of a role can be (<see cref="Alias.MaxAliasLength"/>), so there is no room for a suffix.
     /// </summary>
     public sealed class Fixture : LpFixture
     {

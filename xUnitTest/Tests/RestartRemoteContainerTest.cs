@@ -13,7 +13,7 @@ using xUnitTest.Lp;
 namespace xUnitTest;
 
 /// <summary>
-/// Counts the restarts instead of restarting a container.
+/// Counts the restarts instead of restarting a container. Its state is static, so a test has to reset it.
 /// </summary>
 [NetObject]
 public class RemoteControlStub : IRemoteControl
@@ -31,7 +31,7 @@ public class RemoteControlStub : IRemoteControl
 }
 
 /// <summary>
-/// Tests <see cref="RestartRemoteContainerSubcommand"/>: it restarts the container and waits until the container answers a ping.
+/// Tests <see cref="RestartRemoteContainerSubcommand"/>: it restarts the container and pings it, and reports a failed authentication or a container that does not answer. A command that has already been canceled does not restart the container.
 /// </summary>
 [Collection(LpFixtureCollection.Name)]
 public sealed class RestartRemoteContainerTest : IClassFixture<LpNetworkFixture>, IDisposable

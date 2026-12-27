@@ -11,7 +11,7 @@ using Xunit;
 namespace xUnitTest;
 
 /// <summary>
-/// Tests <see cref="RemoteUserInterfaceService"/> without a network: the output is sent in order and before a prompt, and lines of the same color are sent together.
+/// Tests <see cref="RemoteUserInterfaceService"/> without a network: the output is sent in order, a prompt waits for it unless it is canceled, and waiting lines of the same color are sent together.
 /// </summary>
 public class RemoteUserInterfaceServiceTest
 {

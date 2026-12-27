@@ -15,7 +15,7 @@ using xUnitTest.Lp;
 namespace xUnitTest;
 
 /// <summary>
-/// Tests <see cref="LpDogmaMachine"/> on a node without a merger, which is reported only once.
+/// Tests <see cref="LpDogmaMachine"/> on a node without a merger: the missing Lp credit is reported at most once an hour, not in every run.
 /// </summary>
 [Collection(LpFixtureCollection.Name)]
 public class LpDogmaMachineTest : IClassFixture<LpFixture>

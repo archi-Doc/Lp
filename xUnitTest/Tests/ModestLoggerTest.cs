@@ -9,7 +9,7 @@ using xUnitTest.Lp;
 namespace xUnitTest;
 
 /// <summary>
-/// Tests <see cref="ModestLogger"/>: a repeated message is suppressed until the logger is reset.
+/// Tests <see cref="ModestLogger"/>: a message is not logged again directly after itself, unless the logger has been reset.
 /// </summary>
 [Collection(LpFixtureCollection.Name)]
 public class ModestLoggerTest : IClassFixture<LpFixture>
