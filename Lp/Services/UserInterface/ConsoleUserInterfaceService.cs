@@ -129,26 +129,15 @@ public class ConsoleUserInterfaceService : IUserInterfaceService
             Prompt = description == null ? YesOrNoSuffix : $"{description} {YesOrNoSuffix}",
         };
 
-        while (true)
-        {
-            var result = await this.simpleConsole.ReadLineAsync(options, cancellationToken).ConfigureAwait(false);
-            if (result.Kind == InputResultKind.Terminated ||
-                result.Kind == InputResultKind.Canceled)
-            {// Ctrl+C
-                // this.WriteLine();
-                return result.Kind; // throw new PanicException();
-            }
-
-            var text = result.Text.Trim().ToLowerInvariant();
-            if (text == "y" || text == "yes")
-            {
-                return InputResultKind.Success;
-            }
-            else if (text == "n" || text == "no")
-            {
-                return InputResultKind.No;
-            }
+        var result = await this.simpleConsole.ReadLineAsync(options, cancellationToken).ConfigureAwait(false);
+        if (!result.IsSuccess)
+        {// Ctrl+C
+            // this.WriteLine();
+            return result.Kind; // throw new PanicException();
         }
+
+        // YesNo accepts only y, yes, n and no.
+        return result.Text.AsSpan().Trim().StartsWith("y", StringComparison.OrdinalIgnoreCase) ? InputResultKind.Success : InputResultKind.No;
     }
 
     internal void Load(CrystalControl crystalControl)
