@@ -198,14 +198,14 @@ public sealed class ProductRunTest : IDisposable
     }
 
     [Theory]
-    [InlineData(nameof(LpOptions.MergerCode))]
-    [InlineData(nameof(LpOptions.RelayMergerCode))]
-    [InlineData(nameof(LpOptions.RelayPeerPrivault))]
-    [InlineData(nameof(LpOptions.ContentPeerPrivault))]
-    public async Task AMistypedPrivateKeyIsNotUsedAsAName(string option)
+    [InlineData(nameof(LpOptions.MergerCode), " !!!")] // SeedKey.TryParse ignores the space.
+    [InlineData(nameof(LpOptions.RelayMergerCode), "!!")]
+    [InlineData(nameof(LpOptions.RelayPeerPrivault), "1!!")]
+    [InlineData(nameof(LpOptions.ContentPeerPrivault), "")]
+    public async Task AMistypedPrivateKeyIsNotUsedAsAName(string option, string openBracket)
     {
         var text = SeedKey.NewSignature().UnsafeToString();
-        var mistyped = $" {text[..10]}{(text[10] == 'A' ? 'B' : 'A')}{text[11..]}"; // SeedKey.TryParse ignores the space.
+        var mistyped = $"{openBracket}{text[3..10]}{(text[10] == 'A' ? 'B' : 'A')}{text[11..]}";
         Assert.False(SeedKey.TryParse(mistyped, out _));
         this.SetCode(option, mistyped);
         this.DisableNtp();
