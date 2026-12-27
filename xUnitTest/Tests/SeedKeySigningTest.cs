@@ -1,5 +1,6 @@
 // Copyright (c) All contributors. All rights reserved. Licensed under the MIT license.
 
+using Arc.Crypto;
 using Lp;
 using Lp.T3cs;
 using Netsphere;
@@ -79,6 +80,41 @@ public class SeedKeySigningTest
         // A second attempt keeps the existing signature instead of producing a new one.
         Assert.True(merger.TrySign(evidence));
         Assert.Same(signature, evidence.GetSignature(0));
+    }
+
+    [Fact]
+    public void MergersSignEvidenceInOrder()
+    {
+        var owner = SeedKey.NewSignature();
+        var merger0 = SeedKey.NewSignature();
+        var merger1 = SeedKey.NewSignature();
+        var evidence = CreateEvidence(owner, merger0, merger1);
+
+        // A signature covers the signatures of the preceding mergers, so it cannot be created without them.
+        Assert.False(merger1.TrySign(evidence));
+        Assert.False(merger1.TrySign(evidence, 1));
+        Assert.Null(evidence.GetSignature(1));
+
+        Assert.True(merger0.TrySign(evidence));
+        Assert.True(merger1.TrySign(evidence));
+        Assert.True(evidence.ValidateAndVerify());
+    }
+
+    [Fact]
+    public void SigningEvidenceReplacesASignatureThatCannotBeVerified()
+    {
+        var owner = SeedKey.NewSignature();
+        var merger0 = SeedKey.NewSignature();
+        var merger1 = SeedKey.NewSignature();
+        var evidence = CreateEvidence(owner, merger0, merger1);
+
+        Assert.True(evidence.SetSignInternal(0, new byte[CryptoSign.SignatureSize]));
+        Assert.True(merger1.TrySign(evidence)); // Covers the signature that is replaced next.
+        Assert.True(merger0.TrySign(evidence));
+        Assert.False(evidence.ValidateAndVerify());
+
+        Assert.True(merger1.TrySign(evidence));
+        Assert.True(evidence.ValidateAndVerify());
     }
 
     [Theory]
@@ -191,10 +227,10 @@ public class SeedKeySigningTest
         Assert.Equal(0, index);
     }
 
-    private static ContractableEvidence CreateEvidence(SeedKey owner, SeedKey merger)
+    private static ContractableEvidence CreateEvidence(SeedKey owner, params SeedKey[] mergers)
     {
         var ownerKey = owner.GetSignaturePublicKey();
-        var credit = new Credit(default, [merger.GetSignaturePublicKey()]);
+        var credit = new Credit(default, [.. mergers.Select(x => x.GetSignaturePublicKey())]);
         var proof = new TestLinkageProof(default, new Value(ownerKey, 1, credit));
         Assert.True(owner.TrySign(proof, 60));
         var now = Mics.GetCorrected();

@@ -47,6 +47,15 @@ public static class SeedKeyExtensions
         return proof.ValidateAndVerify();
     }
 
+    /// <summary>
+    /// Signs the evidence as the merger with the specified index.<br/>
+    /// A signature covers the signatures of the preceding mergers, so they must sign first.
+    /// </summary>
+    /// <param name="seedKey">The key of the merger.</param>
+    /// <param name="evidence">The evidence to be signed.</param>
+    /// <param name="mergerIndex">The index of the merger in the credit of the proof.</param>
+    /// <returns><see langword="true"/> if the evidence has the signature of the merger for its current content;<br/>
+    /// <see langword="false"/> if the key does not belong to that merger, or a preceding merger has not signed yet.</returns>
     public static bool TrySign(this SeedKey seedKey, Evidence evidence, int mergerIndex)
     {
         if (!evidence.BaseProof.TryGetCredit(out var credit))
@@ -60,6 +69,14 @@ public static class SeedKeyExtensions
             return false;
         }
 
+        for (var i = 0; i < mergerIndex; i++)
+        {
+            if (evidence.GetSignature(i) is null)
+            {// A signature without the preceding ones can never be verified.
+                return false;
+            }
+        }
+
         var writer = TinyhandWriter.CreateFromThreadStaticBuffer();
         writer.Level = TinyhandWriter.DefaultSignatureLevel + mergerIndex;
         try
@@ -69,6 +86,11 @@ public static class SeedKeyExtensions
 
             var sign = new byte[CryptoSign.SignatureSize];
             seedKey.Sign(span, sign);
+            if (evidence.GetSignature(mergerIndex).AsSpan().SequenceEqual(sign))
+            {// Signatures are deterministic, so the evidence is already signed.
+                return true;
+            }
+
             return evidence.SetSignInternal(mergerIndex, sign);
         }
         finally
@@ -77,6 +99,12 @@ public static class SeedKeyExtensions
         }
     }
 
+    /// <summary>
+    /// Signs the evidence as the merger to which the key belongs. See <see cref="TrySign(SeedKey, Evidence, int)"/>.
+    /// </summary>
+    /// <param name="seedKey">The key of the merger.</param>
+    /// <param name="evidence">The evidence to be signed.</param>
+    /// <returns><see langword="true"/> if the evidence has the signature of the merger for its current content; otherwise, <see langword="false"/>.</returns>
     public static bool TrySign(this SeedKey seedKey, Evidence evidence)
     {
         if (!evidence.BaseProof.TryGetCredit(out var credit))
@@ -86,16 +114,6 @@ public static class SeedKeyExtensions
 
         var publicKey = seedKey.GetSignaturePublicKey();
         var mergerIndex = credit.GetMergerIndex(ref publicKey);
-        if (mergerIndex < 0)
-        {
-            return false;
-        }
-
-        if (evidence.GetSignature(mergerIndex) is not null)
-        {
-            return true;
-        }
-
         return TrySign(seedKey, evidence, mergerIndex);
     }
 
