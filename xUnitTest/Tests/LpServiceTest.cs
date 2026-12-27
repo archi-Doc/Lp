@@ -2,6 +2,7 @@
 
 using System.Net;
 using System.Xml.Linq;
+using CrystalData;
 using Lp;
 using Lp.Services;
 using Lp.T3cs;
@@ -54,6 +55,45 @@ public class LpServiceTest : IClassFixture<LpFixture>
         var service = this.serviceProvider.GetRequiredService<LpService>();
         Assert.Equal(LpService.ParseResultCode.InvalidFormat, (await service.ParseAuthorityAndCredit(this.testAuthorityName, TestContext.Current.CancellationToken)).Code); // The credit is missing.
         Assert.Equal(LpService.ParseResultCode.InvalidAuthority, (await service.ParseAuthorityAndCredit("unknown" + LpConstants.LpCredit, TestContext.Current.CancellationToken)).Code);
+    }
+
+    [Theory]
+    [InlineData("!!!abc!!!@", LpService.ParseResultCode.InvalidSeedKey)]
+    [InlineData("", LpService.ParseResultCode.InvalidFormat)]
+    [InlineData("(abc)@", LpService.ParseResultCode.InvalidFormat)] // A public key instead of a private key
+    [InlineData("{0}@abc", LpService.ParseResultCode.InvalidCredit)]
+    public async Task TheUserReadsWhichPartIsInvalid(string source, LpService.ParseResultCode expected)
+    {
+        var service = this.serviceProvider.GetRequiredService<LpService>();
+        var result = await service.ParseAuthorityAndCredit(string.Format(source, SeedKey.NewSignature().UnsafeToString()), TestContext.Current.CancellationToken);
+        Assert.Equal(expected, result.Code);
+        Assert.True(result.IsFailure);
+    }
+
+    [Fact]
+    public async Task TheNameOfARoleIsTheCodeOfItsKey()
+    {
+        var merger = this.serviceProvider.GetRequiredService<Merger>();
+        var relayMerger = this.serviceProvider.GetRequiredService<RelayMerger>();
+        var linker = this.serviceProvider.GetRequiredService<Linker>();
+        var service = this.serviceProvider.GetRequiredService<LpService>();
+        string[] codes = ["merger", "RelayMerger", "LINKER"];
+        foreach (var x in codes)
+        {// This node does not have the role.
+            Assert.Null(await service.GetSeedKeyFromCode(x, TestContext.Current.CancellationToken));
+        }
+
+        var crystalControl = this.serviceProvider.GetRequiredService<CrystalControl>();
+        merger.Initialize(crystalControl, SeedKey.NewSignature());
+        relayMerger.Initialize(crystalControl, SeedKey.NewSignature());
+        linker.Initialize(crystalControl, SeedKey.NewSignature());
+        var keys = new List<SeedKey?>();
+        foreach (var x in codes)
+        {
+            keys.Add(await service.GetSeedKeyFromCode(x, TestContext.Current.CancellationToken));
+        }
+
+        Assert.Equal([merger.SeedKey, relayMerger.SeedKey, linker.SeedKey], keys);
     }
 
     [Fact]
