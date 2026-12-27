@@ -325,7 +325,6 @@ Failure:
         this.encryptionSalt = MemoryMarshal.Read<uint>(span);
         span = span.Slice(sizeof(uint));
         this.originalHash = MemoryMarshal.Read<uint>(span);
-        span = span.Slice(sizeof(uint));
     }
 
     public bool TryGetPublicKey(out SignaturePublicKey publicKey)
@@ -512,7 +511,6 @@ Failure:
         MemoryMarshal.Write(span, this.encryptionSalt);
         span = span.Slice(sizeof(uint));
         MemoryMarshal.Write(span, this.originalHash);
-        span = span.Slice(sizeof(uint));
     }
 }
 
