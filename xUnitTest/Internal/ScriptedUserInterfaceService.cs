@@ -26,6 +26,9 @@ internal sealed class ScriptedUserInterfaceService : IUserInterfaceService
     /// </summary>
     public ConcurrentQueue<CancellationToken> InputTokens { get; } = new();
 
+    /// <summary>
+    /// Gets the lines that the user sees. A text that contains newlines is several lines, as on the console.
+    /// </summary>
     public ConcurrentQueue<string> Lines { get; } = new(); // Remote output is written by several threads.
 
     /// <summary>
@@ -80,7 +83,7 @@ internal sealed class ScriptedUserInterfaceService : IUserInterfaceService
     }
 
     public void WriteLine(LogLevel logLevel, string? message)
-        => this.Lines.Enqueue(message ?? string.Empty);
+        => this.WriteLine(message.AsSpan());
 
     public void Write(string? message = null, ConsoleColor color = ConsoleColor.Gray)
     {
@@ -91,10 +94,15 @@ internal sealed class ScriptedUserInterfaceService : IUserInterfaceService
     }
 
     public void WriteLine(string? message = null, ConsoleColor color = ConsoleColor.Gray)
-        => this.Lines.Enqueue(message ?? string.Empty);
+        => this.WriteLine(message.AsSpan(), color);
 
     public void WriteLine(ReadOnlySpan<char> message, ConsoleColor color = ConsoleColor.Gray)
-        => this.Lines.Enqueue(message.ToString());
+    {
+        foreach (var x in message.Split('\n'))
+        {
+            this.Lines.Enqueue(message[x].ToString());
+        }
+    }
 
     private async Task<InputResult> NoInput(CancellationToken cancellationToken)
     {

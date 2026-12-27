@@ -88,6 +88,81 @@ public class RemoteUserInterfaceServiceTest
         await flush;
     }
 
+    [Fact]
+    public async Task WaitingLinesOfTheSameColorAreSentTogether()
+    {// A transmission for each line would take a round trip for each line.
+        this.service.WriteLine("a");
+        this.service.WriteLine("b");
+        this.service.WriteLine("c\nd");
+        this.service.WriteLine("e".AsSpan());
+        this.service.WriteLine("f", ConsoleColor.Red);
+        this.service.WriteLine("g", ConsoleColor.Red);
+        this.service.WriteLine(LogLevel.Error, "h");
+        this.service.WriteLine(LogLevel.Error, "i");
+        this.service.WriteLine(LogLevel.Warning, "j");
+        this.service.WriteLine("k");
+        var flush = this.service.Flush();
+
+        await this.Expect("0 a", "1 b\nc\nd\ne", "2 f\ng", "3 h\ni", "4 j", "5 k");
+        await flush;
+    }
+
+    [Fact]
+    public async Task TextWithoutANewLineAndBlankLinesAreSentSeparately()
+    {// The remote console writes the prefix once for each text, and none for a blank line.
+        this.service.WriteLine("a");
+        this.service.Write("b");
+        this.service.Write("c");
+        this.service.WriteLine("d");
+        this.service.WriteLine();
+        this.service.WriteLine("e");
+        this.service.WriteLine(string.Empty);
+        this.service.WriteLine("f");
+
+        await this.Expect("0 a", "b", "c", "1 d", "2 ", "3 e", "4 ", "5 f");
+    }
+
+    [Fact]
+    public async Task TheLengthOfATransmissionIsLimited()
+    {// A block that is too large would be refused, and all lines would be lost.
+        const int Lines = 100;
+        var line = new string('x', 1_000);
+        this.service.WriteLine("a");
+        for (var i = 0; i < Lines; i++)
+        {
+            this.service.WriteLine(line);
+        }
+
+        this.service.WriteLine(new string('y', 1_000_000)); // One long line is sent as it is.
+        await this.Expect("0 a");
+
+        var count = 0;
+        while (count < Lines)
+        {
+            var (text, completion) = await this.receiver.Next();
+            Assert.InRange(text!.Length, 1_000, 20_000);
+            count += text.Count(x => x == '\n') + 1;
+            completion.SetResult();
+        }
+
+        Assert.Equal(Lines, count);
+        Assert.InRange(this.receiver.CallCount, 2, 20);
+        var (lastText, lastCompletion) = await this.receiver.Next();
+        Assert.EndsWith(new string('y', 1_000_000), lastText);
+        lastCompletion.SetResult();
+        await this.service.Flush();
+    }
+
+    private async Task Expect(params string[] expected)
+    {
+        foreach (var x in expected)
+        {
+            var (text, completion) = await this.receiver.Next();
+            Assert.Equal(x, text);
+            completion.SetResult();
+        }
+    }
+
     private Task Prompt(int kind, CancellationToken cancellationToken) => kind switch
     {
         0 => this.service.ReadLineAsync(cancellationToken),

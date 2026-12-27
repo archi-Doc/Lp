@@ -20,6 +20,7 @@ public class Program
         var switcher = new BenchmarkSwitcher(new[]
         {
             typeof(LpAllocationBenchmark),
+            typeof(LpSignatureBenchmark),
             typeof(SignaturePublicKeyBenchmark),
             typeof(EmbryoBenchmark),
             typeof(ServiceIdBenchmark),
