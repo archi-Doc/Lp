@@ -2,6 +2,10 @@
 
 namespace Lp;
 
+/// <summary>
+/// Shortcuts for <see cref="IUserInterfaceService"/>: a method for each log level, and overloads that take an identifier of <see cref="Hashed"/> instead of a text.<br/>
+/// <see cref="ReadPasswordAndConfirm"/> reads a new password, which the user has to confirm.
+/// </summary>
 public static class IUserInterfaceServiceExtention
 {
     public static void WriteLineDebug(this IUserInterfaceService service, string? message)

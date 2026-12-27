@@ -10,6 +10,10 @@ using Netsphere.Crypto;
 
 namespace Lp;
 
+/// <summary>
+/// Sample values for help texts, templates and tests.<br/>
+/// The secret keys are part of the source code, so never use them for real credits or nodes.
+/// </summary>
 public class Example
 {
     public const string Name = "ExName";

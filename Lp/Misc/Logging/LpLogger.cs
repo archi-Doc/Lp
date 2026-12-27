@@ -4,8 +4,16 @@ using Microsoft.Extensions.DependencyInjection;
 
 namespace Lp.Logging;
 
+/// <summary>
+/// Contains the builder that defines where Lp writes its logs.
+/// </summary>
 public class LpLogger
 {
+    /// <summary>
+    /// Registers the log filters, and the rules that select the output of a log.<br/>
+    /// Debug logs are discarded, information of <see cref="CrystalControl"/> goes only to the log file, and all other logs go to the console and the log file.<br/>
+    /// Low-level network logs go to the network log file, but Netsphere writes them only if it is built with <c>LogLowLevelNet</c>.
+    /// </summary>
     public class Builder : UnitBuilder
     {
         private static bool IsSubclassOfRawGeneric(Type? generic, Type? toCheck)

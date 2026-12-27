@@ -5,6 +5,10 @@ using Netsphere.Crypto;
 
 namespace Lp.Services;
 
+/// <summary>
+/// Lets the holder of the Lp key read the public keys of a node, add credentials to it, and obtain its signatures.<br/>
+/// Call <see cref="Authenticate"/> with the Lp key first. Otherwise, the other methods fail.
+/// </summary>
 [NetService]
 public partial interface LpDogmaNetService : INetService
 {

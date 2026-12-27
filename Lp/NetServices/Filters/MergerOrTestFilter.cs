@@ -4,6 +4,9 @@ using Netsphere;
 
 namespace Lp.NetServices;
 
+/// <summary>
+/// Rejects the calls of a service with <see cref="NetResult.NoNetService"/>, unless <see cref="Data.LpOptions.TestFeatures"/> is enabled.
+/// </summary>
 public class MergerOrTestFilter : IServiceFilter
 {
     public MergerOrTestFilter(NetBase netBase, LpBase lpBase)

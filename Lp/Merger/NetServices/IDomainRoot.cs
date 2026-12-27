@@ -5,6 +5,9 @@ using Netsphere.Crypto;
 
 namespace Lp.T3cs;
 
+/// <summary>
+/// Lets a node authenticate to the root of a domain, and exchange proofs with it. There is no implementation yet.
+/// </summary>
 [NetService]
 public partial interface IDomainRoot : INetService
 {

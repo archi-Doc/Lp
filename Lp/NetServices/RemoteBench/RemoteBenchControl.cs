@@ -8,6 +8,10 @@ using Netsphere.Interfaces;
 
 namespace Lp.NetServices;
 
+/// <summary>
+/// Keeps the runners that are registered at this node, starts them for the command <c>remotebench</c>, and combines their results.<br/>
+/// A run removes the registrations, so each runner has to register again for the next run. The class is thread-safe.
+/// </summary>
 public class RemoteBenchControl
 {
     /// <summary>

@@ -4,6 +4,9 @@ using Netsphere.Crypto;
 
 namespace Lp.Services;
 
+/// <summary>
+/// The public keys of a node and its roles. The key of a role that the node does not have is not valid.
+/// </summary>
 [TinyhandObject]
 public sealed partial record class LpDogmaInformation(
     [property: Key(0)] EncryptionPublicKey NodeKey,

@@ -5,6 +5,10 @@ using CrystalData;
 
 namespace Lp.Services;
 
+/// <summary>
+/// Loads the vault file at startup, asks for its password if necessary, and saves the file. The items are in <see cref="Root"/>.<br/>
+/// The file is separate from the persistent data, because keys from the vault can be necessary to load that data. It is encrypted with a password, because it contains secret keys.
+/// </summary>
 public partial class VaultControl
 {
     public const string Filename = "Vault" + CrystalControl.BinaryExtension;

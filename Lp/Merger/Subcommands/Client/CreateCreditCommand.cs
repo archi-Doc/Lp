@@ -5,6 +5,9 @@ using SimpleCommandLine;
 
 namespace Lp.Subcommands.MergerClient;
 
+/// <summary>
+/// <c>create-credit</c> in <c>merger-client</c>: asks the merger to create a credit for the authority.
+/// </summary>
 [SimpleCommand("create-credit")]
 public class CreateCreditCommand : ISimpleCommand<CreateCreditOptions>
 {
@@ -49,6 +52,9 @@ public class CreateCreditCommand : ISimpleCommand<CreateCreditOptions>
     private readonly NestedCommand nestedcommand;
 }
 
+/// <summary>
+/// The options of <c>create-credit</c> in <c>merger-client</c>. There are none yet.
+/// </summary>
 public record CreateCreditOptions
 {
 }

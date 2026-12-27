@@ -6,7 +6,7 @@ using Lp.NetServices;
 namespace Lp.Services;
 
 /// <summary>
-/// This is a wrapper class that sends local console calls to a remote endpoint.
+/// The console of a remote user. The output of a command is sent to the node of the user in the original order, and the input is read there.
 /// </summary>
 internal class RemoteUserInterfaceService : IUserInterfaceService
 {

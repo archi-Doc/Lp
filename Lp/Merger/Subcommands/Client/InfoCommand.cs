@@ -5,6 +5,9 @@ using SimpleCommandLine;
 
 namespace Lp.Subcommands.MergerClient;
 
+/// <summary>
+/// <c>info</c> in <c>merger-client</c>: shows the name of the merger.
+/// </summary>
 [SimpleCommand("info")]
 public class InfoCommand : ISimpleCommand
 {

@@ -11,6 +11,10 @@ using Netsphere.Stats;
 
 namespace Lp;
 
+/// <summary>
+/// The role of a node that manages credits and their owners.<br/>
+/// It is inactive unless <see cref="Data.LpOptions.MergerCode"/> specifies its key. Until <see cref="Initialize"/> is called, <see cref="Initialized"/> is false and the methods return no data or a failure.
+/// </summary>
 public partial class Merger : MergerBase, IUnitPreparable, IUnitExecutable
 {
     #region FieldAndProperty
@@ -95,6 +99,9 @@ public partial class Merger : MergerBase, IUnitPreparable, IUnitExecutable
         }
     }
 
+    /// <summary>
+    /// The argument of <see cref="IMergerService.CreateCredit"/>. The proof must be signed with the key that authenticated the connection.
+    /// </summary>
     [TinyhandObject]
     public partial record CreateCreditParams(
         [property: Key(0)] CreateCreditProof Proof);

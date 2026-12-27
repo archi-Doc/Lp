@@ -2,6 +2,10 @@
 
 namespace Lp.Logging;
 
+/// <summary>
+/// Keeps one writer of the source for each log level, so that a filter does not have to request it for each log.
+/// </summary>
+/// <typeparam name="TSource">The log source of the writers.</typeparam>
 public class LogWriterCache<TSource>
 {
     public LogWriterCache()
@@ -28,6 +32,10 @@ public class LogWriterCache<TSource>
     private LogWriter? fatalWriter;
 }
 
+/// <summary>
+/// Redirects logs to <see cref="MemoryLogOutput"/> while <see cref="Enabled"/> is true.<br/>
+/// It has an effect only on the sources for which a log output resolver selects this filter.
+/// </summary>
 public class TemporaryMemoryLogFilter : ILogFilter
 {
     public TemporaryMemoryLogFilter()

@@ -5,6 +5,9 @@ using Lp.T3cs;
 
 namespace Lp.Services;
 
+/// <summary>
+/// Creates and locks equity credits in the persistent storage of this node, for example for the root of a domain. The credits of a <see cref="Merger"/> are stored separately.
+/// </summary>
 public class CreditService
 {
     private readonly CreditPoint.GoshujinClass creditPoints;
@@ -15,7 +18,7 @@ public class CreditService
     }
 
     /// <summary>
-    /// Creates the credit if it does not exist, and locks it.
+    /// Creates the credit if it does not exist, and locks it. Dispose the returned scope to release the lock.
     /// </summary>
     /// <param name="creditIdentity">The identity of the credit.</param>
     /// <param name="cancellationToken">The token to end the wait for the lock.</param>

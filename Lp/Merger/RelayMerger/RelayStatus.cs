@@ -4,6 +4,9 @@ namespace Lp.T3cs;
 
 #pragma warning disable SA1401
 
+/// <summary>
+/// The address that belongs to a relay credit.
+/// </summary>
 [TinyhandObject(Structural = true)]
 [ValueLinkObject(Isolation = IsolationLevel.RepeatableRead)]
 public partial record RelayStatus

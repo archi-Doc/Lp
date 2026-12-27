@@ -6,6 +6,10 @@ using Netsphere.Crypto;
 
 namespace Lp;
 
+/// <summary>
+/// The settings that mergers and linkers have in common.<br/>
+/// If the name is empty, a name is created from the name of the node.
+/// </summary>
 [TinyhandObject(ImplicitMemberNameAsKey = true, EnumAsString = true)]
 public partial record MergerConfigurationBase
 {
@@ -13,6 +17,9 @@ public partial record MergerConfigurationBase
     public partial string Name { get; set; } = string.Empty;
 }
 
+/// <summary>
+/// The settings of a <see cref="Merger"/> or a <see cref="RelayMerger"/>. Each of them has its own file.
+/// </summary>
 [TinyhandObject(ImplicitMemberNameAsKey = true, EnumAsString = true, SkipDefaultValues = false)]
 public partial record MergerConfiguration : MergerConfigurationBase
 {

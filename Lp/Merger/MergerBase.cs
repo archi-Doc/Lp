@@ -9,6 +9,10 @@ using Netsphere.Stats;
 
 namespace Lp;
 
+/// <summary>
+/// The base of <see cref="Merger"/> and <see cref="Linker"/>: the key, the name and the state of a role.<br/>
+/// <see cref="UpdateState"/> marks the role as active only while the address of the node is known and other nodes can connect to it directly.
+/// </summary>
 public abstract partial class MergerBase : UnitBase
 {
     #region FieldAndProperty

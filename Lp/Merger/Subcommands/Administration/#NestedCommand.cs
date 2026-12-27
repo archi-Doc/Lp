@@ -8,6 +8,9 @@ using SimplePrompt;
 
 namespace Lp.Subcommands.MergerRemote;
 
+/// <summary>
+/// The prompt of the command <c>merger-admin</c>, and the connection that its commands use.
+/// </summary>
 public class NestedCommand : NestedCommand<NestedCommand>
 {
     public static void Configure(IUnitConfigurationContext context)
@@ -32,6 +35,9 @@ public class NestedCommand : NestedCommand<NestedCommand>
     public SeedKey? RemoteKey { get; set; }
 }
 
+/// <summary>
+/// <c>merger-admin</c>: connects to the administration service of a merger, authenticates with the remote key, and opens a prompt for the commands of the administrator.
+/// </summary>
 [SimpleCommand("merger-admin")]
 public class Command : ISimpleCommand<CommandOptions>
 {
@@ -118,6 +124,9 @@ public class Command : ISimpleCommand<CommandOptions>
     }
 }
 
+/// <summary>
+/// The options of <c>merger-admin</c>.
+/// </summary>
 public record CommandOptions
 {
     [SimpleOption("Node", Description = "Node information", IsRequired = true)]

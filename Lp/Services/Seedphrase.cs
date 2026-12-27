@@ -9,17 +9,17 @@ using System.Text;
 namespace Lp;
 
 /// <summary>
-/// Represents a seed phrase generator and validator.
+/// Creates seed phrases, and converts them to seeds. The last word of a phrase is a checksum of the others.
 /// </summary>
 public static class Seedphrase
 {
     /// <summary>
-    /// The default number of words for a seed phrase.
+    /// The number of words that <see cref="Create()"/> uses, including the checksum.
     /// </summary>
     public const int DefaultNumberOfWords = 24; // 11bits x (24-1) = 253 bits
 
     /// <summary>
-    /// The minimum number of words required for a seed phrase.
+    /// The minimum number of words of a valid seed phrase, including the checksum.
     /// </summary>
     public const int MinimumNumberOfWords = 16;
 
@@ -30,7 +30,7 @@ public static class Seedphrase
     public static uint Mask => mask;
 
     /// <summary>
-    /// The array of words used in the seed phrase dictionary.
+    /// The words of the dictionary. The position of a word is its value. The array is empty if the words could not be loaded.
     /// </summary>
     private static string[] words = [];
     private static uint divisor;
@@ -63,10 +63,10 @@ public static class Seedphrase
     }
 
     /// <summary>
-    /// Creates a new seed phrase.
+    /// Creates a random seed phrase.
     /// </summary>
-    /// <returns>A new seed phrase as a string.</returns>
-    /// <exception cref="PanicException">Thrown when the list of words could not be loaded.</exception>
+    /// <returns>The seed phrase. The words are separated by a space.</returns>
+    /// <exception cref="PanicException">The list of words could not be loaded.</exception>
     public static string Create()
     {
         if (divisor == 0)
@@ -83,6 +83,13 @@ public static class Seedphrase
         return Create(index);
     }
 
+    /// <summary>
+    /// Creates the seed phrase of the specified words, and adds the checksum.
+    /// </summary>
+    /// <param name="seedSpan">The indices of the words in the dictionary, without the checksum.</param>
+    /// <returns>The seed phrase, which has one word more than <paramref name="seedSpan"/>.</returns>
+    /// <exception cref="PanicException">The list of words could not be loaded.</exception>
+    /// <exception cref="ArgumentOutOfRangeException">An index is not in the dictionary.</exception>
     public static string Create(ReadOnlySpan<ushort> seedSpan)
     {
         if (divisor == 0)
@@ -121,11 +128,11 @@ public static class Seedphrase
     }
 
     /// <summary>
-    /// Tries to get a 32-byte seed (SHA3-256) from the given seed phrase.
+    /// Checks a seed phrase, and gets its 32-byte seed (SHA3-256).
     /// </summary>
-    /// <param name="seedphrase">The seed phrase.</param>
-    /// <returns>A 32-byte seed (SHA3-256) if the phrase is valid; otherwise, null.</returns>
-    /// <exception cref="PanicException">Thrown when the list of words could not be loaded.</exception>
+    /// <param name="seedphrase">The seed phrase. The words are separated by one space.</param>
+    /// <returns>The seed, or <see langword="null"/> if a word is unknown, the checksum is wrong, or there are fewer than <see cref="MinimumNumberOfWords"/> words.</returns>
+    /// <exception cref="PanicException">The list of words could not be loaded.</exception>
     public static byte[]? TryGetSeed(string seedphrase)
     {
         if (words.Length == 0)

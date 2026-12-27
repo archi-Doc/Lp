@@ -6,6 +6,9 @@ using SimplePrompt;
 
 namespace Lp.Subcommands.MergerClient;
 
+/// <summary>
+/// The prompt of the command <c>merger-client</c>, and the connection and the authority that its commands use.
+/// </summary>
 public class NestedCommand
     : NestedCommand<NestedCommand>
 {
@@ -30,9 +33,15 @@ public class NestedCommand
     public Authority? Authority { get; set; }
 }
 
+/// <summary>
+/// <c>merger-client</c>: opens a prompt for the commands of a merger client. The connection is authenticated with the key of the authority when it is first used.
+/// </summary>
 [SimpleCommand("merger-client")]
 public class Command : ISimpleCommand<Command.Options>
 {
+    /// <summary>
+    /// The options of <c>merger-client</c>.
+    /// </summary>
     public record Options
     {
         [SimpleOption("Node", Description = "Node information", IsRequired = true)]

@@ -2,6 +2,9 @@
 
 namespace Lp;
 
+/// <summary>
+/// Writes the localized text of an identifier of <see cref="Hashed"/> to a log.
+/// </summary>
 public static class IUnitLoggerExtentions
 {
     public static void Write(this LogWriter writer, ulong hash)

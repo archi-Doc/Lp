@@ -6,6 +6,9 @@ using SimpleCommandLine;
 
 namespace Lp.Data;
 
+/// <summary>
+/// The options of Lp. They come from the file of <see cref="OptionsPath"/> and the arguments, which take precedence. Some are also read from environment variables.
+/// </summary>
 [TinyhandObject(ImplicitMemberNameAsKey = true)]
 public partial record LpOptions
 {

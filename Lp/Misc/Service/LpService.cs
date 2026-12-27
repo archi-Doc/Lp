@@ -9,7 +9,8 @@ using Netsphere.Crypto;
 namespace Lp.Services;
 
 /// <summary>
-/// Represents the LpService class.
+/// Gets the keys that a user specifies as text, and connects to the merger of a credit as its owner.<br/>
+/// It asks the user of the current scope, who can be remote, for passwords, and writes its messages to that user.
 /// </summary>
 public class LpService
 {
@@ -24,7 +25,7 @@ public class LpService
     }
 
     /// <summary>
-    /// Represents the result of parsing a seed key and credit.
+    /// The result of <see cref="ParseAuthorityAndCredit"/>. The point is 0 if the text does not contain one.
     /// </summary>
     public readonly record struct ParseResult(ParseResultCode Code, SeedKey? SeedKey, Point Point, Credit? Credit)
     {
@@ -158,11 +159,12 @@ public class LpService
     }
 
     /// <summary>
-    /// Parses a seed key and credit from the given source string.
+    /// Parses the key and the credit of an owner, written as <c>Authority@Credit</c> or <c>PrivateKey@Credit</c>, with an optional point before the credit (<c>Authority#Point@Credit</c>).<br/>
+    /// The key of an authority is the one that it derives for the credit. The password of the authority is requested if necessary.
     /// </summary>
-    /// <param name="source">The source string to parse.</param>
+    /// <param name="source">The text.</param>
     /// <param name="cancellationToken">The token to end the password prompt.</param>
-    /// <returns>A <see cref="ParseResult"/> containing the parsed data.</returns>
+    /// <returns>The key, the point and the credit, or the reason of the failure.</returns>
     public async Task<ParseResult> ParseAuthorityAndCredit(string source, CancellationToken cancellationToken = default)
     {
         SeedKey? seedKey = default;
@@ -251,6 +253,13 @@ public class LpService
         return seedKey;
     }
 
+    /// <summary>
+    /// Gets the key of a code. The code is <c>Merger</c>, <c>RelayMerger</c> or <c>Linker</c> for the key of this role if the node has it, the name of an authority, the name of a key in the vault, or a private key, in this order.<br/>
+    /// The password of an authority is requested if necessary. The key is that of the authority itself, not of a credit.
+    /// </summary>
+    /// <param name="code">The code.</param>
+    /// <param name="cancellationToken">The token to end the password prompt.</param>
+    /// <returns>The key, or <see langword="null"/> if there is none. The user has then been informed.</returns>
     public async Task<SeedKey?> GetSeedKeyFromCode(string code, CancellationToken cancellationToken = default)
     {
         SeedKey? seedKey;

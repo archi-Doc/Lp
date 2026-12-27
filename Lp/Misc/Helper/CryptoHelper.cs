@@ -5,14 +5,17 @@ using Tinyhand.IO;
 
 namespace Lp;
 
+/// <summary>
+/// Validates proofs and verifies their signatures.
+/// </summary>
 public static class CryptoHelper
 {
     /// <summary>
-    /// Validate object members and verify that the signature is appropriate.
+    /// Validates the members of a proof, and verifies its signature.
     /// </summary>
-    /// <param name="proof">The proof to be verified.</param>
-    /// <param name="validationOptions">The validation options.</param>
-    /// <returns><see langword="true" />: Success.</returns>
+    /// <param name="proof">The proof.</param>
+    /// <param name="validationOptions">The checks of <see cref="Proof.Validate"/> to skip. The signature is always verified.</param>
+    /// <returns><see langword="true"/> if the proof is valid and its signature is correct.</returns>
     public static bool ValidateAndVerify(this Proof proof, ValidationOption validationOptions = default)
     {
         if (!proof.Validate(validationOptions))

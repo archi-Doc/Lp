@@ -3,24 +3,24 @@
 namespace Lp;
 
 /// <summary>
-/// Specifies options for validation operations.
+/// Selects the checks that the validation of proofs, evidence and linkages skips.
 /// </summary>
 [Flags]
 public enum ValidationOption : int
 {
     /// <summary>
-    /// Performs standard validation.
+    /// Performs all checks.
     /// </summary>
     Default = 0,
 
     /// <summary>
-    /// Performs validation without checking the expiration date.
+    /// Skips the check that the current time is between the signing time and the expiration time.
     /// </summary>
     IgnoreExpiration = 1,
 
     /// <summary>
-    /// Performs validation without signature verification.<br/>
-    /// Use this option before signing.
+    /// Skips the checks of the signing time and the expiration time, which are set by signing. Use this option to validate an object before it is signed.<br/>
+    /// It does not disable the verification of the signature by <c>ValidateAndVerify</c>.
     /// </summary>
     IgnoreSignatureBeforeSigning = 2,
 }

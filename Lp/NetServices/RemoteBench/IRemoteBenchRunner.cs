@@ -2,6 +2,10 @@
 
 namespace Lp.NetServices;
 
+/// <summary>
+/// Starts the benchmark on a runner that is registered at an <see cref="IRemoteBenchHost"/>. The host calls it through the bidirectional connection.<br/>
+/// Lp contains no implementation. The runner is a separate application.
+/// </summary>
 [NetService]
 public partial interface IRemoteBenchRunner : INetService
 {

@@ -5,6 +5,9 @@ using Lp.T3cs;
 
 namespace Lp;
 
+/// <summary>
+/// Helpers for <see cref="RobustConnection"/>: authentication with the key of an <see cref="Authority"/>, and a log if the connection fails.
+/// </summary>
 public static class NetsphereHelper
 {
     public static Task<bool> SetAuthenticationToken(ClientConnection connection, Authority authority)

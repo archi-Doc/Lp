@@ -6,6 +6,9 @@ using SimpleCommandLine;
 
 namespace Lp.Subcommands.MergerRemote;
 
+/// <summary>
+/// <c>create-credit</c> in <c>merger-admin</c>: creates the credit of the <see cref="CreditIdentity"/> given as the first argument.
+/// </summary>
 [SimpleCommand("create-credit")]
 public class CreateCreditSubcommand : ISimpleCommand
 {

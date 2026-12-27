@@ -3,7 +3,7 @@
 namespace Lp;
 
 /// <summary>
-/// Monolithic data store.
+/// Data that is held in memory and saved as a whole, in the file <see cref="Filename"/>. It contains only test data at present.
 /// </summary>
 [TinyhandObject]
 public sealed partial class Mono

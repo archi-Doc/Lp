@@ -4,6 +4,9 @@ using Netsphere.Crypto;
 
 namespace Lp.T3cs.NetService;
 
+/// <summary>
+/// Lets a borrower authenticate to a credit. There is no implementation yet.
+/// </summary>
 [NetService]
 public interface IBorrowerService : INetService
 {

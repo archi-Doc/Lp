@@ -4,6 +4,9 @@ using Tinyhand;
 
 namespace Lp.NetServices;
 
+/// <summary>
+/// The benchmark result of one runner. The latency is the average in milliseconds.
+/// </summary>
 [TinyhandObject(ImplicitMemberNameAsKey = true)]
 public partial record RemoteBenchRecord
 {

@@ -5,6 +5,9 @@ using Netsphere.Crypto;
 
 namespace Lp.T3cs;
 
+/// <summary>
+/// Lets the holder of the remote key administrate a relay merger. There is no implementation yet.
+/// </summary>
 [NetService]
 public partial interface IRelayMergerAdministration : IMergerAdministration
 {

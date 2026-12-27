@@ -5,6 +5,9 @@ using SimplePrompt;
 
 namespace Lp.Services;
 
+/// <summary>
+/// The console of this node. The colors of the log levels come from <see cref="LpSettings"/>, and have their default values until <see cref="Load"/> is called.
+/// </summary>
 public class ConsoleUserInterfaceService : IUserInterfaceService
 {
     public const string YesOrNoSuffix = "[Y/n] ";

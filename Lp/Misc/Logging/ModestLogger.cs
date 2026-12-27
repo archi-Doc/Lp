@@ -3,7 +3,8 @@
 namespace Lp.Logging;
 
 /// <summary>
-/// Logger with repetition suppression and suppression time function.
+/// Suppresses repeated logs. The caller identifies a log by a number, for example an identifier of <see cref="Hashed"/>, and writes only if it gets a writer.<br/>
+/// Instances are not thread-safe.
 /// </summary>
 public class ModestLogger
 {
@@ -22,6 +23,10 @@ public class ModestLogger
         this.logger = logger;
     }
 
+    /// <summary>
+    /// Suppresses all logs from now on until the duration has elapsed, for example while the application starts.
+    /// </summary>
+    /// <param name="duration">The duration. <see langword="default"/> ends the suppression.</param>
     public void SetSuppressionTime(TimeSpan duration)
     {
         if (duration == default)
@@ -35,11 +40,11 @@ public class ModestLogger
     }
 
     /// <summary>
-    /// Logs a message if the provided identifier is not the same as the last logged identifier.
+    /// Gets a writer if the identifier differs from that of the previous log.
     /// </summary>
-    /// <param name="identifier">The identifier to check.</param>
-    /// <param name="logLevel">The log level for the message.</param>
-    /// <returns>An <see cref="LogWriter"/> if the identifier is different; otherwise, <c>null</c>.</returns>
+    /// <param name="identifier">The identifier of the log.</param>
+    /// <param name="logLevel">The log level.</param>
+    /// <returns>The writer, or <see langword="null"/> if the identifier is the same, the suppression time has not elapsed, or the level has no output.</returns>
     public LogWriter? NonConsecutive(ulong identifier, LogLevel logLevel = LogLevel.Information)
     {
         if (DateTime.UtcNow < this.suppressionTime)
@@ -58,11 +63,18 @@ public class ModestLogger
     }
 
     /// <summary>
-    /// Resets the last identifier so that <see cref="NonConsecutive"/> logs the next message (e.g., when the error occurs again after recovery).
+    /// Forgets the previous identifier, so that <see cref="NonConsecutive"/> does not suppress the next log, for example when an error occurs again after a recovery.
     /// </summary>
     public void ResetNonConsecutive()
         => this.lastIdentifier = default;
 
+    /// <summary>
+    /// Gets a writer if the identifier has not been logged by this method during the interval.
+    /// </summary>
+    /// <param name="interval">The interval.</param>
+    /// <param name="identifier">The identifier of the log.</param>
+    /// <param name="logLevel">The log level.</param>
+    /// <returns>The writer, or <see langword="null"/> if the interval or the suppression time has not elapsed, or the level has no output.</returns>
     public LogWriter? Interval(TimeSpan interval, ulong identifier, LogLevel logLevel = LogLevel.Information)
     {
         var utcNow = DateTime.UtcNow;

@@ -6,6 +6,10 @@ using Tinyhand.IO;
 
 namespace Lp.Content;
 
+/// <summary>
+/// A message on a <see cref="Board"/>.<br/>
+/// Messages are not signed yet, so <see cref="ValidateAndVerify"/> only checks the type.
+/// </summary>
 [TinyhandObject]
 [ValueLinkObject(Isolation = IsolationLevel.Serializable)]
 public partial class Message // : IVerifiable

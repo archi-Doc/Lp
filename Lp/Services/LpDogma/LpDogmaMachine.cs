@@ -6,6 +6,10 @@ using Netsphere.Crypto;
 
 namespace Lp.Services;
 
+/// <summary>
+/// Processes the evols of <see cref="LpDogma"/> for the holder of the Lp key: if this node is a merger, it creates the Lp credit if necessary, and checks whether the credit contains the evol. Adding an evol is not implemented yet.<br/>
+/// The machine runs on every node. It waits until there is an authority with the name <see cref="LpConstants.DomainKeyAlias"/>, asks for its password if necessary, and ends if the input is canceled or the authority does not hold the Lp key.
+/// </summary>
 [MachineObject(UseServiceProvider = true)]
 public partial class LpDogmaMachine : Machine
 {// Control: context.AddTransient<Services.LpDogmaMachine>();

@@ -6,13 +6,16 @@ using Netsphere.Crypto;
 namespace Lp.Services;
 
 /// <summary>
-/// LpDogma defines the initial provisional state of the Lp network.
+/// The initial settings of the Lp network, stored in the file <see cref="Filename"/>. They have an effect only on the node of the holder of the Lp key, where <see cref="LpDogmaMachine"/> processes them.
 /// </summary>
 [TinyhandObject(ImplicitMemberNameAsKey = true)]
 public partial record class LpDogma
 {
     public const string Filename = "LpDogma";
 
+    /// <summary>
+    /// Defines a conversion of points of the Lp credit (<paramref name="LpPoint"/>) to points of the credit defined by the originator and the merger (<paramref name="DestinationPoint"/>). The linker is to sign the linkage between the two credits.
+    /// </summary>
     [TinyhandObject(ImplicitMemberNameAsKey = true)]
     public partial record class Evol(
         Point LpPoint,

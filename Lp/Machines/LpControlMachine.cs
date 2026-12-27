@@ -5,6 +5,9 @@ using SimplePrompt;
 
 namespace Lp.Machines;
 
+/// <summary>
+/// Updates the state of the merger, the relay merger and the linker every second, and terminates the application when <see cref="LpOptions.Lifespan"/> has elapsed.
+/// </summary>
 [MachineObject(UseServiceProvider = true)]
 public partial class LpControlMachine : Machine
 {

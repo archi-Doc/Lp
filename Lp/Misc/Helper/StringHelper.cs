@@ -6,6 +6,9 @@ using Netsphere.Crypto;
 
 namespace Lp;
 
+/// <summary>
+/// Converts objects to text on one line and back, and prepares text for the console.
+/// </summary>
 public static class StringHelper
 {
     private static readonly TinyhandSerializerOptions DeserializeOptions = TinyhandSerializerOptions.ConvertToStrictString with
@@ -13,6 +16,12 @@ public static class StringHelper
         Security = TinyhandSerializerOptions.ConvertToStrictString.Security.WithValidateStringValues(true),
     };
 
+    /// <summary>
+    /// Adds a prefix to each line of a message, and removes the carriage returns.
+    /// </summary>
+    /// <param name="prefix">The prefix.</param>
+    /// <param name="message">The message.</param>
+    /// <returns>The text, in an array rented from <see cref="ArrayPool{T}.Shared"/> that the caller returns, and its length. For an empty message, an empty array that is not rented, and 0.</returns>
     public static (char[] Rent, int Length) AppendPrefix(ReadOnlySpan<char> prefix, ReadOnlySpan<char> message)
     {
         if (message.IsEmpty)
@@ -82,6 +91,12 @@ public static class StringHelper
         return input;
     }
 
+    /// <summary>
+    /// Converts mergers to the text that follows the identifier of a credit.
+    /// </summary>
+    /// <param name="mergers">The mergers.</param>
+    /// <param name="conversionOptions">The options that can replace public keys with aliases.</param>
+    /// <returns>The text, or an empty string if there are more than <see cref="LpConstants.MaxMergers"/> mergers or the conversion fails.</returns>
     public static string ToMergerString(this SignaturePublicKey[] mergers, IConversionOptions? conversionOptions)
     {
         if (mergers.Length > LpConstants.MaxMergers)
@@ -95,10 +110,10 @@ public static class StringHelper
     }
 
     /// <summary>
-    /// Removes control characters and leading white-space and trailing white-space.
+    /// Removes all control characters, and the white space at the start and the end.
     /// </summary>
-    /// <param name="input">The input string.</param>
-    /// <returns>The result.</returns>
+    /// <param name="input">The text.</param>
+    /// <returns>The cleaned text, or the same instance if there is nothing to remove.</returns>
     public static string CleanupInput(this string input)
     {
         if (input.Length <= 256)

@@ -9,6 +9,10 @@ namespace Lp.Services;
 
 #pragma warning disable SA1204 // Static elements should appear before instance elements
 
+/// <summary>
+/// A secret from which the keys of a node, its merger, its relay merger and its linker are derived, so that only one secret has to be kept.<br/>
+/// The same master key always results in the same keys.
+/// </summary>
 [TinyhandObject]
 public sealed partial class MasterKey : IStringConvertible<MasterKey>
 {

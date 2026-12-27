@@ -4,6 +4,10 @@ using Netsphere.Crypto;
 
 namespace Lp.T3cs;
 
+/// <summary>
+/// Lets a client ask a linker to link the two sides of an <see cref="EvolProof"/>.<br/>
+/// The service is not implemented yet, and no node enables it.
+/// </summary>
 [NetService]
 public partial interface ILinkerClient : INetService
 {

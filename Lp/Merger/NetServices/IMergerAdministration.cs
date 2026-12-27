@@ -5,6 +5,10 @@ using Netsphere.Crypto;
 
 namespace Lp.T3cs;
 
+/// <summary>
+/// Lets the holder of the remote key administrate a merger, as the command <c>merger-admin</c> does.<br/>
+/// Call <see cref="Authenticate"/> first, with the key of <see cref="Data.LpOptions.RemotePublicKey"/>. Otherwise, the other methods return <see cref="T3csResult.NotAuthenticated"/> or an invalid key.
+/// </summary>
 [NetService]
 public partial interface IMergerAdministration : INetService
 {
@@ -17,6 +21,9 @@ public partial interface IMergerAdministration : INetService
     Task<T3csResult> AssignDomain(DomainAssignment domainAssignment);
 }
 
+/// <summary>
+/// Implements <see cref="IMergerAdministration"/>. Each connection has its own instance, so an authentication applies only to its connection.
+/// </summary>
 [NetObject]
 public class MergerAdministrationAgent : IMergerAdministration
 {

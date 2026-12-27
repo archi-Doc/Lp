@@ -2,6 +2,9 @@
 
 namespace Lp.Machines;
 
+/// <summary>
+/// An example to copy when a machine is added. Lp does not start it.
+/// </summary>
 [MachineObject(UseServiceProvider = true)]
 // [TinyhandObject(UseServiceProvider = true)]
 public partial class TemplateMachine : Machine

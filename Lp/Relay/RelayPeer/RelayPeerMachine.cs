@@ -2,6 +2,9 @@
 
 namespace Lp.Machines;
 
+/// <summary>
+/// Reserved for the relay peer. It runs unless <see cref="Data.LpOptions.RelayPeerPrivault"/> is empty, but does nothing yet.
+/// </summary>
 [MachineObject(UseServiceProvider = true)]
 public partial class RelayPeerMachine : Machine
 {// Control: context.AddTransient<Machines.RelayPeerMachine>(), Control.RunMachines()

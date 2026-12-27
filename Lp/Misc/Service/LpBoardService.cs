@@ -5,6 +5,10 @@ using Netsphere.Crypto;
 
 namespace Lp.Services;
 
+/// <summary>
+/// Creates message boards. It is not finished: <see cref="CreateBoard"/> has no effect yet.
+/// </summary>
+/// <param name="credentials">The credentials, in which the merger of a board must be known.</param>
 public class LpBoardService(Credentials credentials)
 {
     private readonly Credentials credentials = credentials;
