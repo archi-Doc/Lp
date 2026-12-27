@@ -70,6 +70,16 @@ public class RemoteBenchControlTest : IClassFixture<LpNetworkFixture>
     }
 
     [Fact]
+    public async Task ABenchmarkThatIsCanceledDuringTheTimeCorrectionIsNotStarted()
+    {
+        using var connection = await this.Register();
+        var command = ActivatorUtilities.CreateInstance<RemoteBenchSubcommand>(this.fixture.ServiceProvider);
+        var options = new RemoteBenchOptions() { Total = TestBenchRunner.NoReport, };
+        Assert.Empty(await this.fixture.ReadLog(() => command.Execute(options, [], new(true))));
+        await this.Run(options, () => this.WaitForLog("Start: ")); // The runner is still registered.
+    }
+
+    [Fact]
     public async Task AClosedConnectionIsNotStarted()
     {
         this.fixture.ServiceProvider.GetRequiredService<LpUnit>().NetUnit.Services.EnableNetService<IConnectionTestService>();

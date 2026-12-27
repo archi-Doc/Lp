@@ -19,6 +19,10 @@ internal class RemoteBenchSubcommand : ISimpleCommand<RemoteBenchOptions>
     public async Task Execute(RemoteBenchOptions options, string[] args, CancellationToken cancellationToken)
     {
         await this.ntpCorrection.CorrectMicsAndUnitLogger(cancellationToken: cancellationToken);
+        if (cancellationToken.IsCancellationRequested)
+        {// Canceled during the correction. Do not start the runners.
+            return;
+        }
 
         this.logger.GetWriter()?.Write($"RemoteBench");
         if (this.remoteBenchBroker.Start(options, cancellationToken) is { } task)
