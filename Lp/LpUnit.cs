@@ -70,7 +70,7 @@ public class LpUnit
                 context.AddSingleton<LpBoardService>();
                 context.AddSingleton<CreditService>();
                 context.AddSingleton<ExecutionRoot>();
-                context.AddSingleton<ExecutionStack>();
+                context.Services.AddScoped<ExecutionStack>(); // Scoped for the same reason as LpService: Ctrl+C and Ctrl+Q on this console must not reach the command of a remote user.
 
                 // Console services
                 context.Services.TryAddSingleton<SimpleConsole>(sp => SimpleConsole.Instance);
