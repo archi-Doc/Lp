@@ -2,8 +2,10 @@
 
 using Lp;
 using Lp.Services;
+using Lp.Subcommands;
 using Lp.Subcommands.AuthorityCommand;
 using Microsoft.Extensions.DependencyInjection;
+using Netsphere;
 using Netsphere.Crypto;
 using Tinyhand;
 using Xunit;
@@ -92,6 +94,84 @@ public class AuthoritySubcommandTest : IClassFixture<LpFixture>
         Assert.Equal(2, ui.Lines.Count(x => x == HashedString.Get(Hashed.Dialog.Password.NotMatch)));
         Assert.Null(await this.authorityControl.GetAuthority(this.name, "old", TestContext.Current.CancellationToken));
         Assert.NotNull(await this.authorityControl.GetAuthority(this.name, "new", TestContext.Current.CancellationToken));
+    }
+
+    [Fact]
+    public async Task AnInvalidSeedphraseIsShownButNotLogged()
+    {// The phrase may be almost valid.
+        var phrase = $"{Seedphrase.Create()} x";
+        var ui = new ScriptedUserInterfaceService();
+        await ActivatorUtilities.CreateInstance<NewAuthoritySubcommand>(this.fixture.ServiceProvider, ui).Execute(new() { Name = this.name, Seedphrase = phrase, }, [], TestContext.Current.CancellationToken);
+        Assert.Equal(HashedString.Get(Hashed.Seedphrase.Invalid, phrase), Assert.Single(ui.Lines));
+        Assert.DoesNotContain(phrase, await this.fixture.ReadLog());
+        Assert.False(this.authorityControl.Exists(this.name));
+    }
+
+    [Theory]
+    [InlineData(1)] // Canceled at the current password
+    [InlineData(2, "old")] // At the new password
+    [InlineData(3, "old", "new")] // At the confirmation
+    public async Task ThePasswordIsNotChangedIfItsInputIsCanceled(int requests, params string[] passwords)
+    {
+        this.authorityControl.NewAuthority(this.name, "old", new Authority(new byte[32], AuthorityLifecycle.Application, 0));
+        var ui = new ScriptedUserInterfaceService(passwords);
+        await this.ChangePassword(ui);
+        Assert.Equal(requests, ui.PasswordRequests);
+        Assert.True(this.authorityControl.TryGetAuthority(this.name, "old", out _, out _));
+    }
+
+    [Fact]
+    public async Task AnAuthorityIsNotRemovedWithoutAConfirmation()
+    {
+        var ui = new ScriptedUserInterfaceService(); // Cancels the prompt.
+        await Remove();
+        Assert.Equal(HashedString.Get(Hashed.Authority.NotFound, this.name), Assert.Single(ui.Lines));
+        Assert.Empty(ui.InputTokens);
+
+        this.authorityControl.NewAuthority(this.name, string.Empty, new Authority(new byte[32], AuthorityLifecycle.Application, 0));
+        await Remove();
+        Assert.Single(ui.InputTokens);
+        Assert.True(this.authorityControl.Exists(this.name));
+
+        Task Remove()
+            => ActivatorUtilities.CreateInstance<RemoveAuthoritySubcommand>(this.fixture.ServiceProvider, ui).Execute(new() { AuthorityName = this.name, }, [], TestContext.Current.CancellationToken);
+    }
+
+    [Fact]
+    public async Task AnAuthorityIsListedAndShownWithoutItsSecretKey()
+    {
+        var ui = new ScriptedUserInterfaceService();
+        Assert.Equal(HashedString.Get(Hashed.Authority.NotFound, this.name), await Show());
+
+        var authority = new Authority(null, AuthorityLifecycle.Application, 0);
+        this.authorityControl.NewAuthority(this.name, string.Empty, authority);
+        var line = await Show();
+        Assert.Contains(authority.GetSignaturePublicKey().ToString(), line);
+        Assert.DoesNotContain(authority.GetSeedKey().UnsafeToString(), line);
+
+        ui.Lines.Clear();
+        await ActivatorUtilities.CreateInstance<ListAuthoritySubcommand>(this.fixture.ServiceProvider, ui).Execute([], TestContext.Current.CancellationToken);
+        Assert.Contains(this.name, Assert.Single(ui.Lines).Split(' '));
+
+        async Task<string> Show()
+        {
+            ui.Lines.Clear();
+            await ActivatorUtilities.CreateInstance<ShowAuthoritySubcommand>(this.fixture.ServiceProvider, ui).Execute(new() { AuthorityName = this.name, }, [], TestContext.Current.CancellationToken);
+            return Assert.Single(ui.Lines);
+        }
+    }
+
+    [Fact]
+    public async Task ANewTokenIsSignedByTheAuthority()
+    {
+        var authority = new Authority(null, AuthorityLifecycle.Application, 0);
+        this.authorityControl.NewAuthority(this.name, string.Empty, authority);
+
+        var ui = new ScriptedUserInterfaceService();
+        await ActivatorUtilities.CreateInstance<NewTokenSubcommand>(this.fixture.ServiceProvider, ui).Execute(new() { AuthorityName = this.name, }, [], TestContext.Current.CancellationToken);
+        Assert.True(CertificateToken<ConnectionAgreement>.TryParse(Assert.Single(ui.Lines), out var token, out _));
+        Assert.Equal(authority.GetSignaturePublicKey(), token.PublicKey);
+        Assert.True(token.ValidateAndVerify(token.Salt));
     }
 
     private Task ChangePassword(ScriptedUserInterfaceService ui)

@@ -38,6 +38,42 @@ public class RemoteCommandFailureTest : IClassFixture<LpFixture>
         Assert.Contains($"[ERR {source}] {HashedString.Get(Hashed.Error.Connect, Node.ToString())}", await this.fixture.ReadLog());
     }
 
+    [Theory]
+    [InlineData("remote -Node typo -Code {1}", "Could not parse: typo")]
+    [InlineData("remote -Node {0} -Code unknown", null)] // The missing key is only shown on the console.
+    [InlineData("restart-remote-container -RunnerNode typo -RemotePrivault {1}", nameof(Hashed.Error.Connect))]
+    [InlineData("restart-remote-container -RunnerNode {0}", nameof(Hashed.Error.InvalidPrivateKey))]
+    public async Task AnInvalidNodeOrKeyEndsTheCommandBeforeItConnects(string command, string? expected)
+    {
+        var previous = Environment.GetEnvironmentVariable(NetConstants.RemoteSecretKeyName);
+        Environment.SetEnvironmentVariable(NetConstants.RemoteSecretKeyName, null);
+        try
+        {
+            var log = await this.fixture.ReadLog(() => this.Execute(string.Format(command, Node, SeedKey.NewSignature().UnsafeToString())));
+            Assert.DoesNotContain(HashedString.Get(Hashed.Error.Connect, Node.ToString()), log);
+            expected = expected switch
+            {
+                nameof(Hashed.Error.Connect) => HashedString.Get(Hashed.Error.Connect, "typo"),
+                nameof(Hashed.Error.InvalidPrivateKey) => HashedString.Get(Hashed.Error.InvalidPrivateKey),
+                _ => expected,
+            };
+
+            if (expected is null)
+            {
+                Assert.Empty(log);
+            }
+            else
+            {
+                Assert.EndsWith(expected, log);
+                Assert.Contains("[ERR", log);
+            }
+        }
+        finally
+        {
+            Environment.SetEnvironmentVariable(NetConstants.RemoteSecretKeyName, previous);
+        }
+    }
+
     [Fact]
     public async Task AnUnknownNameIsNotReplacedByTheKeyOfTheEnvironment()
     {
@@ -66,8 +102,7 @@ public class RemoteCommandFailureTest : IClassFixture<LpFixture>
         var node = new NetNode(new NetAddress(IPAddress.Parse("8.8.8.8"), 50_002), Alternative.PublicKey);
         this.fixture.ServiceProvider.GetRequiredService<VaultControl>().Root.AddObject("remote-key", SeedKey.NewSignature());
 
-        await this.Execute($"restart-remote-container -RunnerNode {node} -RemotePrivault remote-key");
-        var log = await this.fixture.ReadLog();
+        var log = await this.fixture.ReadLog(() => this.Execute($"restart-remote-container -RunnerNode {node} -RemotePrivault remote-key"));
         Assert.DoesNotContain(HashedString.Get(Hashed.Error.InvalidPrivateKey), log);
         Assert.Contains(HashedString.Get(Hashed.Error.Connect, node.ToString()), log);
     }

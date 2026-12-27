@@ -99,6 +99,29 @@ public class BatchSubcommandTest : IClassFixture<LpFixture>
         Assert.Equal(["mics",], this.GetCommands(name));
     }
 
+    [Fact]
+    public async Task AnUnknownNameIsReported()
+    {
+        var name = Guid.NewGuid().ToString("N");
+        foreach (var (command, type) in new[] { ("show-batch", "ShowBatch"), ("execute-batch", "ExecuteBatch"), ("remove-batch", "RemoveBatch"), })
+        {
+            var log = await this.fixture.ReadLog(() => this.fixture.Subcommand($"{command} {name}"));
+            Assert.EndsWith($"[WRN {type}] {HashedString.Get(Hashed.CommandGroup.NotFound, name)}", log);
+        }
+    }
+
+    [Fact]
+    public async Task OnlyBatchesAreListed()
+    {
+        this.vaultControl.Root.AddByteArray("text", [1]);
+        this.vaultControl.Root.Add<string[]>(Batch.GetName("listed"), ["mics"]);
+        var ui = new ScriptedUserInterfaceService();
+        await ActivatorUtilities.CreateInstance<Batch.ListBatch>(this.fixture.ServiceProvider, ui).Execute([], TestContext.Current.CancellationToken);
+        var names = Assert.Single(ui.Lines).Split(' ');
+        Assert.Contains("listed", names);
+        Assert.DoesNotContain("text", names);
+    }
+
     private string[] GetCommands(string name)
         => this.vaultControl.Root.TryGet<string[]>(Batch.GetName(name), out var commands, out _) ? commands : [];
 }

@@ -77,6 +77,33 @@ public sealed class RemoteSubcommandTest : IClassFixture<LpNetworkFixture>, IDis
     }
 
     [Fact]
+    public async Task ACommandThatTheServerRejectsEndsTheSession()
+    {
+        this.Enter(
+            () =>
+            {
+                Assert.Equal(NetResult.Success, Task.Run(this.ReleaseRemoteConsole).GetAwaiter().GetResult());
+                return "freeze 0";
+            },
+            () => "freeze 0");
+        await this.Execute(this.fixture.ServerNode);
+        Assert.Contains(HashedString.FromEnum(NetResult.NoNetService), this.ui.Lines);
+        Assert.Single(this.ui.InputTokens);
+    }
+
+    [Fact]
+    public async Task ATerminationAtThePromptEndsOnlyTheSession()
+    {
+        this.ui.WaitsForCancellation = true;
+        var task = this.Execute(this.fixture.ServerNode);
+        await Polling.WaitFor(() => this.ui.InputTokens.Count == 1);
+        this.stack.LastCore!.SendSignal(ExecutionSignal.Terminate);
+        await task;
+        Assert.Contains(HashedString.Get(Hashed.Dialog.Exit), this.ui.Lines);
+        Assert.True(this.fixture.ClientContext.ExecutionRoot.CanContinue);
+    }
+
+    [Fact]
     public async Task ACommandThatCannotBeSentCanBeCanceled()
     {
         using var proxy = new UdpProxy(this.fixture.ServerNode.Address.Port);
@@ -144,6 +171,12 @@ public sealed class RemoteSubcommandTest : IClassFixture<LpNetworkFixture>, IDis
         {
             lpBase.Initialize(lpBase.DataDirectory, options, true, string.Empty);
         }
+    }
+
+    private async Task<NetResult> ReleaseRemoteConsole()
+    {
+        using var connection = await this.fixture.Client.Connect(this.fixture.ServerNode, Connection.ConnectMode.ReuseOnly); // The connection of the command
+        return await connection!.GetService<IConnectionTestService>().ReleaseRemoteConsole();
     }
 
     private void Enter(params string[] lines)

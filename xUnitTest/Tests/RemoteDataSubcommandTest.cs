@@ -26,10 +26,12 @@ public class RemoteDataStub : IRemoteData
 
     public static Func<string, NetResult> OnPut { get; set; } = default!;
 
+    public static Func<NetResult> OnUpdateAgreement { get; set; } = default!;
+
     async Task<NetResult> INetServiceWithUpdateAgreement.UpdateAgreement(CertificateToken<ConnectionAgreement> token)
     {
         TransmissionContext.Current.ServerConnection.Agreement.AcceptAll(token.Target);
-        return NetResult.Success;
+        return OnUpdateAgreement();
     }
 
     async Task<ReceiveStream?> IRemoteData.Get(string identifier) => default;
@@ -68,6 +70,7 @@ public sealed class RemoteDataSubcommandTest : IClassFixture<LpNetworkFixture>, 
         fixture.ServiceProvider.GetRequiredService<LpUnit>().NetUnit.Services.EnableNetService<IRemoteData>();
         RemoteDataStub.Lengths.Clear();
         RemoteDataStub.OnPut = _ => NetResult.Success;
+        RemoteDataStub.OnUpdateAgreement = () => NetResult.Success;
     }
 
     public void Dispose()
@@ -138,6 +141,15 @@ public sealed class RemoteDataSubcommandTest : IClassFixture<LpNetworkFixture>, 
         Assert.DoesNotContain("[ERR", log);
         Assert.DoesNotContain("[WRN", log);
         Assert.Equal(name == Log, RemoteDataStub.Lengths.ContainsKey(Log));
+    }
+
+    [Fact]
+    public async Task ANodeThatRejectsTheConnectionIsAnError()
+    {
+        RemoteDataStub.OnUpdateAgreement = () => NetResult.NotAuthenticated;
+        var log = await this.Execute(TestContext.Current.CancellationToken);
+        Assert.EndsWith($"[ERR {nameof(RemoteDataSubcommand)}] {HashedString.Get(Hashed.Error.Connect, this.fixture.ServerNode.ToString())}", log);
+        Assert.Empty(RemoteDataStub.Lengths);
     }
 
     [Fact]

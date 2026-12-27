@@ -379,7 +379,7 @@ public class CredentialNodesTest
     /// <summary>
     /// An evidence that always passes the verification. The verification of a <see cref="CredentialEvidence"/> fails until the authorization of credentials is decided (B8).
     /// </summary>
-    private sealed class VerifiedEvidence : CredentialEvidence
+    internal sealed class VerifiedEvidence : CredentialEvidence
     {
         public VerifiedEvidence(CredentialProof proof)
             : base(proof)

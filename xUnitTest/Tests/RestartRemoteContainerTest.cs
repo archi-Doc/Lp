@@ -23,11 +23,13 @@ public class RemoteControlStub : IRemoteControl
 
     public static Action? OnRestart { get; set; }
 
+    public static NetResult Result { get; set; }
+
     async Task<NetResult> IRemoteControl.Restart()
     {
         RestartCount++;
         OnRestart?.Invoke();
-        return NetResult.Success;
+        return Result;
     }
 }
 
@@ -51,6 +53,7 @@ public sealed class RestartRemoteContainerTest : IClassFixture<LpNetworkFixture>
         this.retransmissionTimeout = fixture.Client.PacketTerminal.RetransmissionTimeoutMics;
         fixture.ServiceProvider.GetRequiredService<LpUnit>().NetUnit.Services.EnableNetService<IRemoteControl>();
         RemoteControlStub.RestartCount = 0;
+        RemoteControlStub.Result = NetResult.Success;
     }
 
     public void Dispose()
@@ -82,6 +85,57 @@ public sealed class RestartRemoteContainerTest : IClassFixture<LpNetworkFixture>
         var log = await this.Execute(TestContext.Current.CancellationToken);
         Assert.Equal(1, RemoteControlStub.RestartCount);
         Assert.EndsWith($"[ERR {nameof(RestartRemoteContainerSubcommand)}] {HashedString.Get(Hashed.Error.NoPingFromContainer)}", log);
+    }
+
+    [Fact]
+    public async Task AContainerThatIsNotRunningIsRestartedAndAFailedRestartEndsTheCommand()
+    {
+        using var connection = await this.fixture.Client.Connect(this.fixture.ServerNode); // The command reuses it, so the short timeout applies only to the ping.
+        Assert.NotNull(connection);
+        this.container.Cut();
+        this.fixture.Client.PacketTerminal.RetransmissionTimeoutMics = Mics.FromMilliseconds(10);
+        RemoteControlStub.Result = NetResult.InvalidOperation;
+        var log = await this.Execute(TestContext.Current.CancellationToken);
+        Assert.Equal(1, RemoteControlStub.RestartCount);
+        Assert.Contains($"[ERR {nameof(RestartRemoteContainerSubcommand)}] {HashedString.Get(Hashed.Error.NoPingFromContainer)}", log);
+        Assert.EndsWith($"[ERR {nameof(RestartRemoteContainerSubcommand)}] Restart: {NetResult.InvalidOperation}", log);
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task AfterTheRestartTheCommandCanBeCanceledAtOnce(bool whilePinging)
+    {
+        using var source = new CancellationTokenSource();
+        RemoteControlStub.OnRestart = () =>
+        {
+            this.container.Cut();
+            this.fixture.Client.PacketTerminal.RetransmissionTimeoutMics = Mics.FromMilliseconds(10);
+            if (!whilePinging)
+            {// The command waits for the start of the container.
+                source.Cancel();
+            }
+        };
+
+        var command = ActivatorUtilities.CreateInstance<RestartRemoteContainerSubcommand>(this.fixture.ServiceProvider, this.fixture.Client);
+        command.WaitInterval = whilePinging ? TimeSpan.Zero : TimeSpan.FromMinutes(1);
+        command.PingInterval = TimeSpan.FromMinutes(1);
+        var options = new RestartRemoteContainerOptions() { RunnerNode = this.fixture.ServerNode.ToString(), RemotePrivault = SeedKey.UnsafeToString(), ContainerPort = (ushort)this.container.Port, };
+        var failedPing = $"Ping 127.0.0.1:{this.container.Port}: {NetResult.Timeout}";
+        var log = await this.fixture.ReadLog(async () =>
+        {
+            var task = command.Execute(options, [], source.Token);
+            if (whilePinging)
+            {
+                await Polling.WaitFor(async () => (await this.fixture.ReadLog()).Contains(failedPing));
+                source.Cancel();
+            }
+
+            await task.WaitAsync(TimeSpan.FromSeconds(20), TestContext.Current.CancellationToken);
+        });
+
+        Assert.Equal(1, RemoteControlStub.RestartCount);
+        Assert.EndsWith(whilePinging ? failedPing : "Waiting...", log);
     }
 
     [Fact]
