@@ -15,7 +15,8 @@ public partial class PeerProof : ProofWithPublicKey
     private const int MaxRandom = 100;
 
     /// <summary>
-    /// The announced peers of a domain, with one proof for each key.
+    /// The announced peers of a domain.<br/>
+    /// The collection accepts several proofs for the same key, so remove the old proof before you add a new one.
     /// </summary>
     [TinyhandObject(External = true)]
     public partial class GoshujinClass

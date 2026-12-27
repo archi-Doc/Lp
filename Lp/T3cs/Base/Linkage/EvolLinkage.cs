@@ -7,7 +7,8 @@ using ValueLink.Integrality;
 namespace Lp.T3cs;
 
 /// <summary>
-/// The linkage for an evol, which converts a value in one credit into a value in another. A collection contains one linkage for each linker.<br/>
+/// The linkage for an evol, which converts a value in one credit into a value in another.<br/>
+/// <see cref="Integrality"/> keeps one linkage for each linker in a collection; <c>Add()</c> does not check this.<br/>
 /// Unfinished: <c>TryCreate()</c> accepts an <see cref="EvolProof"/>, but <see cref="Proof1"/>, <see cref="Proof2"/> and a collection need a <see cref="LinkProof"/>.
 /// </summary>
 [TinyhandObject]

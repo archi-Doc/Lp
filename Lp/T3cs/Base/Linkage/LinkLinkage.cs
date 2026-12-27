@@ -8,7 +8,7 @@ namespace Lp.T3cs;
 
 /// <summary>
 /// A linkage that connects two credits through a linker, with a <see cref="LinkProof"/> for each credit.<br/>
-/// A collection, for example <see cref="CredentialLinks"/>, contains one linkage for each linker.
+/// <see cref="Integrality"/> keeps one linkage for each linker in a collection, for example in <see cref="CredentialLinks"/>; <c>Add()</c> does not check this.
 /// </summary>
 [TinyhandObject]
 [ValueLinkObject(Isolation = IsolationLevel.Serializable, Integrality = true)]
