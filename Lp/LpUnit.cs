@@ -633,7 +633,7 @@ public class LpUnit
             {// 1st: Tries to parse as SignaturePrivateKey, 2nd : Tries to get from Vault.
                 if (!this.VaultControl.Root.TryGetObject<SeedKey>(privault, out seedKey, out _))
                 {
-                    seedKey = this.CreateSeedKey(privault);
+                    seedKey = this.CreateSeedKey(nameof(LpOptions.RelayPeerPrivault), privault);
                 }
             }
         }
@@ -645,7 +645,7 @@ public class LpUnit
             {// 1st: Tries to parse as SignaturePrivateKey, 2nd : Tries to get from Vault.
                 if (!this.VaultControl.Root.TryGetObject<SeedKey>(privault, out seedKey, out _))
                 {
-                    seedKey = this.CreateSeedKey(privault);
+                    seedKey = this.CreateSeedKey(nameof(LpOptions.ContentPeerPrivault), privault);
                 }
             }
         }
@@ -685,7 +685,7 @@ public class LpUnit
         if (!string.IsNullOrEmpty(code))
         {// Enable merger
             var seedKey = await this.lpService.GetSeedKeyForStartup(code);
-            seedKey ??= this.CreateSeedKey(code);
+            seedKey ??= this.CreateSeedKey(nameof(LpOptions.MergerCode), code);
 
             context.ServiceProvider.GetRequiredService<Merger>().Initialize(crystalControl, seedKey);
             this.NetUnit.Services.EnableNetService<IMergerService>();
@@ -701,7 +701,7 @@ public class LpUnit
         {// RelayMergerCode is valid
             var relayMergerCode = this.LpBase.Options.RelayMergerCode;
             var seedKey = await this.lpService.GetSeedKeyForStartup(relayMergerCode);
-            seedKey ??= this.CreateSeedKey(relayMergerCode);
+            seedKey ??= this.CreateSeedKey(nameof(LpOptions.RelayMergerCode), relayMergerCode);
 
             context.ServiceProvider.GetRequiredService<RelayMerger>().Initialize(crystalControl, seedKey);
             this.NetUnit.Services.EnableNetService<IRelayMergerService>();
@@ -933,11 +933,18 @@ public class LpUnit
     /// <summary>
     /// Creates the key of a merger or a peer for which no key exists, and adds it to the vault.
     /// </summary>
+    /// <param name="optionName">The name of the option that specifies the code.</param>
     /// <param name="code">The code, which becomes the name of the key.</param>
     /// <returns>The new key.</returns>
-    /// <exception cref="PanicException">The code names another item of the vault.</exception>
-    private SeedKey CreateSeedKey(string code)
+    /// <exception cref="PanicException">The code is an invalid private key, or it names another item of the vault.</exception>
+    private SeedKey CreateSeedKey(string optionName, string code)
     {
+        if (code.AsSpan().TrimStart().StartsWith(SeedKeyHelper.PrivateKeyBracket))
+        {// A mistyped private key is almost the correct secret. Neither show it nor use it as a name.
+            this.UserInterfaceService.WriteLineError(Hashed.Error.Parse, optionName);
+            throw new PanicException();
+        }
+
         var seedKey = SeedKey.NewSignature();
         if (!this.VaultControl.Root.TryAddObject(code, seedKey, out _))
         {// The item is not a readable key. Do not replace it.

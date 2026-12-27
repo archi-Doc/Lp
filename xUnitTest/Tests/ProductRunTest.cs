@@ -164,6 +164,29 @@ public sealed class ProductRunTest : IDisposable
     }
 
     [Theory]
+    [InlineData(nameof(LpOptions.MergerCode))]
+    [InlineData(nameof(LpOptions.RelayMergerCode))]
+    [InlineData(nameof(LpOptions.RelayPeerPrivault))]
+    [InlineData(nameof(LpOptions.ContentPeerPrivault))]
+    public async Task AMistypedPrivateKeyIsNotUsedAsAName(string option)
+    {
+        var text = SeedKey.NewSignature().UnsafeToString();
+        var mistyped = $" {text[..10]}{(text[10] == 'A' ? 'B' : 'A')}{text[11..]}"; // SeedKey.TryParse ignores the space.
+        Assert.False(SeedKey.TryParse(mistyped, out _));
+        this.SetCode(option, mistyped);
+        this.DisableNtp();
+        var ui = new ScriptedUserInterfaceService();
+        var context = await this.Run(context => context.Services.AddScoped<IUserInterfaceService>(x => ui));
+
+        var log = this.ReadLog();
+        Assert.EndsWith("Aborted", log.TrimEnd());
+        Assert.Contains(HashedString.Get(Hashed.Error.Parse, option), ui.Lines);
+        Assert.DoesNotContain(mistyped.Trim(), log);
+        Assert.DoesNotContain(ui.Lines, x => x.Contains(mistyped.Trim()));
+        Assert.DoesNotContain((await LoadVault(context)).Root.GetNames(), x => x.Contains(mistyped.Trim()));
+    }
+
+    [Theory]
     [InlineData(nameof(IUnitPersistable.LoadAsync))]
     [InlineData(nameof(IUnitPersistable.SaveAsync))]
     public async Task TheProcessEndsAfterAFailureOfTheData(string method)
