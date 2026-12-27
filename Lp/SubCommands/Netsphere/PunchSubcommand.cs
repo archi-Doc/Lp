@@ -68,6 +68,11 @@ public class PunchSubcommand : ISimpleCommand<PunchOptions>
         var packetTerminal = this.netUnit.NetTerminal.PacketTerminal;
         var p = new PunchPacket(relayEndpoint, ownEndpoint);
         var result = await packetTerminal.SendAndReceive<PunchPacket, PunchPacketResponse>(node.Address, p, cancellationToken: cancellationToken);
+        if (cancellationToken.IsCancellationRequested)
+        {// Canceled while waiting for the response
+            return;
+        }
+
         this.logger.GetWriter(result.Result == NetResult.Success ? LogLevel.Information : LogLevel.Error)?.Write(result.ToString());
     }
 

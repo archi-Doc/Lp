@@ -22,8 +22,8 @@ public static class NetsphereHelper
     /// </summary>
     /// <param name="robustConnection">The connection of the session, or <see langword="null"/> if there is no session.</param>
     /// <param name="logger">The logger of the command.</param>
-    /// <param name="cancellationToken">The token of the command. It is checked after the attempt to connect, which cannot be canceled.</param>
-    /// <returns>The connection, or <see langword="null"/> if the command must end: there is no connection, or the command was canceled. In the latter case the connection remains available for the next command.</returns>
+    /// <param name="cancellationToken">The token of the command. It is checked after the attempt to connect, which cannot be interrupted.</param>
+    /// <returns>The connection, or <see langword="null"/> if the command must end: there is no connection, or the command was canceled. In the latter case the next command can connect at once.</returns>
     public static async ValueTask<ClientConnection?> Get(this RobustConnection? robustConnection, ILogger logger, CancellationToken cancellationToken = default)
     {
         if (robustConnection is null)
@@ -31,7 +31,7 @@ public static class NetsphereHelper
             return null;
         }
 
-        var connection = await robustConnection.Get();
+        var connection = await robustConnection.Get(cancellationToken);
         if (cancellationToken.IsCancellationRequested)
         {// Canceled while connecting. This is not a failure of the connection.
             return null;

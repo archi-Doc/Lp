@@ -63,7 +63,7 @@ public class PingSubcommand : ISimpleCommand<PingOptions>
                 this.LpUnit.NetUnit.NetStats.ReportEndpoint(endpoint);
             }
         }
-        else
+        else if (!cancellationToken.IsCancellationRequested)
         {
             this.logger.GetWriter(LogLevel.Error)?.Write($"{result}");
         }

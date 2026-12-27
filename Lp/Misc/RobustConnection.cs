@@ -14,8 +14,9 @@ public sealed class RobustConnection : IDisposable
     /// Authenticates a new connection before <see cref="Get"/> returns it.
     /// </summary>
     /// <param name="connection">The new connection.</param>
+    /// <param name="cancellationToken">The token of the call of <see cref="Get"/> that connects. Each attempt can have another token.</param>
     /// <returns><see langword="true"/> if the authentication succeeded. Otherwise, the connection is closed, and <see cref="Get"/> returns <see langword="null"/>.</returns>
-    public delegate Task<bool> AuthenticationDelegate(ClientConnection connection);
+    public delegate Task<bool> AuthenticationDelegate(ClientConnection connection, CancellationToken cancellationToken);
 
     /// <summary>
     /// Creates instances of <see cref="RobustConnection"/>.
@@ -58,7 +59,7 @@ public sealed class RobustConnection : IDisposable
     public NetNode DestinationNode { get; }
 
     /// <summary>
-    /// Gets or sets the time (in microseconds) after the end of an attempt during which <see cref="Get"/> does not connect again. 0 disables the suppression.
+    /// Gets or sets the time (in microseconds) after the end of an attempt during which <see cref="Get"/> does not connect again. 0 disables the suppression, and an attempt that was canceled does not start it.
     /// </summary>
     public long DurationToSuppressReconnection { get; set; } = Mics.FromSeconds(1);
 
@@ -104,8 +105,9 @@ public sealed class RobustConnection : IDisposable
     /// <summary>
     /// Gets the active connection, or connects again. This object owns the connection, so the caller does not dispose it.
     /// </summary>
-    /// <returns>The connection, or <see langword="null"/> if the connection or the authentication failed, or if the last attempt ended less than <see cref="DurationToSuppressReconnection"/> ago.</returns>
-    public async ValueTask<ClientConnection?> Get()
+    /// <param name="cancellationToken">The token of the caller. It ends the wait for the attempt of another caller. The own attempt to connect cannot be interrupted, but the new connection is then closed and not authenticated.</param>
+    /// <returns>The connection, or <see langword="null"/> if the connection or the authentication failed or was canceled, or if the last attempt ended less than <see cref="DurationToSuppressReconnection"/> ago.</returns>
+    public async ValueTask<ClientConnection?> Get(CancellationToken cancellationToken = default)
     {
         var currentConnection = this.connection; // Since it is outside the lock statement, the reference to connection is not safe.
         if (currentConnection?.IsActive == true)
@@ -115,7 +117,11 @@ public sealed class RobustConnection : IDisposable
 
         ClientConnection? newConnection = default;
         var attempted = false;
-        await this.semaphore.EnterAsync().ConfigureAwait(false);
+        if (!await this.semaphore.EnterAsync(cancellationToken).ConfigureAwait(false))
+        {// Canceled while another caller connects
+            return default;
+        }
+
         try
         {
             if (this.connection?.IsActive == true)
@@ -139,14 +145,14 @@ public sealed class RobustConnection : IDisposable
             }
 
             newConnection = await this.NetTerminal.Connect(this.DestinationNode, Connection.ConnectMode.NoReuse).ConfigureAwait(false);
-            if (newConnection is null)
-            {// Failed to connect
+            if (newConnection is null || cancellationToken.IsCancellationRequested)
+            {// Failed to connect, or canceled while connecting. Do not send a token after the cancellation.
                 return default;
             }
 
             if (this.authenticationDelegate is not null)
             {// Authenticate delegate
-                if (!await this.authenticationDelegate(newConnection).ConfigureAwait(false))
+                if (!await this.authenticationDelegate(newConnection, cancellationToken).ConfigureAwait(false))
                 {
                     return default;
                 }
@@ -161,7 +167,7 @@ public sealed class RobustConnection : IDisposable
                 newConnection.Dispose();
             }
 
-            if (attempted)
+            if (attempted && !cancellationToken.IsCancellationRequested)
             {// Measured from the end: an attempt can take longer than the suppression, and other callers wait for it.
                 this.lastConnectionMics = Mics.GetSystem();
             }

@@ -79,10 +79,7 @@ public class Command : ISimpleCommand<CommandOptions>
         this.userInterfaceService.WriteLine($"Node: {node.ToString()}");
         this.userInterfaceService.WriteLine($"Remote key: {seedKey.GetSignaturePublicKey()}");
 
-        this.nestedcommand.RobustConnection = this.robustConnectionFactory.Create(node, async connection =>
-        {// If the command is canceled while it connects, do not send a token of the remote key.
-            return !cancellationToken.IsCancellationRequested && await Authenticate(connection, seedKey, this.logger, cancellationToken);
-        });
+        this.nestedcommand.RobustConnection = this.robustConnectionFactory.Create(node, (connection, token) => Authenticate(connection, seedKey, this.logger, token));
 
         try
         {
@@ -108,7 +105,7 @@ public class Command : ISimpleCommand<CommandOptions>
     /// <param name="connection">The connection.</param>
     /// <param name="seedKey">The key whose public key the merger accepts.</param>
     /// <param name="logger">The logger.</param>
-    /// <param name="cancellationToken">The token of the command. A failure after the cancellation is not logged.</param>
+    /// <param name="cancellationToken">The token of the command that connects. A failure after the cancellation is not logged.</param>
     /// <returns><see langword="true"/> if the authentication succeeded.</returns>
     internal static async Task<bool> Authenticate(ClientConnection connection, SeedKey seedKey, ILogger logger, CancellationToken cancellationToken)
     {

@@ -2,6 +2,7 @@
 
 using System.Net;
 using System.Net.Sockets;
+using System.Runtime.CompilerServices;
 using CrystalData;
 using Lp;
 using Lp.Net;
@@ -27,28 +28,34 @@ public sealed class NetSubcommandTest : IClassFixture<LpNetworkFixture>, IDispos
 {// The commands that send a request to another node
     private const string UnsafeName = "\u001b[2J\r\nNode"; // An escape sequence could clear the screen, and a line break could imitate another line of the log.
     private const string SafeName = "[2JNode";
+    private static readonly TimeSpan Timeout = TimeSpan.FromSeconds(20);
 
     private readonly LpNetworkFixture fixture;
     private readonly NetNode clientNode;
     private readonly UdpClient silentSocket = new(new IPEndPoint(IPAddress.Loopback, 0));
     private readonly NetNode silentNode; // Never answers.
     private readonly LocalAddressScope localAddresses = new();
-    private readonly PacketTerminal packetTerminal; // Of the commands
+    private readonly NetTerminal netTerminal; // Of the commands
+    private readonly PacketTerminal packetTerminal;
     private readonly long retransmissionTimeout;
+    private readonly TimeSpan packetTransmissionTimeout;
 
     public NetSubcommandTest(LpNetworkFixture fixture)
     {
         this.fixture = fixture;
         this.clientNode = new(new NetAddress(IPAddress.Loopback, (ushort)fixture.Client.Port), fixture.Client.NodePublicKey);
         this.silentNode = new(new NetAddress(IPAddress.Loopback, (ushort)((IPEndPoint)this.silentSocket.Client.LocalEndPoint!).Port), Alternative.PublicKey);
-        this.packetTerminal = fixture.ServiceProvider.GetRequiredService<LpUnit>().NetUnit.NetTerminal.PacketTerminal;
+        this.netTerminal = fixture.ServiceProvider.GetRequiredService<LpUnit>().NetUnit.NetTerminal;
+        this.packetTerminal = this.netTerminal.PacketTerminal;
         this.retransmissionTimeout = this.packetTerminal.RetransmissionTimeoutMics;
+        this.packetTransmissionTimeout = this.netTerminal.PacketTransmissionTimeout;
     }
 
     public void Dispose()
     {
         this.localAddresses.Dispose();
         this.packetTerminal.RetransmissionTimeoutMics = this.retransmissionTimeout;
+        SetPacketTransmissionTimeout(this.netTerminal, this.packetTransmissionTimeout);
         this.fixture.ServiceProvider.GetRequiredService<LpUnit>().NetUnit.NetStats.Reset();
         this.fixture.ClientContext.ServiceProvider.GetRequiredService<NetBase>().AllowUnsafeConnection = false;
         this.silentSocket.Dispose();
@@ -136,8 +143,9 @@ public sealed class NetSubcommandTest : IClassFixture<LpNetworkFixture>, IDispos
     public async Task ACanceledPingEndsWithoutWaitingForTheResponse()
     {
         using var source = new CancellationTokenSource();
-        var log = await this.Execute<PingSubcommand>(x => Cancel(x.Execute(new() { Node = this.silentNode.Address.ToString(), }, [], source.Token), source));
-        Assert.Contains("[ERR PingSubcommand] (Canceled,", log); // Otherwise, the packet times out.
+        this.SetLongTimeouts();
+        var log = await this.Execute<PingSubcommand>(x => Cancel(x.Execute(new() { Node = this.silentNode.Address.ToString(), }, [], source.Token), source).WaitAsync(Timeout));
+        Assert.EndsWith($"[INF {nameof(PingSubcommand)}] Ping: {this.silentNode.Address}", log); // Not a failure
     }
 
     [Fact]
@@ -146,9 +154,9 @@ public sealed class NetSubcommandTest : IClassFixture<LpNetworkFixture>, IDispos
         var netStats = this.fixture.ServiceProvider.GetRequiredService<LpUnit>().NetUnit.NetStats;
         netStats.ReportEndpoint(new(IPAddress.Parse("8.8.8.8"), 50_000)); // The own address
         using var source = new CancellationTokenSource();
-        var log = await this.Execute<PunchSubcommand>(x => Cancel(x.Execute(new() { DestinationNode = this.silentNode.ToString(), }, [], source.Token), source));
-        netStats.Reset();
-        Assert.Contains("[ERR PunchSubcommand] (Canceled,", log);
+        this.SetLongTimeouts();
+        var log = await this.Execute<PunchSubcommand>(x => Cancel(x.Execute(new() { DestinationNode = this.silentNode.ToString(), }, [], source.Token), source).WaitAsync(Timeout));
+        Assert.Empty(log);
     }
 
     [Fact]
@@ -163,6 +171,30 @@ public sealed class NetSubcommandTest : IClassFixture<LpNetworkFixture>, IDispos
         using var result = await Cancel(lpService.ConnectAndAuthenticate<IMergerService>(credentialEvidence, seedKey, default, source.Token), source);
         Assert.Equal(NetResult.Canceled, result.Result);
         Assert.Empty(ui.Lines);
+    }
+
+    [Fact]
+    public async Task ACanceledAuthenticationOfAnOwnerIsNotAFailure()
+    {// The merger does not know the owner.
+        this.fixture.ServiceProvider.GetRequiredService<LpUnit>().NetUnit.Services.EnableNetService<IMergerService>();
+        using var source = new CancellationTokenSource();
+        using var proxy = new UdpProxy(this.fixture.ServerNode.Address.Port);
+        var count = 0;
+        proxy.OnForward = () =>
+        {
+            if (Interlocked.Increment(ref count) == 3)
+            {// The first two packets establish the connection, and the third one contains the token.
+                source.Cancel();
+            }
+        };
+
+        var node = new NetNode(new NetAddress(IPAddress.Loopback, (ushort)proxy.Port), this.fixture.ServerNode.PublicKey);
+        var seedKey = SeedKey.NewSignature();
+        var credentialEvidence = new CredentialEvidence(new(seedKey.GetSignaturePublicKey(), CredentialKind.Merger, new MergerState() { NetNode = node, }));
+        var lpService = ActivatorUtilities.CreateInstance<LpService>(this.fixture.ServiceProvider, this.fixture.Client);
+        using var result = await lpService.ConnectAndAuthenticate<IMergerService>(credentialEvidence, seedKey, new Credit(default, [seedKey.GetSignaturePublicKey()]), source.Token);
+        Assert.True(source.IsCancellationRequested);
+        Assert.Equal(NetResult.Canceled, result.Result);
     }
 
     [Fact]
@@ -278,6 +310,15 @@ public sealed class NetSubcommandTest : IClassFixture<LpNetworkFixture>, IDispos
     {// The method has returned the task, so it is waiting for the response.
         source.Cancel();
         return task;
+    }
+
+    [UnsafeAccessor(UnsafeAccessorKind.Method, Name = "set_PacketTransmissionTimeout")]
+    private static extern void SetPacketTransmissionTimeout(NetTerminal netTerminal, TimeSpan value);
+
+    private void SetLongTimeouts()
+    {// A command that does not observe its token waits longer than the test.
+        this.packetTerminal.RetransmissionTimeoutMics = Mics.FromMinutes(1);
+        SetPacketTransmissionTimeout(this.netTerminal, TimeSpan.FromMinutes(1));
     }
 
     private Task<string> Punch(NetNode node)

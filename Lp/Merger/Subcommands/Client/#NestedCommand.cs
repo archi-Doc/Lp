@@ -82,7 +82,7 @@ public class Command : ISimpleCommand<Command.Options>
             return;
         }
 
-        this.nestedcommand.RobustConnection = this.robustConnectionFactory.Create(node, x => NetsphereHelper.SetAuthenticationToken(x, this.nestedcommand.Authority));
+        this.nestedcommand.RobustConnection = this.robustConnectionFactory.Create(node, (x, _) => NetsphereHelper.SetAuthenticationToken(x, this.nestedcommand.Authority));
         // this.nestedcommand.RobustConnection = this.robustConnectionFactory.Create(node, x => RobustConnection.SetAuthenticationToken(x, authority.UnsafeGetPrivateKey()));
         this.userInterfaceService.WriteLine(node.ToString());
         try

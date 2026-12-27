@@ -55,7 +55,7 @@ public sealed class MergerSubcommandTest : IClassFixture<LpNetworkFixture>, IDis
         var nestedCommand = scope.ServiceProvider.GetRequiredService<NestedCommand>();
         var command = scope.ServiceProvider.GetRequiredService<ShowMergerKeySubcommand>();
 
-        using (nestedCommand.RobustConnection = this.fixture.CreateRobustConnection(async x => true))
+        using (nestedCommand.RobustConnection = this.fixture.CreateRobustConnection(async (x, _) => true))
         {// Not authenticated, so the server does not return the key.
             await command.Execute([], TestContext.Current.CancellationToken);
             var log = await this.fixture.ReadLog();
@@ -83,17 +83,17 @@ public sealed class MergerSubcommandTest : IClassFixture<LpNetworkFixture>, IDis
         Assert.EndsWith($"[INF {nameof(CreateCreditSubcommand)}] {T3csResult.Success}", log);
         Assert.NotNull(await this.merger.GetEquityCredit(identity.ToCredit()!));
 
-        Task<bool> CancelAndAuthenticate(ClientConnection connection)
+        Task<bool> CancelAndAuthenticate(ClientConnection connection, CancellationToken cancellationToken)
         {
             source.Cancel();
-            return this.Authenticate(connection);
+            return this.Authenticate(connection, cancellationToken);
         }
     }
 
     [Fact]
     public async Task ACreditThatIsNotCreatedIsAnError()
     {
-        var log = await this.CreateCredit(this.NewCreditIdentity(), async x => true, TestContext.Current.CancellationToken);
+        var log = await this.CreateCredit(this.NewCreditIdentity(), async (x, _) => true, TestContext.Current.CancellationToken);
         Assert.EndsWith($"[ERR {nameof(CreateCreditSubcommand)}] {T3csResult.NotAuthenticated}", log);
     }
 
@@ -103,9 +103,9 @@ public sealed class MergerSubcommandTest : IClassFixture<LpNetworkFixture>, IDis
         var services = this.fixture.ServiceProvider.GetRequiredService<NetUnit>().Services;
         var logger = this.fixture.ServiceProvider.GetRequiredService<ILogger<Command>>();
 
-        using (var robustConnection = this.fixture.CreateRobustConnection(x => Command.Authenticate(x, this.fixture.RemoteSeedKey, logger, TestContext.Current.CancellationToken)))
+        using (var robustConnection = this.fixture.CreateRobustConnection((x, token) => Command.Authenticate(x, this.fixture.RemoteSeedKey, logger, token)))
         {
-            Assert.NotNull(await robustConnection.Get());
+            Assert.NotNull(await robustConnection.Get(TestContext.Current.CancellationToken));
         }
 
         await Fail(SeedKey.NewSignature(), NetResult.NotAuthenticated);
@@ -116,8 +116,8 @@ public sealed class MergerSubcommandTest : IClassFixture<LpNetworkFixture>, IDis
 
         async Task Fail(SeedKey seedKey, NetResult result)
         {
-            using var robustConnection = this.fixture.CreateRobustConnection(x => Command.Authenticate(x, seedKey, logger, TestContext.Current.CancellationToken));
-            var log = await this.fixture.ReadLog(async () => Assert.Null(await robustConnection.Get()));
+            using var robustConnection = this.fixture.CreateRobustConnection((x, token) => Command.Authenticate(x, seedKey, logger, token));
+            var log = await this.fixture.ReadLog(async () => Assert.Null(await robustConnection.Get(TestContext.Current.CancellationToken)));
             Assert.Contains($"[ERR {nameof(Command)}] {HashedString.FromEnum(result)}", log);
         }
     }
@@ -232,6 +232,54 @@ public sealed class MergerSubcommandTest : IClassFixture<LpNetworkFixture>, IDis
     }
 
     [Fact]
+    public async Task ACanceledCommandOfTheSessionIsNotAFailureWhenItAuthenticatesAgain()
+    {
+        var netServices = this.fixture.ServiceProvider.GetRequiredService<NetUnit>().Services;
+        using var proxy = new UdpProxy(this.fixture.ServerNode.Address.Port);
+        var options = this.AdministratorOptions with { Node = this.GetNode(proxy).ToString(), };
+        var commands = 0;
+        var packets = 0;
+        try
+        {
+            var log = await this.Run<Command>((x, token) => x.Execute(options, [], token), EnterLine);
+            Assert.Contains(HashedString.Get(Hashed.Dialog.Canceled), this.ui.Lines);
+            Assert.DoesNotContain("[ERR", log);
+        }
+        finally
+        {
+            netServices.EnableNetService<IMergerAdministration>();
+        }
+
+        string? EnterLine(IServiceProvider serviceProvider)
+        {
+            if (++commands > 1)
+            {
+                return "exit";
+            }
+
+            // The connection of the session is lost, and the server refuses the next one.
+            var robustConnection = serviceProvider.GetRequiredService<NestedCommand>().RobustConnection!;
+            robustConnection.DurationToSuppressReconnection = 0;
+            proxy.OnForward = () => Interlocked.Increment(ref packets);
+            robustConnection.Dispose();
+            Assert.True(SpinWait.SpinUntil(() => Volatile.Read(ref packets) > 0, TimeSpan.FromSeconds(20))); // The end of the connection
+            netServices.DisableService<IMergerAdministration>();
+
+            packets = 0;
+            var stack = serviceProvider.GetRequiredService<ExecutionStack>();
+            proxy.OnForward = () =>
+            {
+                if (Interlocked.Increment(ref packets) == 3)
+                {// The first two packets establish the connection, and the third one contains the token.
+                    stack.LastCore!.SendSignal(ExecutionSignal.Cancel);
+                }
+            };
+
+            return "show-merger-key";
+        }
+    }
+
+    [Fact]
     public async Task ARequestThatIsCanceledIsNotAFailure()
     {
         this.fixture.ServiceProvider.GetRequiredService<NetUnit>().Services.DisableService<IMergerService>();
@@ -244,7 +292,7 @@ public sealed class MergerSubcommandTest : IClassFixture<LpNetworkFixture>, IDis
         {// The server cannot fulfill the request, and the user cancels before the response.
             using var source = new CancellationTokenSource();
             using var proxy = new UdpProxy(this.fixture.ServerNode.Address.Port);
-            using var robustConnection = new RobustConnection.Factory(this.fixture.Client).Create(this.GetNode(proxy), async _ =>
+            using var robustConnection = new RobustConnection.Factory(this.fixture.Client).Create(this.GetNode(proxy), async (_, _) =>
             {// The connection exists, so the next packet is the request.
                 proxy.OnForward = source.Cancel;
                 return true;
@@ -289,7 +337,7 @@ public sealed class MergerSubcommandTest : IClassFixture<LpNetworkFixture>, IDis
             var session = scope.ServiceProvider.GetRequiredService<MergerClient.NestedCommand>();
             session.Authority = NewAuthority();
             var authority = getAuthorityOfTheConnection(session.Authority);
-            using var robustConnection = session.RobustConnection = this.fixture.CreateRobustConnection(x => NetsphereHelper.SetAuthenticationToken(x, authority));
+            using var robustConnection = session.RobustConnection = this.fixture.CreateRobustConnection((x, _) => NetsphereHelper.SetAuthenticationToken(x, authority));
             return await this.fixture.ReadLog(() => scope.ServiceProvider.GetRequiredService<MergerClient.CreateCreditCommand>().Execute(new(), [], TestContext.Current.CancellationToken));
         }
     }
@@ -308,11 +356,17 @@ public sealed class MergerSubcommandTest : IClassFixture<LpNetworkFixture>, IDis
         => new(RandomNumberGenerator.GetBytes(32), AuthorityLifecycle.Application, 0);
 
     private async Task<string> Run<TCommand>(Func<TCommand, CancellationToken, Task> execute, params string[] lines)
-    {// The client executes the command, and the user enters the lines in its session. Returns the log.
+    {
         var queue = new Queue<string>(lines);
-        this.ui.LineSource = () => queue.TryDequeue(out var line) ? line : null;
+        var log = await this.Run(execute, _ => queue.TryDequeue(out var line) ? line : null);
+        Assert.Empty(queue);
+        return log;
+    }
 
+    private async Task<string> Run<TCommand>(Func<TCommand, CancellationToken, Task> execute, Func<IServiceProvider, string?> enterLine)
+    {// The client executes the command, and the user enters the lines in its session. Returns the log.
         await using var scope = this.fixture.ServiceProvider.CreateAsyncScope();
+        this.ui.LineSource = () => enterLine(scope.ServiceProvider);
         var root = this.fixture.Context.ExecutionRoot;
         var stack = scope.ServiceProvider.GetRequiredService<ExecutionStack>();
         using var group = stack.PushNew(root);
@@ -322,7 +376,6 @@ public sealed class MergerSubcommandTest : IClassFixture<LpNetworkFixture>, IDis
         var log = await this.fixture.ReadLog(() => execute(command, group.CancellationToken).WaitAsync(TimeSpan.FromSeconds(20), TestContext.Current.CancellationToken));
         await ((RemoteUserInterfaceService)scope.ServiceProvider.GetRequiredService<IUserInterfaceService>()).Flush();
 
-        Assert.Empty(queue);
         Assert.NotEqual(true, scope.ServiceProvider.GetRequiredService<NestedCommand>().RobustConnection?.IsConnected); // Closed at the end of the session.
         Assert.NotEqual(true, scope.ServiceProvider.GetRequiredService<MergerClient.NestedCommand>().RobustConnection?.IsConnected);
         return log;
@@ -334,7 +387,7 @@ public sealed class MergerSubcommandTest : IClassFixture<LpNetworkFixture>, IDis
     private CreditIdentity NewCreditIdentity()
         => new(default, SeedKey.NewSignature().GetSignaturePublicKey(), [this.merger.PublicKey]);
 
-    private async Task<bool> Authenticate(ClientConnection connection)
+    private async Task<bool> Authenticate(ClientConnection connection, CancellationToken cancellationToken)
         => (await connection.GetService<IMergerAdministration>().Authenticate(AuthenticationToken.CreateAndSign(this.fixture.RemoteSeedKey, connection))).IsSuccess;
 
     private async Task<string> CreateCredit(CreditIdentity creditIdentity, RobustConnection.AuthenticationDelegate authenticate, CancellationToken cancellationToken)

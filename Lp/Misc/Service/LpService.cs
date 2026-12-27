@@ -130,6 +130,11 @@ public class LpService
             // var authenticationToken = AuthenticationToken.CreateAndSign(seedKey, connection);
             var ownerToken = OwnerToken.CreateAndSign(seedKey, connection, credit);
             var r = await service.Authenticate(ownerToken).ConfigureAwait(false);
+            if (cancellationToken.IsCancellationRequested)
+            {// Canceled while authenticating
+                return new(NetResult.Canceled);
+            }
+
             if (r != NetResult.Success)
             {
                 return new(r);
