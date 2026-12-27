@@ -1,5 +1,6 @@
 // Copyright (c) All contributors. All rights reserved. Licensed under the MIT license.
 
+using System.Buffers;
 using BenchmarkDotNet.Attributes;
 using Lp;
 using Lp.Services;
@@ -21,6 +22,9 @@ public class LpAllocationBenchmark
     private PeerProof proof = default!;
     private PeerProof proofCopy = default!;
     private Vault vault = default!;
+    private Value value = default!;
+    private string valueText = string.Empty;
+    private string lines = string.Empty;
 
     [GlobalSetup]
     public void Setup()
@@ -42,6 +46,15 @@ public class LpAllocationBenchmark
         {
             this.vault.AddByteArray($"Authority/name{i}", [1]);
         }
+
+        this.value = new Value(this.mergers[0], 1, this.credit);
+        this.valueText = this.value.ToString();
+        if (!this.ParseValue())
+        {// A refused text would be measured only up to the error.
+            throw new InvalidOperationException();
+        }
+
+        this.lines = string.Join('\n', Enumerable.Repeat("NodeName:Server, Alternative:False, Test:False", 10));
     }
 
     [Benchmark]
@@ -70,4 +83,18 @@ public class LpAllocationBenchmark
 
     [Benchmark]
     public string[] ListVaultNamesByPrefix() => this.vault.GetNames("Authority/");
+
+    [Benchmark]
+    public string FormatValue() => this.value.ToString();
+
+    [Benchmark]
+    public bool ParseValue() => Value.TryParse(this.valueText, out _, out _);
+
+    [Benchmark]
+    public int AppendPrefixToLines()
+    {// The remote console does this for each text it receives.
+        var r = StringHelper.AppendPrefix("[Remote] ", this.lines);
+        ArrayPool<char>.Shared.Return(r.Rent);
+        return r.Length;
+    }
 }
