@@ -935,10 +935,16 @@ public class LpUnit
     /// </summary>
     /// <param name="code">The code, which becomes the name of the key.</param>
     /// <returns>The new key.</returns>
+    /// <exception cref="PanicException">The code names another item of the vault.</exception>
     private SeedKey CreateSeedKey(string code)
     {
         var seedKey = SeedKey.NewSignature();
-        this.VaultControl.Root.AddObject(code, seedKey);
+        if (!this.VaultControl.Root.TryAddObject(code, seedKey, out _))
+        {// The item is not a readable key. Do not replace it.
+            this.UserInterfaceService.WriteLineError(Hashed.Vault.NoRestore, code);
+            throw new PanicException();
+        }
+
         this.UserInterfaceService.WriteLineWarning(Hashed.Merger.NoPrivateKey, code);
         return seedKey;
     }

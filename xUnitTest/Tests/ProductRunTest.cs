@@ -130,6 +130,40 @@ public sealed class ProductRunTest : IDisposable
     }
 
     [Theory]
+    [InlineData(nameof(LpOptions.MergerCode))]
+    [InlineData(nameof(LpOptions.RelayMergerCode))]
+    [InlineData(nameof(LpOptions.RelayPeerPrivault))]
+    [InlineData(nameof(LpOptions.ContentPeerPrivault))]
+    public async Task ANewKeyDoesNotReplaceAnotherItem(string option)
+    {
+        const string Authority = AuthorityControl.VaultPrefix + "locked";
+        this.DisableNtp();
+        var context = await this.Run(context =>
+        {
+            AddUnit<AuthorityUnit>(context);
+            AddUnit<CanceledUnit>(context);
+        });
+
+        var vaultControl = await LoadVault(context);
+        vaultControl.Root.AddByteArray("important", [1, 2, 3]);
+        await vaultControl.SaveAsync();
+
+        foreach (var name in new[] { "important", Authority, })
+        {
+            this.SetCode(option, name);
+            var ui = new ScriptedUserInterfaceService();
+            context = await this.Run(context => context.Services.AddScoped<IUserInterfaceService>(x => ui));
+            Assert.EndsWith("Aborted", this.ReadLog().TrimEnd());
+            Assert.Contains(HashedString.Get(Hashed.Vault.NoRestore, name), ui.Lines);
+        }
+
+        var vault = (await LoadVault(context)).Root;
+        Assert.True(vault.TryGetByteArray("important", out var data, out _));
+        Assert.Equal(new byte[] { 1, 2, 3, }, data);
+        Assert.True(vault.TryGetVault(Authority, "pass", out _, out _));
+    }
+
+    [Theory]
     [InlineData(nameof(IUnitPersistable.LoadAsync))]
     [InlineData(nameof(IUnitPersistable.SaveAsync))]
     public async Task TheProcessEndsAfterAFailureOfTheData(string method)
@@ -176,11 +210,29 @@ public sealed class ProductRunTest : IDisposable
         context.RegisterInstanceCreation<TUnit>();
     }
 
+    private static async Task<VaultControl> LoadVault(UnitContext context)
+    {// Reads the file, as the next start does.
+        var vaultControl = ActivatorUtilities.CreateInstance<VaultControl>(context.ServiceProvider);
+        await vaultControl.LoadAsync();
+        Assert.False(vaultControl.NewlyCreated);
+        return vaultControl;
+    }
+
     private LpUnit.Product Build(Action<IUnitConfigurationContext> configure)
         => TestUnit.CreateBuilder(this.options).Configure(configure).Build();
 
     private Task<UnitContext> Run(Action<IUnitConfigurationContext> configure)
         => this.Run(this.Build(configure));
+
+    private void SetCode(string option, string code)
+        => this.options = option switch
+        {
+            nameof(LpOptions.MergerCode) => this.options with { MergerCode = code, },
+            nameof(LpOptions.RelayMergerCode) => this.options with { RelayMergerCode = code, },
+            nameof(LpOptions.RelayPeerPrivault) => this.options with { RelayPeerPrivault = code, },
+            nameof(LpOptions.ContentPeerPrivault) => this.options with { ContentPeerPrivault = code, },
+            _ => throw new ArgumentOutOfRangeException(nameof(option)),
+        };
 
     private Task<UnitContext> Prepare(IUserInterfaceService userInterfaceService)
         => this.Run(context =>
