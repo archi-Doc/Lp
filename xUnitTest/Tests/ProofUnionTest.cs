@@ -15,13 +15,13 @@ namespace xUnitTest;
 
 public class ProofUnionTest
 {
-    private static readonly string[] UnsignedMembers =
-    [
+    private static readonly string[] MembersNotChecked =
+    [// Not signed, except for the last one.
         nameof(Proof.Signature),
         nameof(EvolProof.DestinationIdentity), // Compared with the signed credit.
         nameof(CryptoTransferProof.SenderOriginalKey), // For the owner of the proof only.
         nameof(CryptoTransferProof.RecipientOriginalKey),
-        nameof(NodeProof.IsAuthorized), // Decided by the receiver.
+        nameof(NodeProof.IsAuthorized), // Signed at present, but it is not decided whether this stays so.
     ];
 
     public static TheoryData<ProofKey> ValidatedProofs { get; } = new(Enum.GetValues<ProofKey>().Where(x => x != ProofKey.TestLinkageProof)); // TestLinkageProof is always valid.
@@ -79,7 +79,7 @@ public class ProofUnionTest
         foreach (var proof in CreateProofs(key))
         {
             Assert.True(key.TrySignAndValidate(proof, 60));
-            foreach (var x in proof.GetType().GetProperties().Where(x => x.IsDefined(typeof(KeyAttribute)) && !UnsignedMembers.Contains(x.Name)))
+            foreach (var x in proof.GetType().GetProperties().Where(x => x.IsDefined(typeof(KeyAttribute)) && !MembersNotChecked.Contains(x.Name)))
             {
                 var name = $"{proof.GetType().Name}.{x.Name}";
                 var original = x.GetValue(proof);
