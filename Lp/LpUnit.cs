@@ -1041,8 +1041,8 @@ public class LpUnit
     /// <exception cref="PanicException">The code is an invalid private key, or it names another item of the vault.</exception>
     private SeedKey CreateSeedKey(string optionName, string code)
     {
-        if (code.AsSpan().TrimStart().StartsWith(SeedKeyHelper.PrivateKeyBracket))
-        {// A mistyped private key is almost the correct secret. Neither show it nor use it as a name.
+        if (code.AsSpan().Contains(SeedKeyHelper.PrivateKeyBracket, StringComparison.Ordinal))
+        {// A mistyped private key is almost the correct secret. Neither show it nor use it as a name. One of the two brackets may be the mistake.
             this.UserInterfaceService.WriteLineError(Hashed.Error.Parse, optionName);
             throw new PanicException();
         }

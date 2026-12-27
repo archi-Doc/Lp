@@ -25,7 +25,7 @@ Success=
 
 Error=
   Unexpected="An unexpected error occurred: {0}"
-  Load="Could not load '{0}'";
+  Load="Could not load '{0}'"
   LoadData="Could not load the persistent data: {0}"
   MachineNotStopped="Some machines are still running, so the data that is being saved may change"
   Save="Could not save '{0}': {1}"
@@ -38,6 +38,7 @@ Error=
   Connect="Could not connect to '{0}'"
   Authorization="Authorization error"
   NoPingFromContainer="Failed to receive a Ping response from the container"
+  InvalidOption="The value '{1}' of the option '{0}' is invalid"
   InvalidPublicKey="The public key of the option '{0}' is invalid, so the option is ignored"
   InvalidPrivateKey="PrivateKey is invalid"
   InvalidMasterKey="MasterKey is invalid"
@@ -154,7 +155,7 @@ Peer=
   Confirmation="DomainIdentifier comfirmed '{0}'"
 
 Linker=
-  NoPrivateKey="Linker private key could not be loaded from the environment variable or Vault ('{0}'). It will be newly created and saved in the Vault"
+  NoPrivateKey="The private key '{0}' was not found, so a new key was created and stored in the Vault"
 
 Dogma=
   NoLpKey="Lp key not found"

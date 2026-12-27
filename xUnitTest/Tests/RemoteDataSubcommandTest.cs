@@ -52,24 +52,28 @@ public sealed class RemoteDataSubcommandTest : IClassFixture<LpNetworkFixture>, 
     private const int DataLength = 1024 * 1024;
 
     private readonly LpNetworkFixture fixture;
-    private readonly bool skipValidation = NetAddress.SkipValidation;
+    private readonly string networkLogPath;
+    private readonly LocalAddressScope localAddresses = new();
 
     public RemoteDataSubcommandTest(LpNetworkFixture fixture)
     {
         this.fixture = fixture;
+        this.networkLogPath = fixture.ServiceProvider.GetRequiredService<FileLogOutput<NetsphereLoggerOptions>>().GetCurrentPath();
         fixture.ServiceProvider.GetRequiredService<LpUnit>().NetUnit.Services.EnableNetService<IRemoteData>();
-        NetAddress.SkipValidation = true;
         RemoteDataStub.Lengths.Clear();
         RemoteDataStub.OnPut = _ => NetResult.Success;
     }
 
     public void Dispose()
-        => NetAddress.SkipValidation = this.skipValidation;
+    {
+        this.localAddresses.Dispose();
+        File.Delete(this.networkLogPath);
+    }
 
     [Fact]
     public async Task WithoutANetworkLogOnlyTheDataIsSent()
     {// The network log is usually disabled.
-        var log = await this.Execute();
+        var log = await this.Execute(TestContext.Current.CancellationToken);
         Assert.Equal(DataLength, RemoteDataStub.Lengths[Data]);
         Assert.False(RemoteDataStub.Lengths.ContainsKey(Log));
         Assert.EndsWith($"[WRN {nameof(RemoteDataSubcommand)}] {HashedString.Get(Hashed.Error.NoNetworkLog)}", log);
@@ -78,42 +82,54 @@ public sealed class RemoteDataSubcommandTest : IClassFixture<LpNetworkFixture>, 
     [Fact]
     public async Task TheNetworkLogIsSent()
     {
-        var path = string.Empty;
+        RemoteDataStub.OnPut = this.CreateNetworkLog;
+        Assert.DoesNotContain("[WRN", await this.Execute(TestContext.Current.CancellationToken));
+        Assert.Equal(4, RemoteDataStub.Lengths[Log]);
+    }
+
+    [Theory]
+    [InlineData(Data)]
+    [InlineData(Log)]
+    public async Task ACanceledUploadIsNotAnError(string name)
+    {
+        using var source = new CancellationTokenSource();
         RemoteDataStub.OnPut = x =>
-        {// The command deletes the previous logs first.
-            if (x == Data)
-            {
-                path = this.fixture.ServiceProvider.GetRequiredService<FileLogOutput<NetsphereLoggerOptions>>().GetCurrentPath();
-                File.WriteAllText(path, "Test");
+        {
+            if (x == name)
+            {// The server has not responded yet, so the command is still waiting.
+                source.Cancel();
             }
 
-            return NetResult.Success;
+            return this.CreateNetworkLog(x);
         };
 
-        try
-        {
-            Assert.DoesNotContain("[WRN", await this.Execute());
-            Assert.Equal(4, RemoteDataStub.Lengths[Log]);
-        }
-        finally
-        {
-            File.Delete(path);
-        }
+        var log = await this.Execute(source.Token);
+        Assert.DoesNotContain("[ERR", log);
+        Assert.DoesNotContain("[WRN", log);
+        Assert.Equal(name == Log, RemoteDataStub.Lengths.ContainsKey(Log));
     }
 
     [Fact]
     public async Task ARejectedUploadIsAnError()
     {
         RemoteDataStub.OnPut = _ => NetResult.InvalidOperation;
-        Assert.Contains($"[ERR {nameof(RemoteDataSubcommand)}] Put(", await this.Execute());
+        Assert.Contains($"[ERR {nameof(RemoteDataSubcommand)}] Put(", await this.Execute(TestContext.Current.CancellationToken));
     }
 
-    private async Task<string> Execute()
+    private NetResult CreateNetworkLog(string name)
+    {
+        if (name == Data)
+        {// The command deletes the previous logs first.
+            File.WriteAllText(this.networkLogPath, "Test");
+        }
+
+        return NetResult.Success;
+    }
+
+    private Task<string> Execute(CancellationToken cancellationToken)
     {// Returns the log of the command.
-        var length = (await this.fixture.ReadLog()).Length;
         var command = ActivatorUtilities.CreateInstance<RemoteDataSubcommand>(this.fixture.ServiceProvider, this.fixture.Client);
         var options = new RemoteDataOptions() { Node = this.fixture.ServerNode.ToString(), RemotePrivateKey = SeedKey.NewSignature().UnsafeToString(), };
-        await command.Execute(options, [], TestContext.Current.CancellationToken).WaitAsync(TimeSpan.FromSeconds(20), TestContext.Current.CancellationToken);
-        return (await this.fixture.ReadLog())[length..].TrimEnd();
+        return this.fixture.ReadLog(() => command.Execute(options, [], cancellationToken).WaitAsync(TimeSpan.FromSeconds(20), TestContext.Current.CancellationToken));
     }
 }

@@ -9,7 +9,6 @@ global using Lp;
 using System.Runtime.InteropServices;
 using Lp.Data;
 using Microsoft.Extensions.DependencyInjection;
-using SimpleCommandLine;
 using SimplePrompt;
 
 namespace LpConsole;

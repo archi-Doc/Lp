@@ -48,6 +48,19 @@ public class VaultSubcommandTest : IClassFixture<LpFixture>
             => log.Split(error).Length - 1;
     }
 
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task AnUndefinedKindIsRejectedBeforeAKeyIsShown(bool hasSecretKey)
+    {// The parser accepts any number.
+        var ui = new ScriptedUserInterfaceService();
+        var command = ActivatorUtilities.CreateInstance<NewVaultSubcommand>(this.fixture.ServiceProvider, ui);
+        await command.Execute(new() { Name = this.name, Kind = (VaultKind)5, SecretKey = hasSecretKey ? SeedKey.NewSignature().UnsafeToString() : null, }, [], TestContext.Current.CancellationToken);
+        Assert.Empty(ui.Lines);
+        Assert.False(this.vaultControl.Root.Contains(this.name));
+        Assert.EndsWith($"[ERR {nameof(NewVaultSubcommand)}] {HashedString.Get(Hashed.Error.InvalidOption, nameof(NewVaultOptions.Kind), 5)}", (await this.fixture.ReadLog()).TrimEnd());
+    }
+
     [Fact]
     public void TheDescriptionOfTheKindNamesTheAcceptedValues()
     {
@@ -74,7 +87,7 @@ public class VaultSubcommandTest : IClassFixture<LpFixture>
     [Fact]
     public async Task RemovingAnUnknownVaultIsAnError()
     {
-        await this.fixture.ServiceProvider.GetRequiredService<LpUnit>().Subcommand($"remove-vault {this.name}", TestContext.Current.CancellationToken);
+        await this.fixture.Subcommand($"remove-vault {this.name}");
         Assert.Contains($"[ERR {nameof(RemoveVaultSubcommand)}] {HashedString.Get(Hashed.Vault.NotFound, this.name)}", await this.fixture.ReadLog());
     }
 

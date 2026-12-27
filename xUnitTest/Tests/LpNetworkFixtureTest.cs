@@ -9,7 +9,7 @@ namespace xUnitTest;
 
 [Collection(LpFixtureCollection.Name)]
 public class LpNetworkFixtureTest
-{// A client that does not end properly must fail the test class, and must not prevent the cleanup of the server.
+{// A unit that does not end properly must fail the test class, and must not prevent the cleanup.
     [Fact]
     public async Task AClientThatDoesNotTerminateIsReported()
     {
@@ -22,7 +22,7 @@ public class LpNetworkFixtureTest
         Assert.False(Directory.Exists(fixture.DataDirectory));
 
         completionSource.SetResult();
-        await TerminateClient(fixture);
+        Assert.True(await fixture.ClientContext.ExecutionRoot.WaitForTerminationAsync(TimeSpan.FromSeconds(10), TerminationOptions.IncludeIndependent, TestContext.Current.CancellationToken));
     }
 
     [Fact]
@@ -30,21 +30,28 @@ public class LpNetworkFixtureTest
     {
         var fixture = new LpNetworkFixture();
         await fixture.InitializeAsync();
-        var unit = new TerminationFailureUnit(fixture.ClientContext);
-
-        await Assert.ThrowsAsync<InvalidOperationException>(() => fixture.DisposeAsync().AsTask());
-        Assert.True(fixture.Context.ExecutionRoot.IsCancellationRequested);
-        Assert.False(Directory.Exists(fixture.DataDirectory));
-
-        GC.KeepAlive(unit); // The context has only a weak reference.
-        await TerminateClient(fixture);
+        await CheckTheCleanup(fixture, fixture.ClientContext);
     }
 
-    private static async Task TerminateClient(LpNetworkFixture fixture)
+    [Fact]
+    public async Task TheServerIsCleanedUpIfItFails()
     {
-        var root = fixture.ClientContext.ExecutionRoot;
-        root.RequestTermination(TerminationOptions.IncludeIndependent);
-        Assert.True(await root.WaitForTerminationAsync(TimeSpan.FromSeconds(10), TerminationOptions.IncludeIndependent, TestContext.Current.CancellationToken));
+        var fixture = new LpNetworkFixture();
+        await fixture.InitializeAsync();
+        await CheckTheCleanup(fixture, fixture.Context);
+    }
+
+    private static async Task CheckTheCleanup(LpNetworkFixture fixture, UnitContext context)
+    {
+        var unit = new TerminationFailureUnit(context);
+        var core = new TaskCore(context.ExecutionRoot, core => Task.Delay(Timeout.InfiniteTimeSpan, core.CancellationToken)); // Ends only if the termination is requested.
+
+        await Assert.ThrowsAsync<InvalidOperationException>(() => fixture.DisposeAsync().AsTask());
+        Assert.True(core.IsTerminated);
+        Assert.True(fixture.Context.ExecutionRoot.IsCancellationRequested);
+        Assert.True(await fixture.Context.ExecutionRoot.WaitForTerminationAsync(TimeSpan.Zero, TerminationOptions.IncludeIndependent, TestContext.Current.CancellationToken));
+        Assert.False(Directory.Exists(fixture.DataDirectory));
+        GC.KeepAlive(unit); // The context has only a weak reference.
     }
 
     private class TerminationFailureUnit : UnitBase, IUnitExecutable

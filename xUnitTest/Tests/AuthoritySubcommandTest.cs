@@ -30,7 +30,7 @@ public class AuthoritySubcommandTest : IClassFixture<LpFixture>
     public async Task SpacesAroundTheSeedphraseAreIgnored()
     {
         var phrase = Seedphrase.Create();
-        await this.Subcommand($"new-authority -name {this.name} -seedphrase \"\"\"\n{phrase}\n\"\"\"");
+        await this.fixture.Subcommand($"new-authority -name {this.name} -seedphrase \"\"\"\n{phrase}\n\"\"\"");
 
         var authority = await this.authorityControl.GetAuthority(this.name, string.Empty, TestContext.Current.CancellationToken);
         Assert.NotNull(authority);
@@ -40,13 +40,21 @@ public class AuthoritySubcommandTest : IClassFixture<LpFixture>
     [Fact]
     public async Task AnUnknownOrExistingNameIsAnError()
     {
-        await this.Subcommand($"change-authority-password {this.name}");
-        await this.Subcommand($"new-authority {this.name}");
-        await this.Subcommand($"new-authority {this.name}");
+        await this.fixture.Subcommand($"change-authority-password {this.name}");
+        await this.fixture.Subcommand($"new-authority {this.name}");
+        await this.fixture.Subcommand($"new-authority {this.name}");
 
         var log = await this.fixture.ReadLog();
         Assert.Contains($"[ERR {nameof(ChangeAuthorityPasswordSubcommand)}] {HashedString.Get(Hashed.Authority.NotFound, this.name)}", log);
         Assert.Contains($"[ERR {nameof(NewAuthoritySubcommand)}] {HashedString.Get(Hashed.Authority.AlreadyExists, this.name)}", log);
+    }
+
+    [Fact]
+    public async Task AnUndefinedLifetimeIsRejected()
+    {// The parser accepts any number.
+        await this.fixture.Subcommand($"new-authority -name {this.name} -lifetime 5");
+        Assert.False(this.authorityControl.Exists(this.name));
+        Assert.Contains($"[ERR {nameof(NewAuthoritySubcommand)}] {HashedString.Get(Hashed.Error.InvalidOption, nameof(AuthoritySubcommandNewOptions.Lifetime), 5)}", await this.fixture.ReadLog());
     }
 
     [Theory]
@@ -82,9 +90,6 @@ public class AuthoritySubcommandTest : IClassFixture<LpFixture>
         Assert.Null(await this.authorityControl.GetAuthority(this.name, "old", TestContext.Current.CancellationToken));
         Assert.NotNull(await this.authorityControl.GetAuthority(this.name, "new", TestContext.Current.CancellationToken));
     }
-
-    private Task Subcommand(string subcommand)
-        => this.fixture.ServiceProvider.GetRequiredService<LpUnit>().Subcommand(subcommand, TestContext.Current.CancellationToken);
 
     private Task ChangePassword(ScriptedUserInterfaceService ui)
         => ActivatorUtilities.CreateInstance<ChangeAuthorityPasswordSubcommand>(this.fixture.ServiceProvider, ui).Execute(new() { AuthorityName = this.name, }, [], TestContext.Current.CancellationToken);

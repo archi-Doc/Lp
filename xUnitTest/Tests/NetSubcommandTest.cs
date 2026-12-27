@@ -12,6 +12,7 @@ using Lp.T3cs;
 using Microsoft.Extensions.DependencyInjection;
 using Netsphere;
 using Netsphere.Crypto;
+using Netsphere.Packet;
 using Tinyhand;
 using Xunit;
 using xUnitTest.Lp;
@@ -28,19 +29,23 @@ public sealed class NetSubcommandTest : IClassFixture<LpNetworkFixture>, IDispos
     private readonly NetNode clientNode;
     private readonly UdpClient silentSocket = new(new IPEndPoint(IPAddress.Loopback, 0));
     private readonly NetNode silentNode; // Never answers.
-    private readonly bool skipValidation = NetAddress.SkipValidation;
+    private readonly LocalAddressScope localAddresses = new();
+    private readonly PacketTerminal packetTerminal; // Of the commands
+    private readonly long retransmissionTimeout;
 
     public NetSubcommandTest(LpNetworkFixture fixture)
     {
         this.fixture = fixture;
         this.clientNode = new(new NetAddress(IPAddress.Loopback, (ushort)fixture.Client.Port), fixture.Client.NodePublicKey);
         this.silentNode = new(new NetAddress(IPAddress.Loopback, (ushort)((IPEndPoint)this.silentSocket.Client.LocalEndPoint!).Port), Alternative.PublicKey);
-        NetAddress.SkipValidation = true; // The commands accept only public addresses, but the nodes use the loopback address.
+        this.packetTerminal = fixture.ServiceProvider.GetRequiredService<LpUnit>().NetUnit.NetTerminal.PacketTerminal;
+        this.retransmissionTimeout = this.packetTerminal.RetransmissionTimeoutMics;
     }
 
     public void Dispose()
     {
-        NetAddress.SkipValidation = this.skipValidation;
+        this.localAddresses.Dispose();
+        this.packetTerminal.RetransmissionTimeoutMics = this.retransmissionTimeout;
         this.silentSocket.Dispose();
     }
 
@@ -79,6 +84,7 @@ public sealed class NetSubcommandTest : IClassFixture<LpNetworkFixture>, IDispos
         var credentialEvidence = new CredentialEvidence(new(seedKey.GetSignaturePublicKey(), CredentialKind.Merger, new MergerState() { NetNode = this.silentNode, }));
         var lpService = ActivatorUtilities.CreateInstance<LpService>(this.fixture.ServiceProvider, ui);
         using var source = new CancellationTokenSource();
+        this.packetTerminal.RetransmissionTimeoutMics = Mics.FromMilliseconds(100); // The token is only checked after the attempt to connect.
         using var result = await Cancel(lpService.ConnectAndAuthenticate<IMergerService>(credentialEvidence, seedKey, default, source.Token), source);
         Assert.Equal(NetResult.Canceled, result.Result);
         Assert.Empty(ui.Lines);
@@ -88,6 +94,7 @@ public sealed class NetSubcommandTest : IClassFixture<LpNetworkFixture>, IDispos
     public async Task AFailedRequestForTheNodeInformationIsReported()
     {
         var ui = new ScriptedUserInterfaceService();
+        this.packetTerminal.RetransmissionTimeoutMics = Mics.FromMilliseconds(10);
         var log = await this.GetNodeInformation(this.silentNode, ui);
         Assert.Contains($"[ERR GetNodeInformationSubcommand] {HashedString.Get(Hashed.Error.Connect, this.silentNode.ToString())}", log);
 
@@ -132,7 +139,7 @@ public sealed class NetSubcommandTest : IClassFixture<LpNetworkFixture>, IDispos
         merger.Configuration!.Name = UnsafeName;
         this.fixture.ServiceProvider.GetRequiredService<LpUnit>().NetUnit.Services.EnableNetService<IMergerService>();
 
-        using var robustConnection = new RobustConnection.Factory(this.fixture.Client).Create(this.fixture.ServerNode, null);
+        using var robustConnection = this.fixture.CreateRobustConnection(null);
         var session = ActivatorUtilities.CreateInstance<NestedCommand>(this.fixture.ServiceProvider);
         session.RobustConnection = robustConnection;
         var log = await this.Execute<InfoCommand>(x => x.Execute([], TestContext.Current.CancellationToken), session);
@@ -150,10 +157,6 @@ public sealed class NetSubcommandTest : IClassFixture<LpNetworkFixture>, IDispos
     private Task<string> GetNodeInformation(NetNode node, params object[] parameters)
         => this.Execute<GetNodeInformationSubcommand>(x => x.Execute([node.ToString()], TestContext.Current.CancellationToken), parameters);
 
-    private async Task<string> Execute<TCommand>(Func<TCommand, Task> execute, params object[] parameters)
-    {// Returns the log of the command.
-        var length = (await this.fixture.ReadLog()).Length;
-        await execute(ActivatorUtilities.CreateInstance<TCommand>(this.fixture.ServiceProvider, parameters));
-        return (await this.fixture.ReadLog())[length..];
-    }
+    private Task<string> Execute<TCommand>(Func<TCommand, Task> execute, params object[] parameters)
+        => this.fixture.ReadLog(() => execute(ActivatorUtilities.CreateInstance<TCommand>(this.fixture.ServiceProvider, parameters)));
 }

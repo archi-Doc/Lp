@@ -18,6 +18,12 @@ public class NewAuthoritySubcommand : ISimpleCommand<AuthoritySubcommandNewOptio
 
     public async Task Execute(AuthoritySubcommandNewOptions options, string[] args, CancellationToken cancellationToken)
     {
+        if (!Enum.IsDefined(options.Lifetime))
+        {// The parser accepts any number.
+            this.logger.GetWriter(LogLevel.Error)?.Write(Hashed.Error.InvalidOption, nameof(options.Lifetime), options.Lifetime);
+            return;
+        }
+
         byte[]? seed = default;
         if (options.Seedphrase is not null)
         {

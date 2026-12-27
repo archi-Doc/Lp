@@ -83,7 +83,7 @@ public class SubcommandFailureTest : IClassFixture<LpFixture>
         Environment.SetEnvironmentVariable(SimpleParser.CommandEnvironmentVariableName, "inspect");
         try
         {
-            await this.fixture.ServiceProvider.GetRequiredService<LpUnit>().Subcommand(line, TestContext.Current.CancellationToken);
+            await this.fixture.Subcommand(line);
             Assert.DoesNotContain(nameof(InspectSubcommand), await this.fixture.ReadLog());
         }
         finally

@@ -29,4 +29,18 @@ internal static class TestDomain
         Assert.True(seedKey.TrySignAndValidate(certificateProof, 60));
         return new DomainAssignment(name, code, certificateProof);
     }
+
+    /// <summary>
+    /// Creates a domain whose certificate is neither signed nor valid.
+    /// </summary>
+    /// <param name="name">The name of the domain.</param>
+    /// <param name="seedKey">The key.</param>
+    /// <param name="code">The code that specifies the key of the domain.</param>
+    /// <returns>The domain.</returns>
+    public static DomainAssignment CreateUnsigned(string name, SeedKey seedKey, string code)
+    {
+        var publicKey = seedKey.GetSignaturePublicKey();
+        var value = new Value(publicKey, 1, new Credit(default, [publicKey]));
+        return new DomainAssignment(name, code, new CertificateProof(new MergedProof(value), new NetNode()));
+    }
 }

@@ -29,6 +29,12 @@ public class NewVaultSubcommand : ISimpleCommand<NewVaultOptions>
             return;
         }
 
+        if (!Enum.IsDefined(options.Kind))
+        {// The parser accepts any number.
+            this.logger.GetWriter(LogLevel.Error)?.Write(Hashed.Error.InvalidOption, nameof(options.Kind), options.Kind);
+            return;
+        }
+
         if (this.vaultControl.Root.Contains(options.Name))
         {
             this.logger.GetWriter(LogLevel.Error)?.Write(Hashed.Vault.AlreadyExists, options.Name);

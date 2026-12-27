@@ -1,6 +1,5 @@
 // Copyright (c) All contributors. All rights reserved. Licensed under the MIT license.
 
-using System.Net;
 using Lp;
 using Lp.Subcommands;
 using Microsoft.Extensions.DependencyInjection;
@@ -38,7 +37,7 @@ public sealed class RestartRemoteContainerTest : IClassFixture<LpNetworkFixture>
 
     private readonly LpNetworkFixture fixture;
     private readonly UdpProxy container;
-    private readonly bool skipValidation = NetAddress.SkipValidation;
+    private readonly LocalAddressScope localAddresses = new();
     private readonly long retransmissionTimeout;
 
     public RestartRemoteContainerTest(LpNetworkFixture fixture)
@@ -47,14 +46,13 @@ public sealed class RestartRemoteContainerTest : IClassFixture<LpNetworkFixture>
         this.container = new(fixture.ServerNode.Address.Port);
         this.retransmissionTimeout = fixture.Client.PacketTerminal.RetransmissionTimeoutMics;
         fixture.ServiceProvider.GetRequiredService<LpUnit>().NetUnit.Services.EnableNetService<IRemoteControl>();
-        NetAddress.SkipValidation = true; // Otherwise, the command rejects the loopback address.
         RemoteControlStub.RestartCount = 0;
     }
 
     public void Dispose()
     {
         RemoteControlStub.OnRestart = null;
-        NetAddress.SkipValidation = this.skipValidation;
+        this.localAddresses.Dispose();
         this.fixture.Client.PacketTerminal.RetransmissionTimeoutMics = this.retransmissionTimeout;
         this.container.Dispose();
     }
@@ -91,20 +89,32 @@ public sealed class RestartRemoteContainerTest : IClassFixture<LpNetworkFixture>
         Assert.EndsWith($"Ping 127.0.0.1:{this.container.Port}: Canceled", log);
     }
 
-    private async Task<string> Execute(CancellationToken cancellationToken)
+    [Fact]
+    public async Task TheReasonOfAFailedAuthenticationIsLogged()
+    {
+        using (var connection = await this.fixture.Client.Connect(this.fixture.ServerNode))
+        {// The command reuses this connection.
+            Assert.NotNull(connection);
+            Assert.Equal(NetResult.Success, await connection.SetAuthenticationToken(AuthenticationToken.CreateAndSign(SeedKey, connection)));
+        }
+
+        var log = await this.Execute(TestContext.Current.CancellationToken, SeedKey.NewSignature());
+        Assert.Equal(0, RemoteControlStub.RestartCount);
+        Assert.EndsWith($"[ERR {nameof(RestartRemoteContainerSubcommand)}] {HashedString.FromEnum(NetResult.InvalidOperation)}", log);
+    }
+
+    private Task<string> Execute(CancellationToken cancellationToken, SeedKey? seedKey = null)
     {// Returns the log of the command.
-        var length = (await this.fixture.ReadLog()).Length;
         var command = ActivatorUtilities.CreateInstance<RestartRemoteContainerSubcommand>(this.fixture.ServiceProvider, this.fixture.Client);
         command.WaitInterval = TimeSpan.Zero;
         command.PingInterval = TimeSpan.FromMilliseconds(1);
         var options = new RestartRemoteContainerOptions()
         {
             RunnerNode = this.fixture.ServerNode.ToString(),
-            RemotePrivault = SeedKey.UnsafeToString(),
+            RemotePrivault = (seedKey ?? SeedKey).UnsafeToString(),
             ContainerPort = (ushort)this.container.Port,
         };
 
-        await command.Execute(options, [], cancellationToken).WaitAsync(TimeSpan.FromSeconds(20), TestContext.Current.CancellationToken);
-        return (await this.fixture.ReadLog())[length..].TrimEnd();
+        return this.fixture.ReadLog(() => command.Execute(options, [], cancellationToken).WaitAsync(TimeSpan.FromSeconds(20), TestContext.Current.CancellationToken));
     }
 }

@@ -3,7 +3,6 @@
 using Arc.Threading;
 using Arc.Unit;
 using Lp;
-using Lp.Services;
 using Lp.Subcommands;
 using Microsoft.Extensions.DependencyInjection;
 using SimpleCommandLine;
@@ -58,11 +57,7 @@ public sealed class NestedCommandTest : IDisposable
         this.ui.LineSource = () => lines.TryDequeue(out var line) ? line : null;
         using var group = new ExecutionGroup(this.context.ExecutionRoot);
         var task = this.context.ServiceProvider.GetRequiredService<Session>().MainAsync(group.CancellationToken);
-        while (!this.ui.Lines.Contains(WaitCommand.Text))
-        {
-            await Task.Delay(10, TestContext.Current.CancellationToken);
-        }
-
+        await Polling.WaitFor(() => this.ui.Lines.Contains(WaitCommand.Text));
         action();
         await task.WaitAsync(TimeSpan.FromSeconds(20), TestContext.Current.CancellationToken);
     }

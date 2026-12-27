@@ -86,7 +86,7 @@ public class RestartRemoteContainerSubcommand : ISimpleCommand<RestartRemoteCont
             var result = await connection.SetAuthenticationToken(token).ConfigureAwait(false);
             if (result != NetResult.Success)
             {
-                this.logger.GetWriter(LogLevel.Error)?.Write(Hashed.Error.Authorization);
+                this.logger.GetWriter(LogLevel.Error)?.Write(HashedString.FromEnum(result));
                 return;
             }
 

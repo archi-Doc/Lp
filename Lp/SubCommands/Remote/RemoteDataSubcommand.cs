@@ -46,19 +46,15 @@ internal class RemoteDataSubcommand : ISimpleCommand<RemoteDataOptions>
 
             await sendStream.Send(new byte[1024 * 1024], cancellationToken); // Must not exceed the length declared by Put().
             var result = await sendStream.CompleteSendAndReceive(cancellationToken);
-            this.LogResult(result, "RemoteData.data", sendStream.SentLength);
-
-            if (this.fileLogger is null)
-            {
+            if (cancellationToken.IsCancellationRequested)
+            {// The interrupted upload is not an error.
                 return;
             }
 
-            await this.fileLogger.FlushAsync(false);
+            this.LogResult(result, "RemoteData.data", sendStream.SentLength);
 
-            var path = this.fileLogger.GetCurrentPath();
-            if (!File.Exists(path))
-            {// The network log is disabled, or nothing has been logged since the reset.
-                this.logger.GetWriter(LogLevel.Warning)?.Write(Hashed.Error.NoNetworkLog);
+            if (await this.fileLogger.FlushAndGetPath(this.logger) is not { } path)
+            {
                 return;
             }
 
@@ -71,6 +67,11 @@ internal class RemoteDataSubcommand : ISimpleCommand<RemoteDataOptions>
             }
 
             var r3 = await NetHelper.StreamToSendStream(fileStream, sendStream, cancellationToken);
+            if (cancellationToken.IsCancellationRequested)
+            {
+                return;
+            }
+
             this.LogResult(r3, "RemoteData.txt", sendStream.SentLength);
         }
         finally
