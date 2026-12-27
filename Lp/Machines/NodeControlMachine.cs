@@ -21,7 +21,6 @@ public partial class NodeControlMachine : Machine
     private readonly ILogger logger;
     private readonly ModestLogger modestLogger;
     private readonly NetUnit netUnit;
-    private readonly NetBase netBase;
     private readonly NetStats netStats;
     private readonly NodeControl nodeControl;
     private readonly LpBase lpBase;
@@ -31,12 +30,11 @@ public partial class NodeControlMachine : Machine
 
     #endregion
 
-    public NodeControlMachine(ILogger<NodeControlMachine> logger, NetBase netBase, NetUnit netUnit, NodeControl nodeControl, LpBase lpBase, Credentials credentials)
+    public NodeControlMachine(ILogger<NodeControlMachine> logger, NetUnit netUnit, NodeControl nodeControl, LpBase lpBase, Credentials credentials)
         : base()
     {
         this.logger = logger;
         this.modestLogger = new(logger);
-        this.netBase = netBase;
         this.netUnit = netUnit;
         this.netStats = this.netUnit.NetStats;
         this.nodeControl = nodeControl;
@@ -55,7 +53,7 @@ public partial class NodeControlMachine : Machine
         }
 
         var count = 0;
-        var tasks = new List<Task<bool>>();
+        var tasks = new List<Task>();
         while (true)
         {
             if (count++ >= ConsumeLifelineCount)
@@ -79,7 +77,7 @@ public partial class NodeControlMachine : Machine
 
         try
         {
-            var results = await Task.WhenAll(tasks).WaitAsync(this.CancellationToken);
+            await Task.WhenAll(tasks).WaitAsync(this.CancellationToken);
         }
         catch
         {
@@ -111,7 +109,7 @@ public partial class NodeControlMachine : Machine
         // Check lifeline node
         if (this.nodeControl.TryGetUncheckedLifelineNode(out var node))
         {
-            _ = await this.PingIpv4AndIpv6(node, true);
+            await this.PingIpv4AndIpv6(node, true);
         }
 
         // Lifeline Online -> Active
@@ -170,11 +168,11 @@ public partial class NodeControlMachine : Machine
         return CommandStatus.Success;
     }
 
-    private async Task<bool> PingIpv4AndIpv6(NetNode netNode, bool isLifelineNode)
+    private async Task PingIpv4AndIpv6(NetNode netNode, bool isLifelineNode)
     {
         if (netNode.Equals(this.netStats.OwnNetNode))
         {
-            return true;
+            return;
         }
 
         // this.logger.GetWriter()?.Write($"PingIpv4AndIpv6: {netNode.ToString()}");
@@ -182,36 +180,22 @@ public partial class NodeControlMachine : Machine
         var ipv4Task = this.PingNetNode(netNode, false);
         var result = await Task.WhenAll(ipv6Task, ipv4Task);
 
-        if (result[0] is not null)
-        {
-            if (result[1] is not null)
-            {// Ipv6 available, Ipv4 available
-                this.netStats.OutboundPort.Add(result[0]!.Port);
-            }
-            else
-            {// Ipv6 available, Ipv4 not available
-                this.netStats.OutboundPort.Add(result[0]!.Port);
-            }
+        if ((result[0] ?? result[1]) is { } endpoint)
+        {// Ipv6 is preferred if both are available.
+            this.netStats.OutboundPort.Add(endpoint.Port);
         }
         else
-        {
-            if (result[1] is not null)
-            {// Ipv6 not available, Ipv4 available
-                this.netStats.OutboundPort.Add(result[1]!.Port);
+        {// Ipv6 not available, Ipv4 not available
+            if (isLifelineNode)
+            {
+                this.nodeControl.ReportLifelineNodeConnection(netNode, ConnectionResult.Failure);
             }
             else
-            {// Ipv6 not available, Ipv4 not available
-                if (isLifelineNode)
-                {
-                    this.nodeControl.ReportLifelineNodeConnection(netNode, ConnectionResult.Failure);
-                }
-                else
-                {
-                    this.nodeControl.ReportActiveNodeConnection(netNode, ConnectionResult.Failure);
-                }
-
-                return false;
+            {
+                this.nodeControl.ReportActiveNodeConnection(netNode, ConnectionResult.Failure);
             }
+
+            return;
         }
 
         this.netStats.ReportEndpoint(true, result[0]);
@@ -222,25 +206,20 @@ public partial class NodeControlMachine : Machine
             if (isLifelineNode)
             {
                 this.nodeControl.ReportLifelineNodeConnection(netNode, ConnectionResult.Success);
-                this.nodeControl.ReportActiveNodeConnection(netNode, ConnectionResult.Success);
             }
-            else
-            {
-                this.nodeControl.ReportActiveNodeConnection(netNode, ConnectionResult.Success);
-            }
-        }
 
-        return true;
+            this.nodeControl.ReportActiveNodeConnection(netNode, ConnectionResult.Success);
+        }
     }
 
-    private async Task<bool> PingActiveNode(NetNode netNode)
+    private async Task PingActiveNode(NetNode netNode)
     {
         var ownNetNode = this.netStats.OwnNetNode;
         var ipv6Supported = ownNetNode?.Address.IsValidIpv6 == true;
         var ipv4Supported = ownNetNode?.Address.IsValidIpv4 == true;
         if (this.EitherEquals(netNode, ownNetNode))
         {
-            return true;
+            return;
         }
 
         // var isIpv6 = this.netStats.OwnNetNode?.Address.IsValidIpv6 == true && (RandomVault.Xoshiro.NextUInt32() & 1) == 0;
@@ -264,8 +243,6 @@ public partial class NodeControlMachine : Machine
                 this.nodeControl.ReportActiveNodeConnection(netNode, ConnectionResult.Failure);
             }
         }
-
-        return true;
     }
 
     private async Task<IPEndPoint?> PingNetNode(NetNode netNode, bool ipv6)
@@ -317,7 +294,7 @@ public partial class NodeControlMachine : Machine
             return;
         }
 
-        _ = await this.PingActiveNode(netNode);
+        await this.PingActiveNode(netNode);
 
         using (var connection = await this.netUnit.NetTerminal.Connect(netNode))
         {
@@ -349,7 +326,7 @@ public partial class NodeControlMachine : Machine
         {
             this.nodeControl.RestorationNode = default;
 
-            _ = await this.PingIpv4AndIpv6(restorationNode, false);
+            await this.PingIpv4AndIpv6(restorationNode, false);
 
             using (var connection = await this.netUnit.NetTerminal.Connect(restorationNode))
             {

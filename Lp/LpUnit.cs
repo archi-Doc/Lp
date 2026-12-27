@@ -208,8 +208,6 @@ public class LpUnit
                     },
                 });
 
-                var netOptions = context.GetOrCreateOptions<NetOptions>();
-
                 var lpBase = context.ServiceProvider.GetRequiredService<LpBase>();
                 lpBase.Initialize(context.DataDirectory, lpOptions, true, "merger");
 
@@ -490,7 +488,7 @@ public class LpUnit
             {// Start, Main loop
                 await lpUnit.Start(this.Context);
 
-                await lpUnit.Main(this.Context);
+                await lpUnit.Main();
 
                 await this.Context.SendStopAsync();
                 await lpUnit.TerminateAsync(this.Context);
@@ -855,7 +853,7 @@ public class LpUnit
         // return Task.Run(() => this.subcommandParser.Execute(cancellationToken));
     }
 
-    private async Task Main(UnitContext unitContext)
+    private async Task Main()
     {
         var defaultComparison = StringComparison.InvariantCultureIgnoreCase;
         var options = new ReadLineOptions()
