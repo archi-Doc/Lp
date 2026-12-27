@@ -243,9 +243,43 @@ public class CryptoKeyTest
         }
     }
 
+    [Theory]
+    [InlineData(false, false)]
+    [InlineData(false, true)]
+    [InlineData(true, false)]
+    [InlineData(true, true)]
+    public void AnOwnershipNeedsAValidOwner(bool encrypted, bool subKey)
+    {
+        var original = SeedKey.NewSignature();
+        var publicKey = original.GetSignaturePublicKey();
+        var mergerPublicKey = SeedKey.NewEncryption().GetEncryptionPublicKey();
+        var credit = new Credit(default, [publicKey]);
+        var key = encrypted ? new CryptoKey(original, ref mergerPublicKey, subKey) : new CryptoKey(ref publicKey, subKey);
+        Assert.True(key.Validate());
+        Assert.True(CryptoOwnership.TryCreate(key, credit, out _));
+
+        SubKey(key) = 316; // The lower 10 bits are not the hash of the upper bits.
+        Assert.False(key.ValidateSubKey());
+        Assert.False(CryptoOwnership.TryCreate(key, credit, out _));
+        var restored = TinyhandSerializer.Deserialize<CryptoOwnership>(TinyhandSerializer.Serialize(new CryptoOwnership(key, credit)))!;
+        Assert.False(restored.Validate());
+    }
+
+    [Fact]
+    public void AnOwnershipNeedsAnOwner()
+    {
+        var credit = new Credit(default, [SeedKey.NewSignature().GetSignaturePublicKey()]);
+        Assert.False(CryptoOwnership.TryCreate(CryptoKey.UnsafeConstructor(), credit, out _));
+        Assert.False(CryptoOwnership.TryParse($"(!*){credit}", out _, out _));
+        Assert.False(CryptoOwnership.TryParse($"(:{new string('A', CryptoKey.EncryptedStringLength)}){credit}", out _, out _));
+    }
+
     [UnsafeAccessor(UnsafeAccessorKind.Field, Name = "encrypted")]
     private static extern ref byte[]? Encrypted(CryptoKey key);
 
     [UnsafeAccessor(UnsafeAccessorKind.Field, Name = "decrypted")]
     private static extern ref byte[]? Decrypted(CryptoKey key);
+
+    [UnsafeAccessor(UnsafeAccessorKind.Field, Name = "subKey")]
+    private static extern ref uint SubKey(CryptoKey key);
 }

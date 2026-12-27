@@ -13,7 +13,7 @@ namespace Lp.T3cs;
 #pragma warning disable SA1310 // Field names should not contain underscore
 
 [TinyhandObject]
-public sealed partial record class CryptoKey : IEquatable<CryptoKey>, IStringConvertible<CryptoKey>
+public sealed partial record class CryptoKey : IValidatable, IEquatable<CryptoKey>, IStringConvertible<CryptoKey>
 {// (!raw), (1234!raw), (:encrypted), (1234:encrypted)
     public const int EncryptedDataSize = 32 + 32 + sizeof(uint) + sizeof(uint); // PublicKey, Encrypted, EncryptionSalt, OriginalHash
     public const int SubIdMaxLength = 10;
@@ -371,6 +371,13 @@ Failure:
         using var temporalKey = SeedKey.New(originalSeedKey, new ReadOnlySpan<byte>(&salt, sizeof(uint)));
         return this.TryDecryptCore(temporalKey, mergerPublicKey);
     }
+
+    /// <summary>
+    /// Checks that a public key is set and that the sub key is valid. The encrypted key is checked only when it is decrypted.
+    /// </summary>
+    /// <returns><see langword="true"/> if this key can identify an owner.</returns>
+    public bool Validate()
+        => this.x0 != 0 && this.ValidateSubKey();
 
     public bool ValidateSubKey()
         => this.subKey == 0 ? true : ValidateSubKey(this.subKey);
