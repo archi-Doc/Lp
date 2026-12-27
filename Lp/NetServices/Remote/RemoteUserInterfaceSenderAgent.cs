@@ -1,6 +1,5 @@
 ﻿// Copyright (c) All contributors. All rights reserved. Licensed under the MIT license.
 
-using System.Diagnostics.CodeAnalysis;
 using Lp.Services;
 using Microsoft.Extensions.DependencyInjection;
 using Netsphere.Crypto;
@@ -15,16 +14,15 @@ public partial class RemoteUserInterfaceSenderAgent : IRemoteUserInterfaceSender
     private readonly IServiceProvider serviceProvider;
     private readonly LpBase lpBase;
     private readonly ILogger logger;
-    private SimpleParser? simpleParser;
-
-    private ExecutionRoot root;
-    private ExecutionGroup? remoteGroup;
+    private readonly ExecutionGroup commands;
+    private readonly Lock lockObject = new();
+    private readonly HashSet<int> canceledIds = new(); // lockObject. Commands that were canceled while they were not running: before they arrived, or after they finished.
 
     public bool IsAuthenticated { get; private set; }
 
     public RemoteUserInterfaceSenderAgent(ExecutionRoot root, /*ExecutionStack executionStack, */IServiceProvider serviceProvider, LpBase lpBase, ILogger<RemoteUserInterfaceSenderAgent> logger)
     {
-        this.root = root;
+        this.commands = new(root);
         this.serviceScope = serviceProvider.CreateScope();
         this.serviceProvider = this.serviceScope.ServiceProvider;
         this.lpBase = lpBase;
@@ -33,6 +31,7 @@ public partial class RemoteUserInterfaceSenderAgent : IRemoteUserInterfaceSender
 
     void INetObject.OnConnectionClosed()
     {
+        this.commands.Dispose(); // First, because the commands use the services of the scope.
         this.serviceScope.Dispose();
     }
 
@@ -77,34 +76,49 @@ public partial class RemoteUserInterfaceSenderAgent : IRemoteUserInterfaceSender
         this.logger.GetWriter(LogLevel.Warning)?.Write($"Remote >> {message}");
 
         var receiver = clientConnection.GetService<IRemoteUserInterfaceReceiver>();
-        this.Prepare(receiver);
+        var simpleParser = this.CreateParser(receiver);
+        var userInterfaceService = this.serviceProvider.GetRequiredService<IUserInterfaceService>(); // The scope may have been disposed when the command ends.
 
-        // Each command has its own group, so that finishing or canceling one command does not affect a newer one.
-        var group = new ExecutionGroup(this.root);
-        group.Id = id;
-        this.remoteGroup = group;
+        ExecutionGroup group;
+        using (this.lockObject.EnterScope())
+        {
+            if (this.canceledIds.Remove(id))
+            {// The cancellation has overtaken the command.
+                _ = receiver.ReturnInputControl(id);
+                return NetResult.Success;
+            }
+
+            // Each command has its own group, so that finishing or canceling one command does not affect a newer one.
+            group = new(this.commands);
+            group.Id = id;
+        }
+
         _ = Task.Run(async () =>
         {
             try
             {
-                await this.simpleParser.ParseAndExecute(message, group.CancellationToken).WaitAsync(clientConnection.Agreement.TransmissionTimeout).ConfigureAwait(false);
+                await simpleParser.ParseAndExecute(message, group.CancellationToken).WaitAsync(clientConnection.Agreement.TransmissionTimeout).ConfigureAwait(false);
             }
             catch (TimeoutException)
             {
                 this.logger.GetWriter(LogLevel.Warning)?.Write("Timeout");
-                this.serviceProvider.GetRequiredService<IUserInterfaceService>().WriteLineError(Hashed.Error.CommandTimeout);
+                userInterfaceService.WriteLineError(Hashed.Error.CommandTimeout);
             }
             catch (OperationCanceledException) when (group.IsTerminated)
-            {// Canceled by the user
+            {// Canceled by the user, or the connection was closed
             }
             catch (Exception e)
             {// Nobody awaits this task, so report the exception to the user of the command, as the local console does.
-                this.serviceProvider.GetRequiredService<IUserInterfaceService>().WriteLine(e.ToString());
+                userInterfaceService.WriteLine(e.ToString());
             }
             finally
             {
                 group.Dispose();
-                Interlocked.CompareExchange(ref this.remoteGroup, null, group); // Do not clear the group of a newer command.
+
+                if (userInterfaceService is RemoteUserInterfaceService remoteUserInterfaceService)
+                {// The user must not get the control before the output.
+                    await remoteUserInterfaceService.Flush().ConfigureAwait(false);
+                }
 
                 // Return control of console input.
                 await receiver.ReturnInputControl(id).ConfigureAwait(false);
@@ -123,41 +137,23 @@ public partial class RemoteUserInterfaceSenderAgent : IRemoteUserInterfaceSender
             return Task.FromResult(NetResult.NotAuthenticated);
         }
 
-        if (this.remoteGroup is { } group)
+        ExecutionCore? group;
+        using (this.lockObject.EnterScope())
         {
-            if (group.IsTerminated)
+            group = this.commands.FindChild(id);
+            if (group is null)
             {
-                Interlocked.CompareExchange(ref this.remoteGroup, null, group);
-                return Task.FromResult(NetResult.Refused);
-            }
-
-            if (id != group.Id)
-            {
-                return Task.FromResult(NetResult.Refused);
-            }
-
-            try
-            {
-                group.Dispose();
-            }
-            finally
-            {
-                Interlocked.CompareExchange(ref this.remoteGroup, null, group);
+                this.canceledIds.Add(id);
             }
         }
 
+        group?.Dispose(); // The code of the command may continue here, so not in the lock.
         return Task.FromResult(NetResult.Success);
     }
 
-    [MemberNotNull(nameof(simpleParser))]
-    private void Prepare(IRemoteUserInterfaceReceiver receiver)
-    {
-        if (this.simpleParser is not null)
-        {
-            return;
-        }
-
+    private SimpleParser CreateParser(IRemoteUserInterfaceReceiver receiver)
+    {// A parser holds the state of one command line, and commands can overlap after a cancellation. So each command has its own parser.
         this.serviceProvider.GetRequiredService<UserInterfaceServiceContext>().InitializeRemote(receiver);
-        this.simpleParser = new SimpleParser(LpUnit.RemoteSubcommands, LpUnit.CreateParserOptions(this.serviceProvider));
+        return new SimpleParser(LpUnit.RemoteSubcommands, LpUnit.CreateParserOptions(this.serviceProvider));
     }
 }

@@ -9,10 +9,9 @@ namespace Lp.Subcommands;
 [SimpleCommand("remotebench")]
 internal class RemoteBenchSubcommand : ISimpleCommand<RemoteBenchOptions>
 {
-    public RemoteBenchSubcommand(ILogger<RemoteBenchSubcommand> logger, IUserInterfaceService userInterfaceService, RemoteBenchControl remoteBenchBroker, NtpCorrection ntpCorrection)
+    public RemoteBenchSubcommand(ILogger<RemoteBenchSubcommand> logger, RemoteBenchControl remoteBenchBroker, NtpCorrection ntpCorrection)
     {
         this.logger = logger;
-        this.userInterfaceService = userInterfaceService;
         this.remoteBenchBroker = remoteBenchBroker;
         this.ntpCorrection = ntpCorrection;
     }
@@ -30,7 +29,6 @@ internal class RemoteBenchSubcommand : ISimpleCommand<RemoteBenchOptions>
 
     private readonly RemoteBenchControl remoteBenchBroker;
     private readonly ILogger logger;
-    private readonly IUserInterfaceService userInterfaceService;
     private readonly NtpCorrection ntpCorrection;
 }
 

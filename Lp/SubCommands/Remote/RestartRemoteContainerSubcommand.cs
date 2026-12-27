@@ -1,5 +1,6 @@
 ﻿// Copyright (c) All contributors. All rights reserved. Licensed under the MIT license.
 
+using Lp.Services;
 using Netsphere.Crypto;
 using Netsphere.Interfaces;
 using Netsphere.Packet;
@@ -10,13 +11,22 @@ namespace Lp.Subcommands;
 [SimpleCommand("restart-remote-container")]
 public class RestartRemoteContainerSubcommand : ISimpleCommand<RestartRemoteContainerOptions>
 {
-    private const int WaitIntervalInSeconds = 10;
-    private const int PingIntervalInSeconds = 1;
     private const int PingRetries = 5;
 
-    public RestartRemoteContainerSubcommand(ILogger<RestartRemoteContainerSubcommand> logger, NetTerminal terminal)
+    /// <summary>
+    /// Gets or sets the time from the restart to the first ping.
+    /// </summary>
+    internal TimeSpan WaitInterval { get; set; } = TimeSpan.FromSeconds(10);
+
+    /// <summary>
+    /// Gets or sets the time from the first ping to the second one. It doubles after each ping.
+    /// </summary>
+    internal TimeSpan PingInterval { get; set; } = TimeSpan.FromSeconds(1);
+
+    public RestartRemoteContainerSubcommand(ILogger<RestartRemoteContainerSubcommand> logger, LpService lpService, NetTerminal terminal)
     {
         this.logger = logger;
+        this.lpService = lpService;
         this.netTerminal = terminal;
     }
 
@@ -28,7 +38,16 @@ public class RestartRemoteContainerSubcommand : ISimpleCommand<RestartRemoteCont
             return;
         }
 
-        if (!BaseHelper.TryParseFromSourceOrEnvironmentVariable<SeedKey>(options.RemotePrivault, NetConstants.RemoteSecretKeyName, out var seedKey))
+        SeedKey? seedKey;
+        if (!string.IsNullOrEmpty(options.RemotePrivault))
+        {// Do not use the key of the environment instead of the specified key.
+            seedKey = await this.lpService.GetSeedKeyFromCode(options.RemotePrivault, cancellationToken);
+            if (seedKey is null)
+            {
+                return;
+            }
+        }
+        else if (!BaseHelper.TryParseFromEnvironmentVariable<SeedKey>(NetConstants.RemoteSecretKeyName, out seedKey))
         {
             this.logger.GetWriter(LogLevel.Error)?.Write(Hashed.Error.InvalidPrivateKey);
             return;
@@ -36,7 +55,13 @@ public class RestartRemoteContainerSubcommand : ISimpleCommand<RestartRemoteCont
 
         // Ping container
         this.containerAddress = new(netNode.Address, options.ContainerPort);
-        if (options.IsValidContainerPort && await this.Ping() == false)
+        var isRunning = !options.IsValidContainerPort || await this.Ping(cancellationToken);
+        if (cancellationToken.IsCancellationRequested)
+        {// Do not restart the container.
+            return;
+        }
+
+        if (!isRunning)
         {
             this.logger.GetWriter(LogLevel.Error)?.Write(Hashed.Error.NoPingFromContainer);
         }
@@ -53,7 +78,7 @@ public class RestartRemoteContainerSubcommand : ISimpleCommand<RestartRemoteCont
         {
             if (connection == null)
             {
-                this.logger.GetWriter()?.Write(Hashed.Error.Connect, netNode.ToString());
+                this.logger.GetWriter(LogLevel.Error)?.Write(Hashed.Error.Connect, netNode.ToString());
                 return;
             }
 
@@ -67,7 +92,7 @@ public class RestartRemoteContainerSubcommand : ISimpleCommand<RestartRemoteCont
 
             var service = connection.GetService<IRemoteControl>();
             result = await service.Restart();
-            this.logger.GetWriter()?.Write($"Restart: {result}");
+            this.logger.GetWriter(result == NetResult.Success ? LogLevel.Information : LogLevel.Error)?.Write($"Restart: {result}");
             if (result != NetResult.Success)
             {
                 return;
@@ -76,35 +101,40 @@ public class RestartRemoteContainerSubcommand : ISimpleCommand<RestartRemoteCont
 
         // Wait
         this.logger.GetWriter()?.Write($"Waiting...");
-        if (!await Task.TryDelay(TimeSpan.FromSeconds(WaitIntervalInSeconds), cancellationToken))
+        if (!await Task.TryDelay(this.WaitInterval, cancellationToken))
         {// Canceled
             return;
         }
 
         if (options.IsValidContainerPort)
         {// Ping container
-            var sec = PingIntervalInSeconds;
+            var interval = this.PingInterval;
             for (var i = 0; i < PingRetries; i++)
             {
-                if (await this.Ping())
+                if (await this.Ping(cancellationToken))
                 {
                     return;
                 }
 
-                if (i == PingRetries - 1 ||
-                    !await Task.TryDelay(TimeSpan.FromSeconds(sec), cancellationToken))
-                {// No more retries, or canceled
+                if (!cancellationToken.IsCancellationRequested && i == PingRetries - 1)
+                {// No more retries
+                    this.logger.GetWriter(LogLevel.Error)?.Write(Hashed.Error.NoPingFromContainer);
                     return;
                 }
 
-                sec *= 2;
+                if (!await Task.TryDelay(interval, cancellationToken))
+                {// Canceled
+                    return;
+                }
+
+                interval *= 2;
             }
         }
     }
 
-    private async Task<bool> Ping()
+    private async Task<bool> Ping(CancellationToken cancellationToken)
     {
-        var r = await this.netTerminal.PacketTerminal.SendAndReceive<PingPacket, PingPacketResponse>(this.containerAddress, new());
+        var r = await this.netTerminal.PacketTerminal.SendAndReceive<PingPacket, PingPacketResponse>(this.containerAddress, new(), cancellationToken: cancellationToken);
         this.logger.GetWriter()?.Write($"Ping {this.containerAddress.ToString()}: {r.Result}");
 
         if (r.Result == NetResult.Success)
@@ -118,6 +148,7 @@ public class RestartRemoteContainerSubcommand : ISimpleCommand<RestartRemoteCont
     }
 
     private readonly ILogger logger;
+    private readonly LpService lpService;
     private readonly NetTerminal netTerminal;
     private NetAddress containerAddress;
 }

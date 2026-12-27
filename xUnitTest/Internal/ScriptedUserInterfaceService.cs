@@ -7,7 +7,7 @@ using Lp;
 namespace xUnitTest;
 
 /// <summary>
-/// An <see cref="IUserInterfaceService"/> that answers password prompts from a script.<br/>
+/// An <see cref="IUserInterfaceService"/> that answers password prompts from a script, and ReadLine from <see cref="LineSource"/>.<br/>
 /// A <see langword="null"/> entry, or the end of the script, is answered as <see cref="InputResultKind.Terminated"/>.
 /// </summary>
 internal sealed class ScriptedUserInterfaceService : IUserInterfaceService
@@ -27,6 +27,11 @@ internal sealed class ScriptedUserInterfaceService : IUserInterfaceService
     public ConcurrentQueue<CancellationToken> InputTokens { get; } = new();
 
     public ConcurrentQueue<string> Lines { get; } = new(); // Remote output is written by several threads.
+
+    /// <summary>
+    /// Gets or sets the function that is called for each ReadLine and returns the line that the user enters, or <see langword="null"/> if there is no scripted answer.
+    /// </summary>
+    public Func<string?>? LineSource { get; set; }
 
     /// <summary>
     /// Gets or sets a value indicating whether a prompt without a scripted answer waits until it is canceled, instead of being terminated at once.
@@ -54,7 +59,9 @@ internal sealed class ScriptedUserInterfaceService : IUserInterfaceService
     public Task<InputResult> ReadLine(bool cancelOnEscape, string? description, CancellationToken cancellationToken = default)
     {
         this.InputTokens.Enqueue(cancellationToken);
-        return this.NoInput(cancellationToken);
+        return this.LineSource?.Invoke() is { } line
+            ? Task.FromResult(new InputResult(line))
+            : this.NoInput(cancellationToken);
     }
 
     public async Task<InputResultKind> ReadYesNo(bool cancelOnEscape, string? description, CancellationToken cancellationToken = default)

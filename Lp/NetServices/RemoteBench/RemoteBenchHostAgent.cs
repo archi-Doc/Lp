@@ -17,15 +17,9 @@ public class RemoteBenchHostAgent : IRemoteBenchHost, IRemoteBenchService
 
     public async Task Report(RemoteBenchRecord record)
     {
-        var context = TransmissionContext.Current;
-        if (context.ServerConnection.BidirectionalConnection is { } connection)
+        if (TransmissionContext.Current.ServerConnection.BidirectionalConnection is { } connection)
         {
             this.broker.Report(connection, record);
-            context.Result = NetResult.Success;
-        }
-        else
-        {
-            context.Result = NetResult.InvalidOperation;
         }
     }
 

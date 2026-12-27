@@ -8,9 +8,9 @@ namespace Lp;
 public interface IUserInterfaceService : IConsoleService
 {
     /// <summary>
-    /// Enqueues a line of text to be displayed to the user.
+    /// Enqueues a line of text as input, as if the user had typed and submitted it. The remote console ignores it.
     /// </summary>
-    /// <param name="message">The message to display. If null, an empty line is enqueued.</param>
+    /// <param name="message">The text to submit. If null, empty input is submitted.</param>
     void EnqueueLine(string? message = null);
 
     /// <summary>

@@ -1,0 +1,94 @@
+// Copyright (c) All contributors. All rights reserved. Licensed under the MIT license.
+
+using Arc.Threading;
+using Arc.Unit;
+using Lp;
+using Lp.Services;
+using Lp.Subcommands;
+using Microsoft.Extensions.DependencyInjection;
+using SimpleCommandLine;
+using Xunit;
+
+namespace xUnitTest;
+
+public sealed class NestedCommandTest : IDisposable
+{
+    private const string Exception = nameof(TaskCanceledException);
+
+    private readonly ScriptedUserInterfaceService ui = new();
+    private readonly UnitContext context;
+    private readonly ExecutionStack stack;
+
+    public NestedCommandTest()
+    {
+        this.context = new UnitBuilder().Configure(context =>
+        {
+            context.AddSingleton<ExecutionStack>();
+            context.Services.AddSingleton<IUserInterfaceService>(this.ui);
+            context.AddTransient<Session>();
+            var group = context.GetCommandGroup(typeof(Session));
+            group.AddCommand(typeof(WaitCommand));
+            group.AddCommand(typeof(PrintCommand));
+        }).Build().Context;
+        this.stack = this.context.ServiceProvider.GetRequiredService<ExecutionStack>();
+    }
+
+    public void Dispose()
+        => this.context.ExecutionRoot.Dispose();
+
+    [Fact]
+    public async Task ACanceledCommandDoesNotEndTheSession()
+    {
+        await this.Run(() => this.stack.LastCore!.SendSignal(ExecutionSignal.Cancel));
+        Assert.DoesNotContain(this.ui.Lines, x => x.Contains(Exception));
+        Assert.Contains(PrintCommand.Text, this.ui.Lines);
+    }
+
+    [Fact]
+    public async Task ATerminatedSessionEndsWithoutAnException()
+    {
+        await this.Run(() => this.context.ExecutionRoot.RequestTermination());
+        Assert.DoesNotContain(this.ui.Lines, x => x.Contains(Exception));
+        Assert.DoesNotContain(PrintCommand.Text, this.ui.Lines);
+    }
+
+    private async Task Run(Action action)
+    {// The action is executed while the first command waits.
+        var lines = new Queue<string>(["wait", "print", "exit"]);
+        this.ui.LineSource = () => lines.TryDequeue(out var line) ? line : null;
+        using var group = new ExecutionGroup(this.context.ExecutionRoot);
+        var task = this.context.ServiceProvider.GetRequiredService<Session>().MainAsync(group.CancellationToken);
+        while (!this.ui.Lines.Contains(WaitCommand.Text))
+        {
+            await Task.Delay(10, TestContext.Current.CancellationToken);
+        }
+
+        action();
+        await task.WaitAsync(TimeSpan.FromSeconds(20), TestContext.Current.CancellationToken);
+    }
+
+    private sealed class Session(UnitContext context, IServiceProvider serviceProvider) : NestedCommand<Session>(context, serviceProvider)
+    {
+    }
+
+    [SimpleCommand("wait")]
+    private sealed class WaitCommand(IUserInterfaceService userInterfaceService) : ISimpleCommand
+    {
+        public const string Text = "Waiting";
+
+        public async Task Execute(string[] args, CancellationToken cancellationToken)
+        {
+            userInterfaceService.WriteLine(Text);
+            await Task.Delay(Timeout.Infinite, cancellationToken);
+        }
+    }
+
+    [SimpleCommand("print")]
+    private sealed class PrintCommand(IUserInterfaceService userInterfaceService) : ISimpleCommand
+    {
+        public const string Text = "Printed";
+
+        public async Task Execute(string[] args, CancellationToken cancellationToken)
+            => userInterfaceService.WriteLine(Text);
+    }
+}

@@ -46,20 +46,10 @@ public class ConsoleUserInterfaceService : IUserInterfaceService
     public void WriteLine(string? message = null, ConsoleColor color = ConsoleHelper.DefaultColor)
         => this.simpleConsole.WriteLine(message, color);
 
-#pragma warning disable SA1118 // Parameter should not span multiple lines
     public void WriteLine(LogLevel logLevel, string? message)
-    => this.WriteLine(
-        message,
-        logLevel switch
-        {
-            LogLevel.Debug => this.lpSettings.Color.Debug,
-            LogLevel.Information => this.lpSettings.Color.Information,
-            LogLevel.Warning => this.lpSettings.Color.Warning,
-            LogLevel.Error => this.lpSettings.Color.Error,
-            LogLevel.Fatal => this.lpSettings.Color.Fatal,
-            _ => this.lpSettings.Color.Information,
-        });
+        => this.WriteLine(logLevel, message.AsSpan());
 
+#pragma warning disable SA1118 // Parameter should not span multiple lines
     public void WriteLine(LogLevel logLevel, ReadOnlySpan<char> message)
     => this.WriteLine(
         message,
@@ -133,26 +123,15 @@ public class ConsoleUserInterfaceService : IUserInterfaceService
             Prompt = description == null ? YesOrNoSuffix : $"{description} {YesOrNoSuffix}",
         };
 
-        while (true)
-        {
-            var result = await this.simpleConsole.ReadLineAsync(options, cancellationToken).ConfigureAwait(false);
-            if (result.Kind == InputResultKind.Terminated ||
-                result.Kind == InputResultKind.Canceled)
-            {// Ctrl+C
-                // this.WriteLine();
-                return result.Kind; // throw new PanicException();
-            }
-
-            var text = result.Text.Trim().ToLowerInvariant();
-            if (text == "y" || text == "yes")
-            {
-                return InputResultKind.Success;
-            }
-            else if (text == "n" || text == "no")
-            {
-                return InputResultKind.No;
-            }
+        var result = await this.simpleConsole.ReadLineAsync(options, cancellationToken).ConfigureAwait(false);
+        if (!result.IsSuccess)
+        {// Ctrl+C
+            // this.WriteLine();
+            return result.Kind; // throw new PanicException();
         }
+
+        // YesNo accepts only y, yes, n and no.
+        return result.Text.AsSpan().Trim().StartsWith("y", StringComparison.OrdinalIgnoreCase) ? InputResultKind.Success : InputResultKind.No;
     }
 
     internal void Load(CrystalControl crystalControl)

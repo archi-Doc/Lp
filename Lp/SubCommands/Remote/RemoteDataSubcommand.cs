@@ -10,7 +10,7 @@ namespace Lp.Subcommands;
 [SimpleCommand("remotedata")]
 internal class RemoteDataSubcommand : ISimpleCommand<RemoteDataOptions>
 {
-    public RemoteDataSubcommand(IServiceProvider serviceProvider, ILogger<RemoteDataOptions> logger, NetTerminal netTerminal)
+    public RemoteDataSubcommand(IServiceProvider serviceProvider, ILogger<RemoteDataSubcommand> logger, NetTerminal netTerminal)
     {
         this.logger = logger;
         this.fileLogger = serviceProvider.GetService<FileLogOutput<NetsphereLoggerOptions>>();
@@ -46,7 +46,7 @@ internal class RemoteDataSubcommand : ISimpleCommand<RemoteDataOptions>
 
             await sendStream.Send(new byte[1024 * 1024], cancellationToken); // Must not exceed the length declared by Put().
             var result = await sendStream.CompleteSendAndReceive(cancellationToken);
-            this.logger.GetWriter()?.Write($"Put({result}) RemoteData.data {sendStream.SentLength} bytes");
+            this.LogResult(result, "RemoteData.data", sendStream.SentLength);
 
             if (this.fileLogger is null)
             {
@@ -56,6 +56,12 @@ internal class RemoteDataSubcommand : ISimpleCommand<RemoteDataOptions>
             await this.fileLogger.FlushAsync(false);
 
             var path = this.fileLogger.GetCurrentPath();
+            if (!File.Exists(path))
+            {// The network log is disabled, or nothing has been logged since the reset.
+                this.logger.GetWriter(LogLevel.Warning)?.Write(Hashed.Error.NoNetworkLog);
+                return;
+            }
+
             using var fileStream = File.OpenRead(path);
             sendStream = await r.Service.Put("RemoteData.txt", fileStream.Length);
             if (sendStream is null)
@@ -65,12 +71,18 @@ internal class RemoteDataSubcommand : ISimpleCommand<RemoteDataOptions>
             }
 
             var r3 = await NetHelper.StreamToSendStream(fileStream, sendStream, cancellationToken);
-            this.logger.GetWriter()?.Write($"Put({r3}) RemoteData.txt {sendStream.SentLength} bytes");
+            this.LogResult(r3, "RemoteData.txt", sendStream.SentLength);
         }
         finally
         {
             r.Connection.Dispose();
         }
+    }
+
+    private void LogResult(NetResultAndValue<NetResult> result, string name, long length)
+    {// The result of the transmission, and the result of the server
+        var logLevel = result.IsSuccess && result.Value == NetResult.Success ? LogLevel.Information : LogLevel.Error;
+        this.logger.GetWriter(logLevel)?.Write($"Put({result}) {name} {length} bytes");
     }
 
     private readonly ILogger logger;

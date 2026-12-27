@@ -21,20 +21,16 @@ public class RemoteSubcommand : ISimpleCommand<RemoteSubcommand.Options>
         public string Code { get; init; } = string.Empty;
     }
 
-    private readonly UnitContext unitContext;
     private readonly ILogger logger;
     private readonly IUserInterfaceService userInterfaceService;
-    private readonly LpUnit lpUnit;
     private readonly LpService lpService;
     private readonly NetTerminal netTerminal;
     // private readonly RobustConnection.Factory robustConnectionFactory;
     // private readonly SimpleConsole simpleConsole;
     private readonly ExecutionStack executionStack;
 
-    public RemoteSubcommand(UnitContext unitContext, LpUnit lpUnit, ILogger<RemoteSubcommand> logger, IUserInterfaceService userInterfaceService, LpService lpService, NetTerminal netTerminal, ExecutionStack executionStack)
+    public RemoteSubcommand(ILogger<RemoteSubcommand> logger, IUserInterfaceService userInterfaceService, LpService lpService, NetTerminal netTerminal, ExecutionStack executionStack)
     {
-        this.unitContext = unitContext;
-        this.lpUnit = lpUnit;
         this.logger = logger;
         this.userInterfaceService = userInterfaceService;
         this.lpService = lpService;
@@ -94,7 +90,7 @@ public class RemoteSubcommand : ISimpleCommand<RemoteSubcommand.Options>
         {
             if (connection is null)
             {// Failed to connect
-                this.logger.GetWriter()?.Write(Hashed.Error.Connect, node.ToString());
+                this.logger.GetWriter(LogLevel.Error)?.Write(Hashed.Error.Connect, node.ToString());
                 return;
             }
 
@@ -114,13 +110,13 @@ public class RemoteSubcommand : ISimpleCommand<RemoteSubcommand.Options>
             }
             else
             {
-                this.logger.GetWriter()?.Write(Hashed.Error.Connect, node.ToString());
+                this.logger.GetWriter(LogLevel.Error)?.Write(Hashed.Error.Connect, node.ToString());
                 this.userInterfaceService.WriteLine(HashedString.FromEnum(resultAndValue.Result));
                 return;
             }
 
             this.logger.GetWriter()?.Write(Hashed.Success.Connect, node.ToString());
-            var nodeName = resultAndValue.Value;
+            var nodeName = resultAndValue.Value.CleanupInput(); // The server is not trusted, and control characters could change the console.
             if (nodeName.Length > Alias.MaxAliasLength)
             {
                 nodeName = nodeName.Substring(0, Alias.MaxAliasLength);
@@ -169,19 +165,25 @@ public class RemoteSubcommand : ISimpleCommand<RemoteSubcommand.Options>
                             this.userInterfaceService.WriteLineError(Hashed.Dialog.Canceled);
                         }
                     }))
-                    {
+                    using (var linkedSource = CancellationTokenSource.CreateLinkedTokenSource(executionGroup2.CancellationToken, connection.CancellationToken))
+                    {// Neither the answer to Send() nor the return of the control is certain, so stop waiting if the user cancels the command or the connection is closed.
                         receiver.Id = executionGroup2.Id;
-
-                        var netResult = await senderService.Send(executionGroup2.Id, result.Text).ConfigureAwait(false);
-                        if (netResult != NetResult.Success)
-                        {
-                            this.userInterfaceService.WriteLineError(HashedString.FromEnum(netResult));
-                            break;
-                        }
 
                         try
                         {
-                            await executionGroup2.CompletionTask.WaitAsync(executionGroup2.CancellationToken).ConfigureAwait(false);
+                            var netResult = await senderService.Send(executionGroup2.Id, result.Text).WaitAsync(linkedSource.Token).ConfigureAwait(false);
+                            if (netResult != NetResult.Success)
+                            {
+                                this.userInterfaceService.WriteLineError(HashedString.FromEnum(netResult));
+                                break;
+                            }
+
+                            await executionGroup2.CompletionTask.WaitAsync(linkedSource.Token).ConfigureAwait(false);
+                        }
+                        catch (OperationCanceledException) when (!executionGroup2.IsTerminated)
+                        {// The connection was closed.
+                            this.userInterfaceService.WriteLineError(HashedString.FromEnum(NetResult.Closed));
+                            break;
                         }
                         catch (OperationCanceledException)
                         {

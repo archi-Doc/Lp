@@ -75,7 +75,13 @@ public class NestedCommand<TCommand>
                             }
                         }))
                         {
-                            await this.SimpleParser.Execute(executionContext2.Token);
+                            try
+                            {
+                                await this.SimpleParser.Execute(executionContext2.Token);
+                            }
+                            catch (OperationCanceledException) when (executionContext2.IsTerminated)
+                            {// Canceled by the user
+                            }
                         }
                     }
                     else
