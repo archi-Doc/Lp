@@ -64,7 +64,7 @@ public class AddCertificateRelaySubcommand : ISimpleCommand<AddCertificateRelayO
 
             var block = relayCircuit.NewAssignRelayBlock();
             var token = new CertificateToken<AssignRelayBlock>(block);
-            seedKey.SignWithSalt(token, relayConnection.EmbryoSalt);
+            relayConnection.SignWithSalt(token, seedKey);
             var r = await relayConnection.SendAndReceive<CertificateToken<AssignRelayBlock>, AssignRelayResponse>(token, cancellationToken: cancellationToken).ConfigureAwait(false);
             if (r.IsFailure || r.Value is null)
             {
