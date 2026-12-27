@@ -14,8 +14,11 @@ namespace xUnitTest;
 [Collection(LpFixtureCollection.Name)]
 public class RemoteBenchControlTest : IClassFixture<LpNetworkFixture>
 {
+    private static readonly TimeSpan Timeout = TimeSpan.FromSeconds(20);
+
     private readonly LpNetworkFixture fixture;
     private readonly RemoteBenchControl control;
+    private int position; // The log of the test starts here.
 
     public RemoteBenchControlTest(LpNetworkFixture fixture)
     {
@@ -50,6 +53,66 @@ public class RemoteBenchControlTest : IClassFixture<LpNetworkFixture>
         Assert.NotNull(task);
         source.Cancel();
         await task.WaitAsync(TimeSpan.FromSeconds(20), TestContext.Current.CancellationToken); // Otherwise, it waits one minute for the record.
+    }
+
+    [Fact]
+    public async Task AClosedConnectionIsNotStarted()
+    {
+        this.fixture.ServiceProvider.GetRequiredService<LpUnit>().NetUnit.Services.EnableNetService<IConnectionTestService>();
+        using (var connection = await this.Register())
+        {
+            Assert.Equal(NetResult.Closed, await connection.GetService<IConnectionTestService>().Close());
+        }
+
+        using var connection2 = await this.Register();
+        var log = await this.Run(new() { Total = TestBenchRunner.NoReport, }, () => this.WaitForLog("Start: "));
+        Assert.DoesNotContain("Unregistered:", log);
+    }
+
+    [Fact]
+    public async Task ARecordOfACanceledRunIsIgnored()
+    {
+        using var connection = await this.Register();
+        await this.Run(new() { Total = TestBenchRunner.NoReport, }, () => this.WaitForLog("Start: "));
+
+        this.position = (await this.fixture.ReadLog()).Length;
+        var task = this.control.Start(new(), TestContext.Current.CancellationToken); // No runner
+        Assert.NotNull(task);
+        await connection.GetService<IRemoteBenchHost>().Report(new() { SuccessCount = 1, });
+        await task.WaitAsync(Timeout, TestContext.Current.CancellationToken);
+        Assert.Contains("No record", await this.ReadLog());
+    }
+
+    private async Task<string> Run(RemoteBenchOptions options, Func<Task> action)
+    {// Starts the runners, cancels the aggregation after the action, and returns the log.
+        this.position = (await this.fixture.ReadLog()).Length;
+        using var source = CancellationTokenSource.CreateLinkedTokenSource(TestContext.Current.CancellationToken);
+        var task = this.control.Start(options, source.Token);
+        Assert.NotNull(task);
+        try
+        {
+            await action();
+        }
+        finally
+        {
+            source.Cancel();
+            await task.WaitAsync(Timeout, TestContext.Current.CancellationToken);
+        }
+
+        return await this.ReadLog();
+    }
+
+    private async Task<string> ReadLog()
+        => (await this.fixture.ReadLog())[this.position..];
+
+    private async Task WaitForLog(string text)
+    {
+        using var source = CancellationTokenSource.CreateLinkedTokenSource(TestContext.Current.CancellationToken);
+        source.CancelAfter(Timeout);
+        while (!(await this.ReadLog()).Contains(text))
+        {
+            await Task.Delay(20, source.Token);
+        }
     }
 
     private async Task<ClientConnection> Register()

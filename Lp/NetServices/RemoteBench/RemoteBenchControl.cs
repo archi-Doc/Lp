@@ -31,6 +31,7 @@ public class RemoteBenchControl
         bool result;
         lock (this.syncObject)
         {
+            this.connections.RemoveWhere(static x => x.IsClosedOrDisposed);
             result = this.connections.Add(clientConnection);
         }
 
@@ -153,7 +154,10 @@ public class RemoteBenchControl
     {
         lock (this.syncObject)
         {
-            this.records[clientConnection] = record;
+            if (this.records.ContainsKey(clientConnection))
+            {// Otherwise, the record belongs to a previous run that was canceled.
+                this.records[clientConnection] = record;
+            }
         }
     }
 }
