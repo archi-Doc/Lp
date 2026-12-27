@@ -151,9 +151,15 @@ public class RemoteBenchControl
             }
 
             // Send
+            if (string.IsNullOrEmpty(options.Node) ||
+                await this.fileLogger.FlushAndGetPath(this.logger) is null)
+            {// The upload was not requested, or there is nothing to send.
+                return;
+            }
+
             var result = await RemoteDataHelper.SendLog(this.netTerminal, this.fileLogger, options.Node, options.RemotePrivateKey, "RemoteBench.Server.txt");
-            if (result != NetResult.Success && !string.IsNullOrEmpty(options.Node))
-            {// Without a node, the upload was not requested.
+            if (result != NetResult.Success)
+            {
                 this.logger.GetWriter(LogLevel.Error)?.Write(Hashed.Error.Save, "RemoteBench.Server.txt", HashedString.FromEnum(result));
             }
         });

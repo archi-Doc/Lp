@@ -1,6 +1,8 @@
 // Copyright (c) All contributors. All rights reserved. Licensed under the MIT license.
 
+using Arc.Unit;
 using Lp;
+using Lp.Logging;
 using Lp.NetServices;
 using Lp.Subcommands;
 using Microsoft.Extensions.DependencyInjection;
@@ -120,17 +122,42 @@ public class RemoteBenchControlTest : IClassFixture<LpNetworkFixture>
         }
     }
 
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task AMissingNetworkLogIsReportedOnlyIfTheUploadIsRequested(bool requested)
+    {// The network log is usually disabled.
+        this.position = (await this.fixture.ReadLog()).Length;
+        var options = new RemoteBenchOptions() { Node = requested ? this.fixture.ServerNode.ToString() : string.Empty, };
+        await this.control.Start(options, TestContext.Current.CancellationToken)!.WaitAsync(Timeout, TestContext.Current.CancellationToken);
+
+        var log = await this.ReadLog();
+        Assert.Equal(requested, log.Contains($"[WRN {nameof(RemoteBenchControl)}] {HashedString.Get(Hashed.Error.NoNetworkLog)}"));
+        Assert.DoesNotContain("[ERR", log);
+    }
+
     [Fact]
     public async Task AFailedUploadIsReported()
     {
-        var error = HashedString.Get(Hashed.Error.Save, "RemoteBench.Server.txt", string.Empty);
-        this.position = (await this.fixture.ReadLog()).Length;
-        await this.control.Start(new(), TestContext.Current.CancellationToken)!.WaitAsync(Timeout, TestContext.Current.CancellationToken);
-        Assert.DoesNotContain(error, await this.ReadLog()); // Not requested
-
-        var options = new RemoteBenchOptions() { Node = this.fixture.ServerNode.ToString(), };
-        await this.control.Start(options, TestContext.Current.CancellationToken)!.WaitAsync(Timeout, TestContext.Current.CancellationToken);
-        Assert.Contains($"[ERR {nameof(RemoteBenchControl)}] {error}", await this.ReadLog());
+        using var connection = await this.Register();
+        var path = this.fixture.ServiceProvider.GetRequiredService<FileLogOutput<NetsphereLoggerOptions>>().GetCurrentPath();
+        Directory.CreateDirectory(Path.GetDirectoryName(path)!);
+        File.WriteAllText(path, "Previous");
+        try
+        {
+            var error = $"[ERR {nameof(RemoteBenchControl)}] {HashedString.Get(Hashed.Error.Save, "RemoteBench.Server.txt", string.Empty)}";
+            await this.Run(new() { Total = TestBenchRunner.NoReport, Node = this.fixture.ServerNode.ToString(), }, async () =>
+            {// The key is missing.
+                await this.WaitFor(async () => !File.Exists(path)); // The previous log is deleted at the start.
+                File.WriteAllText(path, "Test");
+                await connection.GetService<IRemoteBenchHost>().Report(new());
+                await this.WaitForLog(error);
+            });
+        }
+        finally
+        {
+            File.Delete(path);
+        }
     }
 
     private async Task<string> Run(RemoteBenchOptions options, Func<Task> action)
@@ -155,11 +182,14 @@ public class RemoteBenchControlTest : IClassFixture<LpNetworkFixture>
     private async Task<string> ReadLog()
         => (await this.fixture.ReadLog())[this.position..];
 
-    private async Task WaitForLog(string text)
+    private Task WaitForLog(string text)
+        => this.WaitFor(async () => (await this.ReadLog()).Contains(text));
+
+    private async Task WaitFor(Func<Task<bool>> condition)
     {
         using var source = CancellationTokenSource.CreateLinkedTokenSource(TestContext.Current.CancellationToken);
         source.CancelAfter(Timeout);
-        while (!(await this.ReadLog()).Contains(text))
+        while (!await condition())
         {
             await Task.Delay(20, source.Token);
         }
