@@ -47,6 +47,11 @@ public sealed class LpNetworkFixture : LpFixture
     /// </summary>
     internal ScriptedUserInterfaceService ClientUserInterface { get; } = new();
 
+    /// <summary>
+    /// Gets the time to wait for the client to terminate. <see cref="DisposeAsync"/> throws an exception if the client needs more.
+    /// </summary>
+    internal TimeSpan ClientTerminationTimeout { get; init; } = TimeSpan.FromSeconds(10);
+
     private readonly NetUnit.Product clientProduct;
 
     #endregion
@@ -90,11 +95,19 @@ public sealed class LpNetworkFixture : LpFixture
 
     public override async ValueTask DisposeAsync()
     {
-        await this.clientProduct.Terminate();
-        var root = this.ClientContext.ExecutionRoot;
-        root.RequestTermination(TerminationOptions.IncludeIndependent);
-        await root.WaitForTerminationAsync(TimeSpan.FromSeconds(10), TerminationOptions.IncludeIndependent);
-
-        await base.DisposeAsync();
+        try
+        {
+            await this.clientProduct.Terminate();
+            var root = this.ClientContext.ExecutionRoot;
+            root.RequestTermination(TerminationOptions.IncludeIndependent);
+            if (!await root.WaitForTerminationAsync(this.ClientTerminationTimeout, TerminationOptions.IncludeIndependent))
+            {
+                throw new TimeoutException("The client did not terminate.");
+            }
+        }
+        finally
+        {// Terminate the server and delete its data even if the client fails.
+            await base.DisposeAsync();
+        }
     }
 }
