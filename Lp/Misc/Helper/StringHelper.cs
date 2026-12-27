@@ -78,36 +78,8 @@ public static class StringHelper
         }
 
         Span<char> buffer = stackalloc char[Credit.MaxStringLength];
-        var span = buffer;
-
-        var written = 0;
-        var isFirst = true;
-        foreach (var x in mergers)
-        {
-            if (isFirst)
-            {
-                isFirst = false;
-                span[0] = LpConstants.MergerSymbol;
-                span = span.Slice(1);
-                written += 1;
-            }
-            else
-            {
-                span[0] = LpConstants.MergerSeparatorSymbol;
-                span = span.Slice(1);
-                written += 1;
-            }
-
-            if (!x.TryFormat(span, out var w, conversionOptions))
-            {
-                return string.Empty;
-            }
-
-            span = span.Slice(w);
-            written += w;
-        }
-
-        return buffer.Slice(0, written).ToString();
+        Credit.TryFormatMergers(mergers, buffer, out var written, conversionOptions);
+        return buffer.Slice(0, written).ToString(); // Empty if the conversion failed.
     }
 
     /// <summary>

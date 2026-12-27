@@ -188,35 +188,12 @@ public sealed partial class Credit : IValidatable, IEquatable<Credit>, IStringCo
 
         span = span.Slice(w);*/
 
-        var isFirst = true;
-        foreach (var x in this.Mergers)
+        if (!TryFormatMergers(this.Mergers, span, out var mergersWritten, conversionOptions))
         {
-            if (span.IsEmpty)
-            {
-                return false;
-            }
-
-            if (isFirst)
-            {
-                isFirst = false;
-                span[0] = LpConstants.MergerSymbol;
-                span = span.Slice(1);
-            }
-            else
-            {
-                span[0] = LpConstants.MergerSeparatorSymbol;
-                span = span.Slice(1);
-            }
-
-            if (!x.TryFormat(span, out w, conversionOptions))
-            {
-                return false;
-            }
-
-            span = span.Slice(w);
+            return false;
         }
 
-        charsWritten = destination.Length - span.Length;
+        charsWritten = 1 + w + mergersWritten;
         return true;
     }
 
@@ -350,4 +327,48 @@ public sealed partial class Credit : IValidatable, IEquatable<Credit>, IStringCo
     public override string ToString() => this.ConvertToString();
 
     public string ToString(IConversionOptions? conversionOptions) => this.ConvertToString(conversionOptions);
+
+    /// <summary>
+    /// Writes the mergers of a credit (/Merger1+Merger2).
+    /// </summary>
+    /// <param name="mergers">The mergers. The text is empty if there is none.</param>
+    /// <param name="destination">The destination.</param>
+    /// <param name="charsWritten">The number of characters written, or 0 if the method fails.</param>
+    /// <param name="conversionOptions">The options for the public keys.</param>
+    /// <returns><see langword="false"/> if the destination is too short.</returns>
+    internal static bool TryFormatMergers(ReadOnlySpan<SignaturePublicKey> mergers, Span<char> destination, out int charsWritten, IConversionOptions? conversionOptions)
+    {
+        charsWritten = 0;
+        var span = destination;
+        var isFirst = true;
+        foreach (var x in mergers)
+        {
+            if (span.IsEmpty)
+            {
+                return false;
+            }
+
+            if (isFirst)
+            {
+                isFirst = false;
+                span[0] = LpConstants.MergerSymbol;
+                span = span.Slice(1);
+            }
+            else
+            {
+                span[0] = LpConstants.MergerSeparatorSymbol;
+                span = span.Slice(1);
+            }
+
+            if (!x.TryFormat(span, out var w, conversionOptions))
+            {
+                return false;
+            }
+
+            span = span.Slice(w);
+        }
+
+        charsWritten = destination.Length - span.Length;
+        return true;
+    }
 }
