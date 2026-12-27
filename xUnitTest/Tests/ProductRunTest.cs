@@ -14,6 +14,7 @@ using Netsphere;
 using Netsphere.Crypto;
 using Netsphere.Misc;
 using Tinyhand;
+using ValueLink;
 using Xunit;
 using xUnitTest.Lp;
 
@@ -335,6 +336,24 @@ public sealed class ProductRunTest : IDisposable
     }
 
     [Fact]
+    public async Task TheCreditsOfTheMergersAreKept()
+    {
+        this.DisableNtp();
+        this.options = this.options with { MergerCode = "my-merger", RelayMergerCode = "my-relay-merger", };
+        var context = await this.Run(context => AddUnit<CreditUnit>(context));
+        Assert.Equal([(T3csResult.Success, true, true), (T3csResult.Success, true, true)], context.ServiceProvider.GetRequiredService<CreditUnit>().Results);
+
+        context = await this.Run(context => AddUnit<CreditUnit>(context));
+        Assert.Equal([(T3csResult.AlreadyExists, false, true), (T3csResult.AlreadyExists, false, true)], context.ServiceProvider.GetRequiredService<CreditUnit>().Results);
+
+        // A request that arrives after the data has been saved does not create a credit.
+        var merger = context.ServiceProvider.GetRequiredService<Merger>();
+        var creditIdentity = new CreditIdentity(default, merger.PublicKey, [merger.PublicKey]);
+        Assert.Equal(T3csResult.UnknownError, await merger.CreateCredit(creditIdentity));
+        Assert.Equal((null, false), await merger.GetOrCreateCredit(creditIdentity));
+    }
+
+    [Fact]
     public async Task TheMachineOfADomainIsCreatedAfterItsData()
     {// A machine that runs before the data exists terminates, and the domain has no machine.
         this.DisableNtp();
@@ -487,6 +506,57 @@ public sealed class ProductRunTest : IDisposable
         }
 
         async Task IUnitPersistable.SaveAsync(UnitContext unitContext, CancellationToken cancellationToken)
+        {
+        }
+    }
+
+    private class CreditUnit : UnitBase, IUnitExecutable
+    {// Creates a credit of each kind if it does not exist, and then terminates the application.
+        private static readonly SignaturePublicKey Owner = SeedKey.NewSignature().GetSignaturePublicKey();
+
+        private readonly ExecutionRoot root;
+        private readonly Merger[] mergers;
+
+        public CreditUnit(UnitContext context, ExecutionRoot root, Merger merger, RelayMerger relayMerger)
+            : base(context)
+        {
+            this.root = root;
+            this.mergers = [merger, relayMerger];
+        }
+
+        public List<(T3csResult EquityCredit, bool FullCreditCreated, bool OwnerFound)> Results { get; } = new();
+
+        async Task IUnitExecutable.StartAsync(UnitContext unitContext, CancellationToken cancellationToken)
+        {
+            foreach (var x in this.mergers)
+            {
+                var creditIdentity = new CreditIdentity(default, Owner, [x.PublicKey]);
+                var result = await x.CreateCredit(creditIdentity);
+                Assert.Equal(creditIdentity, (await x.GetEquityCredit(creditIdentity.ToCredit()!))?.CreditIdentity);
+
+                var (fullCredit, created) = await x.GetOrCreateCredit(creditIdentity);
+                if (created)
+                {// There is no method to add an owner yet.
+                    var owners = new OwnerData.GoshujinClass();
+                    using (var writer = owners.TryLock(Owner, AcquisitionMode.CreateOnly))
+                    {
+                        writer!.Commit();
+                    }
+
+                    fullCredit!.Owners.Set(owners);
+                }
+
+                this.Results.Add((result, created, (await fullCredit!.Owners.TryGet())?.TryGet(Owner) is not null));
+            }
+
+            this.root.RequestTermination();
+        }
+
+        async Task IUnitExecutable.StopAsync(UnitContext unitContext, CancellationToken cancellationToken)
+        {
+        }
+
+        async Task IUnitExecutable.TerminateAsync(UnitContext unitContext, CancellationToken cancellationToken)
         {
         }
     }
