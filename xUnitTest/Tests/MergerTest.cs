@@ -67,6 +67,31 @@ public class MergerTest : IClassFixture<LpFixture>
         }
     }
 
+    [Fact]
+    public async Task ACreditIsVisibleOnlyWithItsIdentity()
+    {// The reader does not wait for the lock of CreateCredit.
+        var merger = this.GetMerger();
+        for (var i = 1; i <= 1_000; i++)
+        {
+            var creditIdentity = new CreditIdentity(new Identifier((ulong)i), merger.PublicKey, [merger.PublicKey]);
+            var credit = creditIdentity.ToCredit()!;
+            var creation = Task.Run(() => merger.CreateCredit(creditIdentity));
+
+            (Credit, CreditIdentity)? visible;
+            bool completed;
+            do
+            {
+                completed = creation.IsCompleted;
+                visible = await merger.GetEquityCredit(credit) is { } x ? (x.Credit, x.CreditIdentity) : null;
+            }
+            while (visible is null && !completed);
+
+            Assert.Equal((credit, creditIdentity), visible);
+            Assert.Equal(T3csResult.Success, await creation);
+            Assert.Equal(T3csResult.AlreadyExists, await merger.CreateCredit(creditIdentity));
+        }
+    }
+
     [Theory]
     [InlineData("", "_M")]
     [InlineData("Server", "Server_M")]

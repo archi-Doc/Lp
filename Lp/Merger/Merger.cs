@@ -168,11 +168,15 @@ public partial class Merger : MergerBase, IUnitPreparable, IUnitExecutable
             return T3csResult.NotSupported;
         }
 
-        using (var dataScope = await this.equityCreditPoints.TryLock(credit, AcquisitionMode.CreateOnly).ConfigureAwait(false))
+        using (var dataScope = await this.equityCreditPoints.TryLock(credit, AcquisitionMode.CreateOnly, ValueLinkSettings.LockTimeout, default, x =>
+        {// TryGet() returns the data without the lock, so it must be complete when it is created.
+            var obj = new EquityCredit();
+            obj.Initialize(credit, creditIdentity);
+            return obj;
+        }).ConfigureAwait(false))
         {
             if (dataScope.IsCreated)
             {
-                dataScope.Data.Initialize(credit, creditIdentity);
                 return T3csResult.Success;
             }
             else if (dataScope.Result == DataScopeResult.AlreadyExists)
