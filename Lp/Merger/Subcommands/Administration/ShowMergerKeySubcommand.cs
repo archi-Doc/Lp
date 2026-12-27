@@ -26,6 +26,12 @@ public class ShowMergerKeySubcommand : ISimpleCommand
 
         var service = connection.GetService<IMergerAdministration>();
         var r = await service.GetMergerKey();
+        if (!r.IsValid)
+        {// The call failed, or the connection is not authenticated.
+            this.logger.GetWriter(LogLevel.Error)?.Write(Hashed.Error.Connect, connection.DestinationNode.ToString());
+            return;
+        }
+
         this.logger.GetWriter()?.Write($"{r.ToString()}");
     }
 }
