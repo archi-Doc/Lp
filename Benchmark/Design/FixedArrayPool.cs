@@ -62,7 +62,7 @@ public class FixedArrayPool
             var count = Interlocked.Decrement(ref this.count);
             if (count == 0 && this.Pool != null)
             {
-                if (this.Pool.MaxPool == 0 || this.Pool.queue.Count <= this.Pool.MaxPool)
+                if (this.Pool.MaxPool == 0 || this.Pool.queue.Count < this.Pool.MaxPool)
                 {
                     this.Pool.queue.Enqueue(this);
                 }
