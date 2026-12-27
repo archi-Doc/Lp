@@ -255,13 +255,38 @@ public partial class VaultControl
                 return path;
             }
 
-            var target = OperatingSystem.IsWindows() ? File.ResolveLinkTarget(fullPath, true)?.FullName : GetRealPath(fullPath);
+            var target = OperatingSystem.IsWindows() ? GetFinalPath(fullPath) : GetRealPath(fullPath);
             return File.Exists(target) ? target : path;
         }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException)
         {// Only on Windows, e.g. if the link refers to itself or to a directory. Loading reports that the vault cannot be read.
             return path;
         }
+    }
+
+    /// <summary>
+    /// Gets the file that Windows opens for a link. The prefix <c>\\?\</c> is necessary for a target on a network share:
+    /// without it, <see cref="File.ResolveLinkTarget(string, bool)"/> returns a wrong path.
+    /// </summary>
+    /// <param name="fullPath">The full path of the link.</param>
+    /// <returns>The path of the target without the prefix.</returns>
+    private static string? GetFinalPath(string fullPath)
+    {
+        const string Prefix = @"\\?\";
+        const string SharePrefix = @"\\?\UNC\";
+
+        if (!fullPath.StartsWith(Prefix, StringComparison.Ordinal))
+        {
+            fullPath = fullPath.StartsWith(@"\\", StringComparison.Ordinal) ? SharePrefix + fullPath[2..] : Prefix + fullPath;
+        }
+
+        var target = File.ResolveLinkTarget(fullPath, true)?.FullName;
+        if (target?.StartsWith(SharePrefix, StringComparison.Ordinal) == true)
+        {
+            return @"\\" + target[SharePrefix.Length..];
+        }
+
+        return target?.StartsWith(Prefix, StringComparison.Ordinal) == true ? target[Prefix.Length..] : target;
     }
 
     /// <summary>
