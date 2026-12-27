@@ -27,8 +27,8 @@ public partial class MergeableEvidence : Evidence
     #region Integrality
 
     /// <summary>
-    /// Adds evidences, for example those received from another node, to a collection.<br/>
-    /// An evidence must be verified, and it replaces an existing one only if its proof was signed later.
+    /// Adds evidence, for example that received from another node, to a collection, if it passes the verification.<br/>
+    /// Existing evidence is never replaced: the signing time identifies it, and a replacement would need a later one.
     /// </summary>
     public class Integrality : Integrality<MergeableEvidence.GoshujinClass, MergeableEvidence>
     {
