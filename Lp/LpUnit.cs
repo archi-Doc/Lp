@@ -466,8 +466,6 @@ public class LpUnit
             this.LpUnit = lpUnit;
             try
             {
-                LpConstants.Initialize();
-
                 // Start
                 lpUnit.LogUnit.RootLogService.GetWriter<DefaultLogSource>()?.Write($"Lp ({Arc.VersionHelper.VersionString})");
                 lpUnit.ReportInvalidPublicKeys();
