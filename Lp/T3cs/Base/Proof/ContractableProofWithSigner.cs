@@ -60,8 +60,8 @@ public abstract partial class ContractableProofWithSigner : ContractableProof
 
     public override bool TryGetCredit([MaybeNullWhen(false)] out Credit credit)
     {
-        credit = this.Value.Credit;
-        return true;
+        credit = this.Value?.Credit;
+        return credit is not null;
     }
 
     /*public override bool TryGetValue([MaybeNullWhen(false)] out Value value)
@@ -77,7 +77,7 @@ public abstract partial class ContractableProofWithSigner : ContractableProof
             return false;
         }
 
-        if (!this.Value.Validate())
+        if (this.Value is null || !this.Value.Validate())
         {
             return false;
         }

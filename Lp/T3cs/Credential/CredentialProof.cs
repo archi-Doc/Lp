@@ -73,7 +73,7 @@ public sealed partial class CredentialProof : ProofWithPublicKey
             return false;
         }
 
-        if (!this.State.IsValid)
+        if (this.State is null || !this.State.IsValid)
         {
             return false;
         }

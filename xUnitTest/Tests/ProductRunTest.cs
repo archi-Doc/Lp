@@ -83,6 +83,20 @@ public sealed class ProductRunTest : IDisposable
         Assert.Equal([AuthorityControl.VaultPrefix + Code], vault.GetNames().Where(x => x.Contains(Code))); // No new key has been created.
     }
 
+    [Fact]
+    public async Task ADomainWithAnIncompleteCertificateDoesNotPreventTheStartup()
+    {
+        this.DisableNtp();
+        this.options = this.options with { Domain = "{Name=\"incomplete\", CertificateProof={SignedMics=1, ValiditySeconds=60, NetNode=null}}", };
+        await this.Run(_ => { });
+        Assert.EndsWith("Terminated", this.ReadLog().TrimEnd());
+
+        this.options = this.options with { Domain = string.Empty, }; // The domain has not been saved.
+        await this.Run(_ => { });
+        Assert.EndsWith("Terminated", this.ReadLog().TrimEnd());
+        Assert.DoesNotContain("Aborted", this.ReadLog());
+    }
+
     [Theory]
     [InlineData(nameof(IUnitPersistable.LoadAsync))]
     [InlineData(nameof(IUnitPersistable.SaveAsync))]

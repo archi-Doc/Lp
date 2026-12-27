@@ -25,8 +25,8 @@ public abstract partial class ContractableProofWithValue : ContractableProof
 
     public override bool TryGetCredit([MaybeNullWhen(false)] out Credit credit)
     {
-        credit = this.Value.Credit;
-        return true;
+        credit = this.Value?.Credit;
+        return credit is not null;
     }
 
     /*public override bool TryGetValue([MaybeNullWhen(false)] out Value value)

@@ -35,7 +35,8 @@ public partial class EvolProof : ContractableProof
             return false;
         }
 
-        if (!this.SourceValue.Validate() || !this.DestinationValue.Validate())
+        if (this.SourceValue is null || !this.SourceValue.Validate() ||
+            this.DestinationValue is null || !this.DestinationValue.Validate())
         {
             return false;
         }
@@ -54,8 +55,8 @@ public partial class EvolProof : ContractableProof
 
     public override bool TryGetCredit([MaybeNullWhen(false)] out Credit credit)
     {
-        credit = this.SourceValue.Credit;
-        return true;
+        credit = this.SourceValue?.Credit;
+        return credit is not null;
     }
 
     public override bool PrepareForSigning(ref SignaturePublicKey publicKey, int validitySeconds)

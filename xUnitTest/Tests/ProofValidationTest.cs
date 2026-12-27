@@ -139,6 +139,31 @@ public class ProofValidationTest
     }
 
     [Fact]
+    public void TheBaseClassesWithoutARegisteredProofRequireAValue()
+    {// The proofs of the union are tested in ProofUnionTest.
+        Assert.False(new SignerProbe(default!, 0).Validate(ValidationOption.IgnoreSignatureBeforeSigning));
+        Assert.False(new SignerProbe(default!, 0).TryGetCredit(out _));
+        Assert.False(new ContractValueProbe(default!).Validate(ValidationOption.IgnoreSignatureBeforeSigning));
+        Assert.False(new ContractValueProbe(default!).TryGetCredit(out _));
+    }
+
+    [Theory]
+    [InlineData("MergedProof={0}, NetNode=\"{1}\"", true)]
+    [InlineData("NetNode=\"{1}\"", false)]
+    [InlineData("MergedProof=null, NetNode=\"{1}\"", false)]
+    [InlineData("MergedProof={0}", false)]
+    [InlineData("MergedProof={0}, NetNode=null", false)]
+    public void ACertificateRequiresBothMembers(string members, bool expected)
+    {
+        var certificate = TestDomain.Create("n", SeedKey.NewSignature(), string.Empty).CertificateProof;
+        var text = string.Format(members, StringHelper.SerializeToString(certificate.MergedProof), certificate.NetNode);
+        var proof = StringHelper.DeserializeFromString<CertificateProof>($"{{SignedMics=1, ValiditySeconds=60, {text}}}");
+        Assert.NotNull(proof);
+        Assert.Equal(expected, proof.Validate(ValidationOption.IgnoreExpiration));
+        Assert.False(proof.ValidateAndVerify(ValidationOption.IgnoreExpiration)); // Not signed
+    }
+
+    [Fact]
     public void ANodeProofFollowsItsNode()
     {
         var key = SeedKey.NewSignature();

@@ -32,7 +32,12 @@ public partial class CertificateProof : Proof
             return false;
         }
 
-        if (!this.NetNode.Validate())
+        if (this.MergedProof?.Value is null)
+        {// The signature key is not available.
+            return false;
+        }
+
+        if (this.NetNode is null || !this.NetNode.Validate())
         {
             return false;
         }

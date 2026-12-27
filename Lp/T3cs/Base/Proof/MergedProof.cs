@@ -24,8 +24,8 @@ public partial class MergedProof : Proof
 
     public override bool TryGetCredit([MaybeNullWhen(false)] out Credit credit)
     {
-        credit = this.Value.Credit;
-        return true;
+        credit = this.Value?.Credit;
+        return credit is not null;
     }
 
     /*public override bool TryGetValue([MaybeNullWhen(false)] out Value value)
@@ -48,7 +48,7 @@ public partial class MergedProof : Proof
 
     public override bool Validate(ValidationOption validationOptions)
     {
-        if (!this.Value.Validate() || this.MergerIndex >= this.Value.Credit.MergerCount)
+        if (this.Value is null || !this.Value.Validate() || this.MergerIndex >= this.Value.Credit.MergerCount)
         {
             return false;
         }

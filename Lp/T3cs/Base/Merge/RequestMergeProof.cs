@@ -26,7 +26,7 @@ public partial class RequestMergeProof : ProofWithPublicKey
     public override bool TryGetCredit([MaybeNullWhen(false)] out Credit credit)
     {
         credit = this.Credit;
-        return true;
+        return credit is not null;
     }
 
     public override bool Validate(ValidationOption validationOptions)
