@@ -4,6 +4,9 @@ using Netsphere.Crypto;
 
 namespace Lp.T3cs;
 
+/// <summary>
+/// The public service of a <see cref="Merger"/>. To create a credit, the connection must have been authenticated with the key that signs the proof.
+/// </summary>
 [NetService]
 public partial interface IMergerService : INetServiceWithOwner
 {
@@ -12,6 +15,9 @@ public partial interface IMergerService : INetServiceWithOwner
     // [TinyhandObject]
     // public partial record InformationResult([property: Key(0)] string Name);
 
+    /// <summary>
+    /// The information that a merger gives to every client.
+    /// </summary>
     [TinyhandObject]
     public partial record InformationResult
     {

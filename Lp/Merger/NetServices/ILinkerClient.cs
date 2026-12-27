@@ -4,6 +4,9 @@ using Netsphere.Crypto;
 
 namespace Lp.T3cs;
 
+/// <summary>
+/// Lets a linker authenticate to a merger. The implementation is not finished, and no node enables the service.
+/// </summary>
 [NetService]
 public partial interface ILinkerToMerger : INetServiceWithAuthenticate
 {

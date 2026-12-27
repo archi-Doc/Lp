@@ -5,6 +5,9 @@ using SimpleCommandLine;
 
 namespace Lp.Subcommands.MergerRemote;
 
+/// <summary>
+/// <c>show-merger-key</c> in <c>merger-admin</c>: shows the public key of the merger.
+/// </summary>
 [SimpleCommand("show-merger-key")]
 public class ShowMergerKeySubcommand : ISimpleCommand
 {
