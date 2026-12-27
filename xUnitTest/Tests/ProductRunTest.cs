@@ -244,6 +244,24 @@ public sealed class ProductRunTest : IDisposable
         Assert.DoesNotContain(nameof(OperationCanceledException), console.Output);
     }
 
+    [Fact]
+    public async Task TheUserCanFindTheCommands()
+    {
+        this.DisableNtp();
+        this.options = this.options with { Lifespan = 0, };
+        await using var console = new TestConsole();
+        var run = this.Run(this.Build(context => context.Services.AddSingleton<SimpleConsole>(console.Console)));
+        foreach (var (line, expected) in new[] { ("h", "list-authority"), ("help", "add-certificate-relay"), ("unknown-command", "Invalid subcommand."), })
+        {
+            var length = console.Output.Length;
+            console.EnterLine(line);
+            await Polling.WaitFor(() => console.Output.AsSpan(length).Contains(expected, StringComparison.Ordinal));
+        }
+
+        console.EnterLine("exit");
+        await run;
+    }
+
     [Theory]
     [InlineData("Merger")]
     [InlineData("RelayMerger")]
