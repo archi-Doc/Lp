@@ -3,6 +3,7 @@
 using Arc.Crypto;
 using Lp.Services;
 using Microsoft.Extensions.DependencyInjection;
+using Netsphere.Crypto;
 using Tinyhand;
 using Xunit;
 using xUnitTest.Lp;
@@ -104,10 +105,28 @@ public class VaultResultTest : IClassFixture<LpFixture>
     [Fact]
     public void TheModifiedFlagIsRaisedByEveryMutation()
     {
-        var vaultControl = new Vault(null!);
-        Assert.False(vaultControl.ModifiedFlag);
-        vaultControl.AddByteArray(this.prefix + "x", [1]);
-        Assert.True(vaultControl.ModifiedFlag);
+        var parent = new Vault(null!);
+        Assert.False(parent.ModifiedFlag);
+        parent.AddVault("child", out var child);
+        Assert.True(parent.ModifiedFlag);
+
+        AssertModified(() => child.AddByteArray("bytes", [1]));
+        AssertModified(() => child.AddByteArray("bytes", [2])); // Replaces the item.
+        AssertModified(() => child.TryAddByteArray("bytes2", [1], out _));
+        AssertModified(() => child.AddObject("object", new ThrowingVaultObject()));
+        AssertModified(() => child.TryAddObject("object2", new ThrowingVaultObject(), out _));
+        AssertModified(() => child.AddVault("vault", out _));
+        AssertModified(() => child.TryAddVault("vault2", out _, out _));
+        AssertModified(() => child.Remove("bytes"));
+        AssertModified(() => child.SetPassword("pass"));
+
+        void AssertModified(Action mutation)
+        {
+            _ = parent.SerializeVault(); // Resets the flag of the child vault.
+            Assert.False(child.ModifiedFlag);
+            mutation();
+            Assert.True(child.ModifiedFlag);
+        }
     }
 
     [Fact]
@@ -159,6 +178,109 @@ public class VaultResultTest : IClassFixture<LpFixture>
         Assert.True(restored.TryGetObject<ThrowingVaultObject>("item", out var restoredObject, out _));
         Assert.Equal(42, restoredObject.Value); // The previously serialized data is saved.
     }
+
+    [Fact]
+    public void AStoredObjectIsNotReplacedByAnotherType()
+    {
+        var vault = new Vault(null!);
+        var authority = new Authority(null, AuthorityLifecycle.Application, 0);
+        vault.AddObject("item", authority);
+        _ = vault.SerializeVault(); // The data of an Authority can be read as a SeedKey.
+
+        Assert.False(vault.TryGetObject<SeedKey>("item", out var seedKey, out var result));
+        Assert.Null(seedKey);
+        Assert.Equal(VaultResult.KindMismatch, result);
+        Assert.True(vault.TryGetObject<Authority>("item", out var stored, out _));
+        Assert.Same(authority, stored);
+    }
+
+    [Fact]
+    public void AChangeTwoLevelsDeepIsSaved()
+    {
+        var root = new Vault(null!);
+        root.AddVault("a", out var a);
+        a.AddVault("b", out _);
+
+        root = SaveAndLoad(root); // No vault is modified.
+        Assert.True(root.TryGetVault("a", null, out a!, out _));
+        Assert.True(a.TryGetVault("b", null, out var b, out _));
+        b.AddByteArray("item", [1, 2, 3]);
+        root = SaveAndLoad(root);
+        Assert.True(root.TryGetVault("a", null, out a!, out _));
+        Assert.True(a.TryGetVault("b", null, out b, out _));
+        Assert.True(b.TryGetByteArray("item", out var item, out _));
+        Assert.Equal([1, 2, 3], item);
+
+        b.SetPassword("new");
+        root = SaveAndLoad(root);
+        Assert.True(root.TryGetVault("a", null, out a!, out _));
+        Assert.False(a.TryGetVault("b", string.Empty, out _, out var result));
+        Assert.Equal(VaultResult.PasswordMismatch, result);
+        Assert.True(a.TryGetVault("b", "new", out b, out _));
+        Assert.True(b.Contains("item"));
+    }
+
+    [Fact]
+    public void AnObjectThatIsChangedInAChildVaultIsSaved()
+    {
+        var root = new Vault(null!);
+        root.AddVault("child", out var child);
+        var obj = new ThrowingVaultObject() { Value = 1, };
+        child.AddObject("item", obj);
+        _ = root.SerializeVault();
+
+        obj.Value = 2;
+        root = SaveAndLoad(root);
+        Assert.True(root.TryGetVault("child", null, out child!, out _));
+        Assert.True(child.TryGetObject<ThrowingVaultObject>("item", out var restored, out _));
+        Assert.Equal(2, restored.Value);
+    }
+
+    [Fact]
+    public async Task AChangeWhileAChildVaultIsSavedIsWrittenByTheNextSave()
+    {
+        using var serializing = new ManualResetEventSlim();
+        var root = new Vault(null!);
+        root.AddVault("child", out var child);
+        child.SetPassword("pass"); // The encryption takes tens of milliseconds.
+        child.AddObject("object", new ThrowingVaultObject() { Serializing = serializing.Set, });
+
+        var change = Task.Run(
+            () =>
+            {
+                serializing.Wait(TestContext.Current.CancellationToken);
+                child.AddByteArray("item", [1, 2, 3]);
+            },
+            TestContext.Current.CancellationToken);
+        _ = root.SerializeVault();
+        await change;
+
+        root = SaveAndLoad(root);
+        Assert.True(root.TryGetVault("child", "pass", out child!, out _));
+        Assert.True(child.Contains("item"));
+    }
+
+    [Fact]
+    public void AnUnchangedChildVaultIsNotEncryptedAgain()
+    {// The salt is random, so the data is only equal if it has not been encrypted again.
+        var root = new Vault(null!);
+        root.AddVault("child", out var child);
+        child.AddVault("grandchild", out var grandchild);
+        grandchild.AddObject("item", new ThrowingVaultObject() { Value = 1, });
+
+        var data = TinyhandSerializer.Serialize(root);
+        Assert.Equal(data, TinyhandSerializer.Serialize(root));
+
+        grandchild.AddByteArray("item2", [1]);
+        Assert.NotEqual(data, TinyhandSerializer.Serialize(root));
+    }
+
+    private static Vault SaveAndLoad(Vault root)
+    {
+        Assert.True(PasswordEncryption.TryDecrypt(root.SerializeVault(), string.Empty, out var plaintext));
+        Assert.True(TinyhandSerializer.TryDeserializeObject<Vault>(plaintext, out var restored));
+        return restored;
+    }
 }
 
 [TinyhandObject]
@@ -169,10 +291,21 @@ public partial class ThrowingVaultObject
     [Key(0)]
     public int Value
     {
-        get => this.ThrowOnSerialize ? throw new InvalidOperationException() : this.value;
-        set => this.value = value;
+        get
+        {
+            this.Serializing?.Invoke();
+            return this.ThrowOnSerialize ? throw new InvalidOperationException() : this.value;
+        }
+
+        set
+        {
+            this.value = value;
+        }
     }
 
     [IgnoreMember]
     public bool ThrowOnSerialize { get; set; }
+
+    [IgnoreMember]
+    public Action? Serializing { get; set; }
 }

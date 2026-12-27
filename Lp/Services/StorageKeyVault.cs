@@ -21,7 +21,8 @@ internal class StorageKeyVault : IStorageKey
         }
 
         var decrypted = this.utf8.GetBytes(accessKeyPair.ToString());
-        return vaultControl.Root.TryAddByteArray(Prefix + bucket, decrypted, out _);
+        vaultControl.Root.AddByteArray(Prefix + bucket, decrypted); // Adds or replaces the key.
+        return true;
     }
 
     bool IStorageKey.TryGetKey(string bucket, out AccessKeyPair accessKeyPair)

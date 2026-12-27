@@ -76,7 +76,7 @@ public sealed partial class Vault
     public Vault? ParentVault { get; private set; }
 
     [IgnoreMember]
-    public bool ModifiedFlag { get; private set; } // Since encryption in Vault (Argon2id) is a resource-intensive process, a modification flag is used to ensure encryption and serialization occur only when changes are made.
+    public bool ModifiedFlag { get; private set; } // Since encryption in Vault (Argon2id) is a resource-intensive process, a modification flag is used to ensure that a nested vault is encrypted only when changes are made.
 
     [Key(0)]
     private OrderedMap<string, Item> nameToItem = new(StringComparer.InvariantCultureIgnoreCase);
@@ -212,6 +212,14 @@ public sealed partial class Vault
         }
     }
 
+    /// <summary>
+    /// Tries to get an object by name.
+    /// </summary>
+    /// <typeparam name="TObject">The type of the object. It must be the type that was stored: the data does not hold its type, so another type with a compatible format is accepted after the vault has been loaded, and it replaces the data at the next save.</typeparam>
+    /// <param name="name">The name of the object.</param>
+    /// <param name="object">The object if successful.</param>
+    /// <param name="result">The result of the operation. <see cref="VaultResult.KindMismatch"/> if the item is not an object, or if it is known to be an object of another type.</param>
+    /// <returns><see langword="true"/> if the object is found.</returns>
     public bool TryGetObject<TObject>(string name, [MaybeNullWhen(false)] out TObject @object, out VaultResult result)
         where TObject : class, ITinyhandSerializable<TObject>
     {
@@ -236,6 +244,11 @@ public sealed partial class Vault
             {
                 result = VaultResult.Success;
                 return true;
+            }
+            else if (item.Object is not null)
+            {// Another type: deserializing the data would replace the object.
+                result = VaultResult.KindMismatch;
+                return false;
             }
 
             // Deserialize
@@ -278,6 +291,7 @@ public sealed partial class Vault
             {
                 vault = new(this.vaultControl);
                 vault.Initialize(this, string.Empty);
+                vault.SetModifiedFlag(); // An empty vault is also saved.
                 this.nameToItem.Add(name, new Item(vault));
             }
 
@@ -293,6 +307,7 @@ public sealed partial class Vault
         {
             vault = new(this.vaultControl);
             vault.Initialize(this, string.Empty);
+            vault.SetModifiedFlag(); // An empty vault is also saved.
             if (this.nameToItem.FindNode(name) is { } node)
             {// Already exists.
                 node.Value.Set(vault);
@@ -481,6 +496,48 @@ public sealed partial class Vault
         return ciphertext;
     }
 
+    /// <summary>
+    /// Reads another version of this vault that is encrypted with the same password.
+    /// </summary>
+    /// <param name="ciphertext">The encrypted vault.</param>
+    /// <param name="version">The other version if successful.</param>
+    /// <returns><see langword="true"/> if the password is the same and the data is valid.</returns>
+    internal bool TryReadVersion(byte[] ciphertext, [MaybeNullWhen(false)] out Vault version)
+    {
+        version = default;
+        return PasswordEncryption.TryDecrypt(ciphertext, this.password, out var plaintext) &&
+            TinyhandSerializer.TryDeserializeObject<Vault>(plaintext, out version);
+    }
+
+    /// <summary>
+    /// Determines whether every item of another version is also in this vault with the same data. Nested vaults are compared in their encrypted form.
+    /// </summary>
+    /// <param name="version">The other version, which has just been read.</param>
+    /// <returns><see langword="true"/> if no item of the other version is missing in the last serialized data of this vault.</returns>
+    internal bool Covers(Vault version)
+    {
+        using (this.lockObject.EnterScope())
+        {
+            foreach ((var key, var x) in version.nameToItem)
+            {
+                if (x.ByteArray is null)
+                {// The item could not be saved.
+                    continue;
+                }
+
+                if (!this.nameToItem.TryGetValue(key, out var item) ||
+                    item.ItemKind != x.ItemKind ||
+                    item.ByteArray is null ||
+                    !item.ByteArray.SequenceEqual(x.ByteArray))
+                {
+                    return false;
+                }
+            }
+
+            return true;
+        }
+    }
+
     [TinyhandOnSerializing]
     private void OnBeforeSerialize()
     {
@@ -511,11 +568,9 @@ public sealed partial class Vault
                 {// Vault
                     if (x.Object is Vault vault)
                     {
-                        if (x.ByteArray is null ||
-                            vault.ModifiedFlag)
+                        if (vault.TrySerializeModified(out var ciphertext))
                         {// Modified
-                            x.ByteArray = vault.SerializeVault();
-                            vault.ResetModifiedFlag();
+                            x.ByteArray = ciphertext;
                             this.SetModifiedFlag();
                         }
                     }
@@ -526,13 +581,9 @@ public sealed partial class Vault
                     }
                 }
             }
-            catch
-            {
-                if (x.ByteArray is null)
-                {// Nothing to keep. Otherwise, the previously serialized data is kept (and the vault is retried on the next save).
-                    toDelete ??= new();
-                    toDelete.Add(key);
-                }
+            catch (Exception e)
+            {// The previously serialized data, if any, is kept, and the item is retried on the next save.
+                this.vaultControl?.LogItemFailure(key, e);
             }
         }
 
@@ -544,6 +595,29 @@ public sealed partial class Vault
             }
 
             this.SetModifiedFlag();
+        }
+    }
+
+    /// <summary>
+    /// Serializes and encrypts this nested vault if it, one of its objects or a vault below it has changed since the last call.<br/>
+    /// If the encryption fails, the vault remains modified, so the next save tries again.
+    /// </summary>
+    /// <param name="ciphertext">The encrypted vault, or <see langword="null"/> if nothing has changed.</param>
+    /// <returns><see langword="true"/> if the vault has changed.</returns>
+    private bool TrySerializeModified([MaybeNullWhen(false)] out byte[] ciphertext)
+    {
+        using (this.lockObject.EnterScope())
+        {// A change waits until the flag has been reset, so it is not missed by the next save. The lock is recursive, and it is always taken from the parent to the child.
+            var plaintext = TinyhandSerializer.SerializeObject(this); // Sets the flag if an object or a nested vault has changed.
+            if (!this.ModifiedFlag)
+            {
+                ciphertext = default;
+                return false;
+            }
+
+            PasswordEncryption.Encrypt(plaintext, this.password, out ciphertext);
+            this.ResetModifiedFlag();
+            return true;
         }
     }
 
