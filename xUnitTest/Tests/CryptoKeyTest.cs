@@ -194,6 +194,23 @@ public class CryptoKeyTest
         }
     }
 
+    [Fact]
+    public void ClearDecryptedDoesNotChangeACopy()
+    {
+        var original = SeedKey.NewSignature();
+        var merger = SeedKey.NewEncryption();
+        var mergerPublicKey = merger.GetEncryptionPublicKey();
+        var key = new CryptoKey(original, ref mergerPublicKey);
+        Assert.True(key.TryDecrypt(merger));
+
+        var copy = key with { };
+        copy.ClearDecrypted();
+        Assert.False(copy.IsDecrypted);
+        Assert.False(copy.TryGetPublicKey(out _));
+        Assert.True(key.TryGetPublicKey(out var publicKey));
+        Assert.Equal(original.GetSignaturePublicKey(), publicKey);
+    }
+
     [UnsafeAccessor(UnsafeAccessorKind.Field, Name = "encrypted")]
     private static extern ref byte[]? Encrypted(CryptoKey key);
 

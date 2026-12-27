@@ -369,12 +369,8 @@ Failure:
         => this.subKey == 0 ? true : ValidateSubKey(this.subKey);
 
     public void ClearDecrypted()
-    {
-        if (this.decrypted is not null)
-        {
-            this.decrypted.AsSpan().Clear();
-            this.decrypted = null;
-        }
+    {// Do not overwrite the array: a copy created with a 'with' expression shares it.
+        this.decrypted = null;
     }
 
     public override int GetHashCode()
