@@ -4,6 +4,7 @@ using Arc.Threading;
 using Arc.Unit;
 using CrystalData;
 using Lp;
+using Lp.Data;
 using Microsoft.Extensions.DependencyInjection;
 using Xunit;
 
@@ -23,23 +24,28 @@ public class LpFixtureCollection
 /// Builds the unit and loads the persistent data in a new temporary directory, so the services that depend on it can be resolved.<br/>
 /// The unit is neither prepared nor started: the network is inactive and the machines do not run.
 /// </summary>
-public sealed class LpFixture : IAsyncLifetime
+public class LpFixture : IAsyncLifetime
 {
     private static readonly TimeSpan TerminationTimeout = TimeSpan.FromSeconds(10);
 
     #region FieldAndProperty
 
-    private readonly LpUnit.Product product;
-
     public string DataDirectory { get; } = TestUnit.NewDataDirectory();
 
-    public IServiceProvider ServiceProvider => this.product.Context.ServiceProvider;
+    public UnitContext Context { get; }
+
+    public IServiceProvider ServiceProvider => this.Context.ServiceProvider;
 
     #endregion
 
     public LpFixture()
+        : this(new())
     {
-        var builder = TestUnit.CreateBuilder(new() { DataDirectory = this.DataDirectory, })
+    }
+
+    protected LpFixture(LpOptions options)
+    {
+        var builder = TestUnit.CreateBuilder(options with { DataDirectory = this.DataDirectory, })
             .Configure(context =>
             {
                 // Subcommand
@@ -57,10 +63,10 @@ public sealed class LpFixture : IAsyncLifetime
             });
         // .ConfigureBuilder(new LpConsole.Example.ExampleUnit.Builder()); // Alternative
 
-        this.product = builder.Build();
+        this.Context = builder.Build().Context;
     }
 
-    public async ValueTask InitializeAsync()
+    public virtual async ValueTask InitializeAsync()
     {
         var result = await this.ServiceProvider.GetRequiredService<CrystalControl>().PrepareAndLoad(useQuery: false); // Never wait for the console input.
         if (result != CrystalResult.Success)
@@ -75,10 +81,10 @@ public sealed class LpFixture : IAsyncLifetime
         return TestUnit.ReadLog(this.DataDirectory);
     }
 
-    public async ValueTask DisposeAsync()
+    public virtual async ValueTask DisposeAsync()
     {// Save the data before terminating the root, and write all logs before waiting for the independent groups.
-        var root = this.product.Context.ExecutionRoot;
-        await this.product.Context.SendTerminateAsync();
+        var root = this.Context.ExecutionRoot;
+        await this.Context.SendTerminateAsync();
         await this.ServiceProvider.GetRequiredService<CrystalControl>().StoreAndRip();
         root.RequestTermination();
         await this.ServiceProvider.GetRequiredService<LogUnit>().FlushAndTerminateAsync();

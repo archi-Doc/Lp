@@ -1,0 +1,95 @@
+// Copyright (c) All contributors. All rights reserved. Licensed under the MIT license.
+
+using Lp;
+using Lp.Net;
+using Netsphere;
+using Netsphere.Crypto;
+using Xunit;
+using xUnitTest.Lp;
+
+namespace xUnitTest;
+
+[Collection(LpFixtureCollection.Name)]
+public class RobustConnectionTest : IClassFixture<LpNetworkFixture>
+{
+    private readonly LpNetworkFixture fixture;
+
+    public RobustConnectionTest(LpNetworkFixture fixture)
+    {
+        this.fixture = fixture;
+    }
+
+    [Fact]
+    public async Task TheConnectionIsSharedUntilItIsClosed()
+    {
+        var authentications = 0;
+        using var robustConnection = this.Create(async x =>
+        {
+            Interlocked.Increment(ref authentications);
+            return true;
+        });
+
+        robustConnection.DurationToSuppressReconnection = Mics.FromMinutes(1);
+
+        Assert.False(robustConnection.IsConnected);
+        var connections = await Task.WhenAll(Enumerable.Range(0, 5).Select(x => robustConnection.Get().AsTask()));
+        var connection = connections[0];
+        Assert.NotNull(connection);
+        Assert.All(connections, x => Assert.Same(connection, x));
+        Assert.Equal(1, authentications);
+        Assert.True(robustConnection.IsConnected);
+        Assert.Equal("Server", await connection.GetService<IBasalService>().GetNodeInformation());
+
+        robustConnection.Dispose();
+        Assert.False(robustConnection.IsConnected);
+        Assert.False(connection.IsActive);
+        Assert.Null(await robustConnection.Get()); // Suppressed, since it is too early to connect again.
+
+        robustConnection.DurationToSuppressReconnection = 0;
+        var newConnection = await robustConnection.Get();
+        Assert.NotNull(newConnection);
+        Assert.NotSame(connection, newConnection);
+        Assert.Equal(2, authentications);
+    }
+
+    [Fact]
+    public async Task AConnectionThatIsNotAuthenticatedIsClosed()
+    {
+        ClientConnection? rejected = default;
+        using var robustConnection = this.Create(async x =>
+        {
+            rejected = x;
+            return false;
+        });
+
+        Assert.Null(await robustConnection.Get());
+        Assert.False(robustConnection.IsConnected);
+        Assert.False(rejected!.IsActive);
+    }
+
+    [Fact]
+    public async Task AFailedAuthenticationDoesNotBlockTheNextAttempt()
+    {
+        var fail = true;
+        using var robustConnection = this.Create(async x => fail ? throw new InvalidOperationException() : true);
+        robustConnection.DurationToSuppressReconnection = 0;
+
+        await Assert.ThrowsAsync<InvalidOperationException>(async () => await robustConnection.Get());
+        fail = false;
+        Assert.NotNull(await robustConnection.Get());
+    }
+
+    [Fact]
+    public async Task TheAuthenticationTokenIsSetOnce()
+    {
+        var seedKey = SeedKey.NewSignature();
+        using var robustConnection = this.Create(x => RobustConnection.SetAuthenticationToken(x, seedKey));
+        var connection = await robustConnection.Get();
+        Assert.NotNull(connection);
+        Assert.True(connection.GetContext().AuthenticationTokenEquals(seedKey.GetSignaturePublicKey()));
+        Assert.True(await RobustConnection.SetAuthenticationToken(connection, seedKey));
+    }
+
+    private RobustConnection Create(RobustConnection.AuthenticationDelegate authenticationDelegate)
+        => new RobustConnection.Factory(this.fixture.Client).Create(this.fixture.ServerNode, authenticationDelegate);
+}

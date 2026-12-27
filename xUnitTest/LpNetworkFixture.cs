@@ -1,0 +1,90 @@
+// Copyright (c) All contributors. All rights reserved. Licensed under the MIT license.
+
+using System.Net;
+using Arc.Threading;
+using Arc.Unit;
+using Lp;
+using Lp.Data;
+using Lp.Net;
+using Lp.NetServices;
+using Microsoft.Extensions.DependencyInjection;
+using Netsphere;
+using Netsphere.Crypto;
+using Xunit;
+
+namespace xUnitTest.Lp;
+
+/// <summary>
+/// Starts the network of the unit, and a second node (<see cref="Client"/>) which connects to it through the loopback address.<br/>
+/// The operating system assigns both ports, so several test processes can run at the same time. The machines do not run.
+/// </summary>
+public sealed class LpNetworkFixture : LpFixture
+{
+    #region FieldAndProperty
+
+    /// <summary>
+    /// Gets the key that is allowed to use the remote console of the unit.
+    /// </summary>
+    public SeedKey RemoteSeedKey { get; }
+
+    public UnitContext ClientContext { get; }
+
+    public NetTerminal Client => this.ClientContext.ServiceProvider.GetRequiredService<NetTerminal>();
+
+    /// <summary>
+    /// Gets the address of the unit.
+    /// </summary>
+    public NetNode ServerNode { get; private set; } = new();
+
+    /// <summary>
+    /// Gets the output of the remote console on the client.
+    /// </summary>
+    internal ScriptedUserInterfaceService ClientUserInterface { get; } = new();
+
+    private readonly NetUnit.Product clientProduct;
+
+    #endregion
+
+    public LpNetworkFixture()
+        : this(SeedKey.NewSignature())
+    {
+    }
+
+    private LpNetworkFixture(SeedKey remoteSeedKey)
+        : base(new() { NodeName = "Server", RemotePublicKey = remoteSeedKey.GetSignaturePublicKey().ToString(), })
+    {
+        this.RemoteSeedKey = remoteSeedKey;
+        this.clientProduct = new NetUnit.Builder().Configure(context =>
+        {
+            context.ClearLogOutputResolvers();
+            context.AddSingleton<ExecutionStack>();
+            context.AddSingleton<LpSettings>();
+            context.Services.AddSingleton<IUserInterfaceService>(this.ClientUserInterface);
+        }).Build();
+        this.ClientContext = this.clientProduct.Context;
+    }
+
+    public override async ValueTask InitializeAsync()
+    {
+        await base.InitializeAsync();
+
+        var netUnit = this.ServiceProvider.GetRequiredService<LpUnit>().NetUnit;
+        netUnit.Services.EnableNetService<IBasalService>();
+        netUnit.Services.EnableNetService<IRemoteBenchHost>();
+        await this.Context.SendPrepareAsync();
+        await this.Context.SendStartAsync();
+        this.ServerNode = new(new NetAddress(IPAddress.Loopback, (ushort)netUnit.NetTerminal.Port), netUnit.NetTerminal.NodePublicKey);
+
+        await this.clientProduct.Run(new() { NodeName = "Client", }, false);
+    }
+
+    public override async ValueTask DisposeAsync()
+    {
+        await this.clientProduct.Terminate();
+        var root = this.ClientContext.ExecutionRoot;
+        root.RequestTermination(TerminationOptions.IncludeIndependent);
+        await root.WaitForTerminationAsync(TimeSpan.FromSeconds(10), TerminationOptions.IncludeIndependent);
+
+        await base.DisposeAsync();
+    }
+}
