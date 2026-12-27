@@ -1,5 +1,6 @@
 ﻿// Copyright (c) All contributors. All rights reserved. Licensed under the MIT license.
 
+using System.Text;
 using Lp.NetServices;
 
 namespace Lp.Services;
@@ -9,8 +10,57 @@ namespace Lp.Services;
 /// </summary>
 internal class RemoteUserInterfaceService : IUserInterfaceService
 {
+    private const int MaxJoinedLength = 16 * 1024; // Far below ConnectionAgreement.MaxBlockSize, because a block that is too large is not sent.
+
+    private enum OutputKind
+    {
+        Text,
+        Line,
+        LogLine,
+    }
+
+    private readonly record struct OutputFormat(OutputKind Kind, ConsoleColor Color, LogLevel LogLevel);
+
+    private sealed class Output
+    {// One transmission to the remote console
+        private readonly string? message;
+        private StringBuilder? joined;
+
+        public OutputFormat Format { get; }
+
+        public Output(OutputFormat format, string? message)
+        {
+            this.Format = format;
+            this.message = message;
+        }
+
+        public bool TryJoin(OutputFormat format, string? message)
+        {
+            if (format != this.Format ||
+                format.Kind == OutputKind.Text ||
+                string.IsNullOrEmpty(message) ||
+                string.IsNullOrEmpty(this.message))
+            {// The remote console writes its prefix once for each text, and none for a blank line.
+                return false;
+            }
+
+            if ((this.joined?.Length ?? this.message.Length) + message.Length >= MaxJoinedLength)
+            {
+                return false;
+            }
+
+            this.joined ??= new(this.message);
+            this.joined.Append('\n').Append(message);
+            return true;
+        }
+
+        public string? GetMessage()
+            => this.joined?.ToString() ?? this.message;
+    }
+
     private readonly IRemoteUserInterfaceReceiver receiver;
     private readonly Lock lockObject = new();
+    private Output? waitingOutput; // lockObject. The last output, until it is sent.
     private Task lastWrite = Task.CompletedTask;
     private int lineNumber = -1;
 
@@ -24,7 +74,7 @@ internal class RemoteUserInterfaceService : IUserInterfaceService
     public void Write(string? message = null, ConsoleColor color = (ConsoleColor)(-1))
     {
         color = this.EnableColor ? color : ConsoleHelper.DefaultColor;
-        this.Enqueue(() => this.receiver.Write(message, color));
+        this.Enqueue(new(OutputKind.Text, color, default), message);
     }
 
     public void Write(ReadOnlySpan<char> message, ConsoleColor color = (ConsoleColor)(-1))
@@ -40,13 +90,13 @@ internal class RemoteUserInterfaceService : IUserInterfaceService
             return;
         }
 
-        this.Enqueue(() => this.receiver.WriteLine(++this.lineNumber, logLevel, message));
+        this.Enqueue(new(OutputKind.LogLine, default, logLevel), message);
     }
 
     public void WriteLine(string? message = default, ConsoleColor color = ConsoleHelper.DefaultColor)
     {
         color = this.EnableColor ? color : ConsoleHelper.DefaultColor;
-        this.Enqueue(() => this.receiver.WriteLine(++this.lineNumber, message, color));
+        this.Enqueue(new(OutputKind.Line, color, default), message);
 
         /*var r = StringHelper.AppendPrefix(this.Prefix, message);
         this.console.WriteLine(r.Rent.AsSpan(0, r.Length), color);
@@ -100,18 +150,42 @@ internal class RemoteUserInterfaceService : IUserInterfaceService
         }
     }
 
-    private void Enqueue(Func<Task> write)
-    {// The remote console handles each transmission separately, so wait for the previous one to keep the order.
+    private void Enqueue(OutputFormat format, string? message)
+    {// The remote console handles each transmission separately, so wait for the previous one to keep the order. The lines that are written meanwhile are sent together.
         using (this.lockObject.EnterScope())
         {
-            this.lastWrite = WriteAfter(this.lastWrite, write);
+            if (this.waitingOutput?.TryJoin(format, message) == true)
+            {
+                return;
+            }
+
+            this.waitingOutput = new(format, message);
+            this.lastWrite = this.SendAfter(this.lastWrite, this.waitingOutput);
+        }
+    }
+
+    private async Task SendAfter(Task previous, Output output)
+    {
+        await previous.ConfigureAwait(ConfigureAwaitOptions.SuppressThrowing);
+
+        string? message;
+        using (this.lockObject.EnterScope())
+        {
+            if (this.waitingOutput == output)
+            {// The next line needs its own transmission.
+                this.waitingOutput = null;
+            }
+
+            message = output.GetMessage();
         }
 
-        static async Task WriteAfter(Task previous, Func<Task> write)
+        var format = output.Format;
+        await (format.Kind switch
         {
-            await previous.ConfigureAwait(ConfigureAwaitOptions.SuppressThrowing);
-            await write().ConfigureAwait(false);
-        }
+            OutputKind.Text => this.receiver.Write(message, format.Color),
+            OutputKind.Line => this.receiver.WriteLine(++this.lineNumber, message, format.Color),
+            _ => this.receiver.WriteLine(++this.lineNumber, format.LogLevel, message),
+        }).ConfigureAwait(false);
     }
 
     private async Task<InputResult> Read(Func<Task<NetResultAndValue<RemoteInputResult>>> read, CancellationToken cancellationToken)
