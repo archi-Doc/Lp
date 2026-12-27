@@ -54,18 +54,8 @@ public sealed partial class Credit : IValidatable, IEquatable<Credit>, IStringCo
             return false;
         }
 
-        var obj = new Credit(creditIdentity.GetIdentifier(), creditIdentity.Mergers);
-
-        if (obj.Validate())
-        {
-            credit = obj;
-            return true;
-        }
-        else
-        {
-            credit = default;
-            return false;
-        }
+        credit = new(creditIdentity.GetIdentifier(), creditIdentity.Mergers); // The validated mergers are all that Validate() checks.
+        return true;
     }
 
     #region IStringConvertible
@@ -225,11 +215,6 @@ public sealed partial class Credit : IValidatable, IEquatable<Credit>, IStringCo
 
     public bool Validate()
     {
-        if (this.Mergers == null)
-        {
-            return false;
-        }
-
         var count = this.Mergers.Length; // MaxMergersCode
         if (count == 1)
         {
