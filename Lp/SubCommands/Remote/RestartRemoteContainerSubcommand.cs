@@ -1,5 +1,6 @@
 ﻿// Copyright (c) All contributors. All rights reserved. Licensed under the MIT license.
 
+using Lp.Services;
 using Netsphere.Crypto;
 using Netsphere.Interfaces;
 using Netsphere.Packet;
@@ -14,9 +15,10 @@ public class RestartRemoteContainerSubcommand : ISimpleCommand<RestartRemoteCont
     private const int PingIntervalInSeconds = 1;
     private const int PingRetries = 5;
 
-    public RestartRemoteContainerSubcommand(ILogger<RestartRemoteContainerSubcommand> logger, NetTerminal terminal)
+    public RestartRemoteContainerSubcommand(ILogger<RestartRemoteContainerSubcommand> logger, LpService lpService, NetTerminal terminal)
     {
         this.logger = logger;
+        this.lpService = lpService;
         this.netTerminal = terminal;
     }
 
@@ -28,7 +30,16 @@ public class RestartRemoteContainerSubcommand : ISimpleCommand<RestartRemoteCont
             return;
         }
 
-        if (!BaseHelper.TryParseFromSourceOrEnvironmentVariable<SeedKey>(options.RemotePrivault, NetConstants.RemoteSecretKeyName, out var seedKey))
+        SeedKey? seedKey;
+        if (!string.IsNullOrEmpty(options.RemotePrivault))
+        {// Do not use the key of the environment instead of the specified key.
+            seedKey = await this.lpService.GetSeedKeyFromCode(options.RemotePrivault, cancellationToken);
+            if (seedKey is null)
+            {
+                return;
+            }
+        }
+        else if (!BaseHelper.TryParseFromEnvironmentVariable<SeedKey>(NetConstants.RemoteSecretKeyName, out seedKey))
         {
             this.logger.GetWriter(LogLevel.Error)?.Write(Hashed.Error.InvalidPrivateKey);
             return;
@@ -118,6 +129,7 @@ public class RestartRemoteContainerSubcommand : ISimpleCommand<RestartRemoteCont
     }
 
     private readonly ILogger logger;
+    private readonly LpService lpService;
     private readonly NetTerminal netTerminal;
     private NetAddress containerAddress;
 }
