@@ -18,7 +18,7 @@ public class Program
 {
     private static LpUnit.Product? unit;
 
-    public static async Task Main()
+    public static async Task Main(string[] args)
     {
         AppCloseHandler.Register(() =>
         {// Console window closing or process terminated.
@@ -101,10 +101,10 @@ public class Program
             });
         // .ConfigureBuilder(new LpConsole.Example.ExampleUnit.Builder()); // Alternative
 
-        var args = SimpleParserHelper.GetCommandLineArguments();
-        SimpleCommandLine.SimpleParserHelper.AppendEnvironmentVariable(ref args, "lpargs");
+        var commandLine = LpUnit.Builder.JoinArguments(args);
+        SimpleCommandLine.SimpleParserHelper.AppendEnvironmentVariable(ref commandLine, "lpargs");
 
-        unit = builder.Build(args);
+        unit = builder.Build(commandLine);
 
         var semaphoreName = OperatingSystem.IsWindows() ? $"LpConsole_{(int)XxHash3.Hash64(unit.Context.Options.DataDirectory):x8}" : default; // Named semaphores are not supported on Linux.
         using var semaphore = new Semaphore(1, 1, semaphoreName);

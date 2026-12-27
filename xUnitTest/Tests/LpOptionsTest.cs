@@ -58,6 +58,49 @@ public sealed class LpOptionsTest : IDisposable
         Assert.DoesNotContain("-Port", output); // The list of the options
     }
 
+    [Theory]
+    [InlineData("a:1,b:2")]
+    [InlineData("p|w")]
+    [InlineData("|")]
+    [InlineData("it's")]
+    [InlineData("'a b'")]
+    [InlineData("'ab'")]
+    [InlineData("ab{c")]
+    [InlineData("a}b")]
+    [InlineData("{-Port 1}")]
+    [InlineData("a b")]
+    [InlineData(" a ")]
+    [InlineData("a\"b")]
+    [InlineData("\"a b\"")]
+    [InlineData("\"\"\"a\"\"\"")]
+    [InlineData("a\"")]
+    [InlineData("\"")]
+    [InlineData("a\\\"b")]
+    [InlineData("a\\'b")]
+    [InlineData("\\\\'")]
+    [InlineData("C:\\Temp\\")]
+    [InlineData("C:\\My data\\")]
+    [InlineData("\"a\" \\")]
+    [InlineData("-a b")]
+    [InlineData("")]
+    public async Task AnElementOfTheArgumentsIsOneValue(string value)
+    {
+        var args = new[] { "-NodeList", value, "-VaultPass", value, "-Port", "5000", };
+        var (options, _) = await this.Build(LpUnit.Builder.JoinArguments(args) + " -Lifespan 5"); // "lpargs" is appended.
+        Assert.Equal((value, value, 5000, 5), (options.NodeList, options.VaultPass, options.Port, options.Lifespan));
+    }
+
+    [Theory]
+    [InlineData("\"-a\"", "-a")]
+    [InlineData("\"\"\"-a\"\"\"", "-a")]
+    [InlineData("\"a\\\"b\"", "a\"b")]
+    [InlineData("'a b'", "a b")]
+    public async Task ACommandLineKeepsItsRules(string text, string expected)
+    {// The string of "lpargs"
+        var (options, _) = await this.Build($"-NodeName {text} -Port 5000");
+        Assert.Equal((expected, 5000), (options.NodeName, options.Port));
+    }
+
     private async Task<(LpOptions Options, string Output)> Build(string args)
     {
         var writer = new StringWriter();

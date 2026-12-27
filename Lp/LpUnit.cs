@@ -12,6 +12,7 @@ global using Lp;
 global using Netsphere;
 global using Tinyhand;
 global using ValueLink;
+using System.Text;
 using Lp.Data;
 using Lp.Logging;
 using Lp.Net;
@@ -237,6 +238,47 @@ public class LpUnit
         }
 
         #endregion
+
+        /// <summary>
+        /// Joins the arguments of <c>Main</c> into a command line for <see cref="UnitBuilder{TProduct}.Build(string)"/>, so that other options can be appended as text.<br/>
+        /// The shell has already removed the quotes, so a value that the parser would split or change is enclosed in quotes again.
+        /// </summary>
+        /// <param name="args">The arguments. One that starts with <c>-</c> is an option name, unless it contains whitespace or a double quote.</param>
+        /// <returns>The command line. A newline in a value is read as a space.</returns>
+        public static string JoinArguments(string[] args)
+        {
+            var sb = new StringBuilder();
+            foreach (var x in args)
+            {
+                if (sb.Length > 0)
+                {
+                    sb.Append(' ');
+                }
+
+                var separators = x.StartsWith('-') ? "\"" : "\"',|{}";
+                if (x.Length > 0 && !x.Any(y => char.IsWhiteSpace(y) || separators.Contains(y)))
+                {
+                    sb.Append(x);
+                    continue;
+                }
+
+                var quote = x.EndsWith('\\') ? "\"\"\"" : "\""; // A backslash escapes a single quotation mark that follows it, but not three.
+                sb.Append(quote);
+                for (var i = 0; i < x.Length; i++)
+                {
+                    if (x[i] == '"' || (x[i] == '\'' && i > 0 && x[i - 1] == '\\'))
+                    {// The parser reads \" and \' as a quote.
+                        sb.Append('\\');
+                    }
+
+                    sb.Append(x[i]);
+                }
+
+                sb.Append(quote);
+            }
+
+            return sb.ToString();
+        }
 
         private static void ConfigureRelay(IUnitConfigurationContext context)
         {
