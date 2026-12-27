@@ -41,6 +41,36 @@ public class SeedKeySigningTest
     }
 
     [Fact]
+    public void OnlyTheResponsibleKeyCanSignAProofOfAValue()
+    {
+        var owner = SeedKey.NewSignature();
+        var merger = SeedKey.NewSignature();
+        var keys = new[] { owner, merger, SeedKey.NewSignature(), };
+        var ownerKey = owner.GetSignaturePublicKey();
+        var credit = new Credit(default, [merger.GetSignaturePublicKey()]);
+        var value = new Value(ownerKey, 1, credit);
+
+        Check(owner, new ValueProof(value));
+        Check(owner, new TransferProof(value));
+        Check(owner, new TransferProof2(credit, new CryptoKey(ref ownerKey), new CryptoKey(ref ownerKey)));
+        Check(owner, new EvolProof(default, value, value, default));
+        Check(merger, new MergedProof(value));
+        Check(merger, new LinkProof(default, value));
+
+        void Check(SeedKey signer, Proof proof)
+        {
+            foreach (var x in keys.Where(x => x != signer))
+            {
+                Assert.False(x.TrySign(proof, 60));
+                Assert.Empty(proof.Signature);
+            }
+
+            Assert.True(signer.TrySignAndValidate(proof, 60));
+            Assert.Equal(signer.GetSignaturePublicKey(), proof.GetSignatureKey());
+        }
+    }
+
+    [Fact]
     public void SigningACertificateRequiresTheOwner()
     {
         var owner = SeedKey.NewSignature();
