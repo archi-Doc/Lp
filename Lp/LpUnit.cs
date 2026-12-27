@@ -66,7 +66,7 @@ public class LpUnit
                 context.AddSingleton<LpBase>();
                 context.AddSingleton<LpOptions>();
                 context.AddSingleton<NetsphereLoggerOptions>();
-                context.AddSingleton<LpService>();
+                context.Services.AddScoped<LpService>(); // Scoped, because it uses IUserInterfaceService (the console of the remote user if the command is remote).
                 context.AddSingleton<LpBoardService>();
                 context.AddSingleton<CreditService>();
                 context.AddSingleton<ExecutionRoot>();
@@ -94,7 +94,7 @@ public class LpUnit
                 context.AddSingleton<VaultControl>();
                 context.AddTransient<Vault>();
                 context.AddSingleton<IStorageKey, StorageKeyVault>();
-                context.AddSingleton<AuthorityControl>();
+                context.Services.AddScoped<AuthorityControl>(); // Scoped for the same reason as LpService.
                 context.AddSingleton<DomainControl>();
                 context.AddSingleton<DomainRadiant>();
                 context.AddSingleton<DomainServiceAgent>();
@@ -718,7 +718,7 @@ public class LpUnit
         var code = this.LpBase.Options.MergerCode;
         if (!string.IsNullOrEmpty(code))
         {// Enable merger
-            var seedKey = await this.lpService.GetSeedKeyFromCode(code);
+            var seedKey = await this.lpService.GetSeedKeyForStartup(code);
             if (seedKey is null)
             {
                 seedKey = SeedKey.New(KeyOrientation.Signature);
@@ -737,15 +737,13 @@ public class LpUnit
 
         if (!string.IsNullOrEmpty(this.LpBase.Options.RelayMergerCode))
         {// RelayMergerCode is valid
-            var privault = this.LpBase.Options.RelayMergerCode;
-            if (!SeedKey.TryParse(privault, out var seedKey))
-            {// 1st: Tries to parse as SignaturePrivateKey, 2nd : Tries to get from Vault.
-                if (!this.VaultControl.Root.TryGetObject<SeedKey>(privault, out seedKey, out _))
-                {
-                    this.UserInterfaceService.WriteLineError(Hashed.Merger.NoPrivateKey, privault);
-                    seedKey = SeedKey.New(KeyOrientation.Signature);
-                    this.VaultControl.Root.AddObject(privault, seedKey);
-                }
+            var relayMergerCode = this.LpBase.Options.RelayMergerCode;
+            var seedKey = await this.lpService.GetSeedKeyForStartup(relayMergerCode);
+            if (seedKey is null)
+            {
+                this.UserInterfaceService.WriteLineError(Hashed.Merger.NoPrivateKey, relayMergerCode);
+                seedKey = SeedKey.New(KeyOrientation.Signature);
+                this.VaultControl.Root.AddObject(relayMergerCode, seedKey);
             }
 
             context.ServiceProvider.GetRequiredService<RelayMerger>().Initialize(crystalControl, seedKey);
@@ -759,7 +757,7 @@ public class LpUnit
         var crystalControl = context.ServiceProvider.GetRequiredService<CrystalControl>();
         if (!string.IsNullOrEmpty(this.LpBase.Options.LinkerCode))
         {// LinkerCode is valid
-            var seedKey = await this.lpService.GetSeedKeyFromCode(this.LpBase.Options.LinkerCode).ConfigureAwait(false);
+            var seedKey = await this.lpService.GetSeedKeyForStartup(this.LpBase.Options.LinkerCode).ConfigureAwait(false);
             /*if (!SeedKey.TryParse(code, out var privateKey))
             {// 1st: Tries to parse as SignaturePrivateKey, 2nd : Tries to get from Vault.
                 if (!this.VaultControl.Root.TryGetObject<SeedKey>(code, out privateKey, out _))

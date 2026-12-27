@@ -11,13 +11,13 @@ public interface IRemoteUserInterfaceReceiver : INetService
 
     Task WriteLine(int lineNumber, LogLevel logLevel, string? message);
 
-    Task<NetResultAndValue<string>> ReadLine(CancellationToken cancellationToken);
+    Task<NetResultAndValue<RemoteInputResult>> ReadLine(CancellationToken cancellationToken);
 
-    Task<NetResultAndValue<string>> ReadLine(bool cancelOnEscape, string? description, CancellationToken cancellationToken);
+    Task<NetResultAndValue<RemoteInputResult>> ReadLine(bool cancelOnEscape, string? description, CancellationToken cancellationToken);
 
-    Task<NetResultAndValue<string>> ReadPassword(bool cancelOnEscape, string? description, CancellationToken cancellationToken);
+    Task<NetResultAndValue<RemoteInputResult>> ReadPassword(bool cancelOnEscape, string? description, CancellationToken cancellationToken);
 
-    Task<InputResultKind> ReadYesNo(bool cancelOnEscape, string? description, CancellationToken cancellationToken);
+    Task<NetResultAndValue<RemoteInputResult>> ReadYesNo(bool cancelOnEscape, string? description, CancellationToken cancellationToken);
 
     Task ReturnInputControl(int id);
 

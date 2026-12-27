@@ -77,7 +77,7 @@ public partial class DomainControl
                 continue;
             }
 
-            var seedKey = await this.lpService.GetSeedKeyFromCode(domainAssignment.Code).ConfigureAwait(false);
+            var seedKey = await this.lpService.GetSeedKeyForStartup(domainAssignment.Code).ConfigureAwait(false);
             if (seedKey is null)
             {
                 this.logger.GetWriter(LogLevel.Error)?.Write(Hashed.Domain.FailedToRetrieveSeedKey, domainAssignment.Name);
@@ -130,7 +130,7 @@ public partial class DomainControl
             if (seedKey is null)
             {
                 this.logger.GetWriter(LogLevel.Error)?.Write(Hashed.Domain.FailedToRetrieveSeedKey, domainAssignment.Name);
-                return T3csResult.NoData;
+                return this.lpService.AuthorityControl.Exists(domainAssignment.Code) ? T3csResult.NotAuthenticated : T3csResult.NoData; // NotAuthenticated: the password was not entered.
             }
         }
 

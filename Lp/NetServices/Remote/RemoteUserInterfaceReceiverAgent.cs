@@ -47,28 +47,14 @@ public class RemoteUserInterfaceReceiverAgent : IRemoteUserInterfaceReceiver
         });*/
     }
 
-    async Task<NetResultAndValue<string>> IRemoteUserInterfaceReceiver.ReadLine(CancellationToken cancellationToken)
+    async Task<NetResultAndValue<RemoteInputResult>> IRemoteUserInterfaceReceiver.ReadLine(CancellationToken cancellationToken)
     {
-        var core = this.executionStack.Find(this.Id);
-        if (core is not null)
-        {
-            cancellationToken = core.CancellationToken;
-        }
-
-        var result = await this.UserInterfaceService.ReadLineAsync(cancellationToken);
-        return new(result.Text);
+        return await this.Read(x => this.UserInterfaceService.ReadLineAsync(x));
     }
 
-    async Task<NetResultAndValue<string>> IRemoteUserInterfaceReceiver.ReadLine(bool cancelOnEscape, string? description, CancellationToken cancellationToken)
+    async Task<NetResultAndValue<RemoteInputResult>> IRemoteUserInterfaceReceiver.ReadLine(bool cancelOnEscape, string? description, CancellationToken cancellationToken)
     {
-        var core = this.executionStack.Find(this.Id);
-        if (core is not null)
-        {
-            cancellationToken = core.CancellationToken;
-        }
-
-        var result = await this.UserInterfaceService.ReadLine(cancelOnEscape, this.InputPrefix + description, cancellationToken);
-        return new(result.Text);
+        return await this.Read(x => this.UserInterfaceService.ReadLine(cancelOnEscape, this.InputPrefix + description, x));
 
         /*using (var scope = this.executionStack.Push((x, signal) =>
         {
@@ -84,27 +70,14 @@ public class RemoteUserInterfaceReceiverAgent : IRemoteUserInterfaceReceiver
         }*/
     }
 
-    async Task<NetResultAndValue<string>> IRemoteUserInterfaceReceiver.ReadPassword(bool cancelOnEscape, string? description, CancellationToken cancellationToken)
+    async Task<NetResultAndValue<RemoteInputResult>> IRemoteUserInterfaceReceiver.ReadPassword(bool cancelOnEscape, string? description, CancellationToken cancellationToken)
     {
-        var core = this.executionStack.Find(this.Id);
-        if (core is not null)
-        {
-            cancellationToken = core.CancellationToken;
-        }
-
-        var result = await this.UserInterfaceService.ReadPassword(cancelOnEscape, this.InputPrefix + description, cancellationToken);
-        return new(result.Text);
+        return await this.Read(x => this.UserInterfaceService.ReadPassword(cancelOnEscape, this.InputPrefix + description, x));
     }
 
-    Task<InputResultKind> IRemoteUserInterfaceReceiver.ReadYesNo(bool cancelOnEscape, string? description, CancellationToken cancellationToken)
+    Task<NetResultAndValue<RemoteInputResult>> IRemoteUserInterfaceReceiver.ReadYesNo(bool cancelOnEscape, string? description, CancellationToken cancellationToken)
     {
-        var core = this.executionStack.Find(this.Id);
-        if (core is not null)
-        {
-            cancellationToken = core.CancellationToken;
-        }
-
-        return this.UserInterfaceService.ReadYesNo(cancelOnEscape, this.InputPrefix + description, cancellationToken);
+        return this.Read(async x => new(await this.UserInterfaceService.ReadYesNo(cancelOnEscape, this.InputPrefix + description, x)));
     }
 
     Task IRemoteUserInterfaceReceiver.Write(string? message, ConsoleColor color)
@@ -159,5 +132,15 @@ public class RemoteUserInterfaceReceiverAgent : IRemoteUserInterfaceReceiver
         }
 
         return Task.CompletedTask;
+    }
+
+    private async Task<NetResultAndValue<RemoteInputResult>> Read(Func<CancellationToken, Task<InputResult>> function)
+    {
+        if (this.executionStack.Find(this.Id) is not { } core)
+        {// The command has already been canceled, so nothing could end the prompt.
+            return new(new RemoteInputResult(new InputResult(InputResultKind.Canceled)));
+        }
+
+        return new(new RemoteInputResult(await function(core.CancellationToken).ConfigureAwait(false)));
     }
 }

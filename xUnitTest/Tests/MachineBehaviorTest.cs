@@ -1,6 +1,5 @@
 // Copyright (c) All contributors. All rights reserved. Licensed under the MIT license.
 
-using System.Net;
 using BigMachines;
 using Lp;
 using Lp.Machines;
@@ -33,12 +32,7 @@ public class MachineBehaviorTest : IClassFixture<LpNetworkFixture>
         var domainControl = this.fixture.ServiceProvider.GetRequiredService<DomainControl>();
         var seedKey = SeedKey.NewSignature();
         var publicKey = seedKey.GetSignaturePublicKey();
-        var mergedProof = new MergedProof(new Value(publicKey, 1, new Credit(default, [publicKey])));
-        Assert.True(seedKey.TrySignAndValidate(mergedProof, 60));
-        var netNode = new NetNode(new NetAddress(IPAddress.Parse("8.8.8.8"), 50_000), Alternative.PublicKey); // A certificate needs a public address. Nothing connects to it.
-        var certificateProof = new CertificateProof(mergedProof, netNode);
-        Assert.True(seedKey.TrySignAndValidate(certificateProof, 60));
-        var assignment = new DomainAssignment("root", seedKey.UnsafeToString(), certificateProof);
+        var assignment = TestDomain.Create("root", seedKey, seedKey.UnsafeToString());
         Assert.Equal(T3csResult.Success, await domainControl.AddDomain(assignment, cancellationToken: TestContext.Current.CancellationToken));
 
         Assert.True(this.bigMachine.DomainMachine.TryGet(assignment.GetDomainHash(), out var machine));

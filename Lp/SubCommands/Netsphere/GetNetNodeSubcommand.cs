@@ -26,6 +26,10 @@ public class GetNetNodeSubcommand : ISimpleCommand<GetNetNodeOptions>
         {
             this.logger.GetWriter()?.Write($"{node.ToString()}");
         }
+        else
+        {
+            this.logger.GetWriter(LogLevel.Error)?.Write(Hashed.Error.Connect, options.Address);
+        }
     }
 
     private readonly ILogger logger;

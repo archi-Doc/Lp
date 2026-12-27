@@ -69,42 +69,35 @@ internal class RemoteUserInterfaceService : IUserInterfaceService
     public async Task<InputResult> ReadLineAsync(CancellationToken cancellationToken)
     {
         var result = await this.receiver.ReadLine(cancellationToken).ConfigureAwait(false);
-        if (result.IsSuccess)
-        {
-            return new(result.Value ?? string.Empty);
-        }
-        else
-        {
-            return new(InputResultKind.Terminated);
-        }
+        return ToInputResult(result, cancellationToken);
     }
 
     public async Task<InputResult> ReadLine(bool cancelOnEscape, string? description, CancellationToken cancellationToken = default)
     {
         var result = await this.receiver.ReadLine(cancelOnEscape, description, cancellationToken).ConfigureAwait(false);
-        if (result.IsSuccess)
-        {
-            return new(result.Value ?? string.Empty);
-        }
-        else
-        {
-            return new(InputResultKind.Terminated);
-        }
+        return ToInputResult(result, cancellationToken);
     }
 
     public async Task<InputResult> ReadPassword(bool cancelOnEscape, string? description, CancellationToken cancellationToken = default)
     {
         var result = await this.receiver.ReadPassword(cancelOnEscape, description, cancellationToken).ConfigureAwait(false);
-        if (result.IsSuccess)
-        {
-            return new(result.Value ?? string.Empty);
-        }
-        else
-        {
-            return new(InputResultKind.Terminated);
-        }
+        return ToInputResult(result, cancellationToken);
     }
 
-    public Task<InputResultKind> ReadYesNo(bool cancelOnEscape, string? description, CancellationToken cancellationToken = default)
-        => this.receiver.ReadYesNo(cancelOnEscape, description, cancellationToken);
+    public async Task<InputResultKind> ReadYesNo(bool cancelOnEscape, string? description, CancellationToken cancellationToken = default)
+    {
+        var result = await this.receiver.ReadYesNo(cancelOnEscape, description, cancellationToken).ConfigureAwait(false);
+        return ToInputResult(result, cancellationToken).Kind;
+    }
+
+    private static InputResult ToInputResult(NetResultAndValue<RemoteInputResult> result, CancellationToken cancellationToken)
+    {
+        if (result.IsSuccess && result.Value is { } value)
+        {
+            return value.ToInputResult();
+        }
+
+        // The command was canceled, or the connection was lost.
+        return new(cancellationToken.IsCancellationRequested ? InputResultKind.Canceled : InputResultKind.Terminated);
+    }
 }

@@ -34,7 +34,7 @@ The question is described in [SPEC.md](SPEC.md); this table only records the eff
 | B12 | `DomainData.DetermineRole` assigns `Root`, but never returns to another role. Unfinished. | The transitions between domain roles. |
 | B13 | `Authority.GetSeedKey()` and `GetSeedKey(Credit.Default)` share a cache entry but derive different keys; the first call wins. No current caller passes a credit without mergers. | Whether a credit without mergers is rejected or has its own key. |
 
-## Persistence, secrets and remote console
+## Persistence and secrets
 
 | ID | Issue | To decide |
 | --- | --- | --- |
@@ -42,12 +42,9 @@ The question is described in [SPEC.md](SPEC.md); this table only records the eff
 | B15 | Remote command lines are written to the logs of both nodes. They can contain a private key (`-code`). | What to mask, and whether the log is an audit record. |
 | B16 | `export options` writes `VaultPass`, `MasterKey` and the derived private keys as plain text. | Whether to exclude, encrypt or confirm them. |
 | B17 | `DomainAssignment.ToString()` includes `Code`, which can be a private key. | Whether the text form is for display or for storage. |
-| B18 | Remote console: a canceled `ReadLine` or `ReadPassword` returns an empty string as a success, and a canceled or failed `ReadYesNo` call returns the default value `Success` (Yes). Only `interactive-test` asks a Yes/No question remotely at present. | The network contract for canceled and failed input. |
-| B19 | Singleton services (`LpService`, `AuthorityControl`) ask for a password and report errors on the server console even when the command is remote. | Which console asks for a password. |
-| B29 | If `MergerCode` names an authority and its password is not entered at startup, `LpUnit.PrepareMerger` creates a new key, saves it in the vault under the same name and starts the merger with it. | Whether the merger stays disabled (as the linker does), or the startup ends. |
 
 # Ready
 
 | ID | Issue |
 | --- | --- |
-| B28 | Not tested: the stored domains in `DomainControl.Prepare`, `DomainServiceAgent`, `DomainRadiant`, and the node exchange of `NodeControlMachine`. The latter only accepts nodes with both an IPv4 and an IPv6 address, which the loopback client of `LpNetworkFixture` does not have. |
+| B28 | Not tested: `DomainServiceAgent`, `DomainRadiant`, and the node exchange of `NodeControlMachine`. The latter only accepts nodes with both an IPv4 and an IPv6 address, which the loopback client of `LpNetworkFixture` does not have. |

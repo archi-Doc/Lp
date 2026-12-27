@@ -6,8 +6,10 @@ using BigMachines;
 using Lp;
 using Lp.Data;
 using Lp.Services;
+using Lp.T3cs;
 using Microsoft.Extensions.DependencyInjection;
 using Netsphere;
+using Netsphere.Crypto;
 using Netsphere.Misc;
 using Tinyhand;
 using Xunit;
@@ -20,7 +22,7 @@ public sealed class ProductRunTest : IDisposable
 {// Runs the whole startup and shutdown of the application.
     private static readonly TimeSpan Timeout = TimeSpan.FromSeconds(30);
 
-    private readonly LpOptions options = new() { DataDirectory = TestUnit.NewDataDirectory(), VaultPass = "test", };
+    private LpOptions options = new() { DataDirectory = TestUnit.NewDataDirectory(), VaultPass = "test", Lifespan = 1, }; // Without the lifespan, a unit that has started waits for the console input.
 
     public void Dispose()
         => Directory.Delete(this.options.DataDirectory, true);
@@ -41,6 +43,44 @@ public sealed class ProductRunTest : IDisposable
     {
         await this.Run(context => context.Services.AddSingleton<LpUnit>(x => throw new InvalidOperationException("The reason of the failure")));
         Assert.Contains("The reason of the failure", this.ReadLog());
+    }
+
+    [Theory]
+    [InlineData("Merger")]
+    [InlineData("RelayMerger")]
+    [InlineData("Linker")]
+    [InlineData("Domain")]
+    [InlineData("StoredDomain")]
+    public async Task TheApplicationEndsIfThePasswordOfAKeyIsNotEntered(string user)
+    {
+        const string Code = "locked";
+        this.DisableNtp();
+        await this.Run(context => AddUnit<AuthorityUnit>(context)); // Saves the authority in the vault.
+
+        this.options = user switch
+        {
+            "Merger" => this.options with { MergerCode = Code, },
+            "RelayMerger" => this.options with { RelayMergerCode = Code, },
+            "Linker" => this.options with { LinkerCode = Code, },
+            _ => this.options with { Domain = TestDomain.Create("test", SeedKey.NewSignature(), Code).ToString(), },
+        };
+
+        if (user == "StoredDomain")
+        {// The password is entered once, and the domain is saved.
+            var first = new ScriptedUserInterfaceService("pass");
+            await this.Run(context => context.Services.AddScoped<IUserInterfaceService>(x => first));
+            Assert.EndsWith("Terminated", this.ReadLog().TrimEnd());
+            this.options = this.options with { Domain = string.Empty, };
+        }
+
+        var ui = new ScriptedUserInterfaceService(); // Terminates the password prompt.
+        var context = await this.Run(context => context.Services.AddScoped<IUserInterfaceService>(x => ui));
+        Assert.Equal(1, ui.PasswordRequests);
+        Assert.Contains(HashedString.Get(Hashed.Authority.NotAvailable, Code), ui.Lines);
+        Assert.EndsWith("Aborted", this.ReadLog().TrimEnd());
+
+        var vault = context.ServiceProvider.GetRequiredService<VaultControl>().Root;
+        Assert.Equal([AuthorityControl.VaultPrefix + Code], vault.GetNames().Where(x => x.Contains(Code))); // No new key has been created.
     }
 
     [Theory]
@@ -90,11 +130,12 @@ public sealed class ProductRunTest : IDisposable
         context.RegisterInstanceCreation<TUnit>();
     }
 
-    private async Task Run(Action<IUnitConfigurationContext> configure)
+    private async Task<UnitContext> Run(Action<IUnitConfigurationContext> configure)
     {
         var product = TestUnit.CreateBuilder(this.options).Configure(configure).Build();
         await product.Run(this.options).WaitAsync(Timeout, TestContext.Current.CancellationToken);
         Assert.True(await product.Context.ExecutionRoot.WaitForTerminationAsync(Timeout, TerminationOptions.IncludeIndependent, TestContext.Current.CancellationToken));
+        return product.Context;
     }
 
     private void DisableNtp()
@@ -115,6 +156,20 @@ public sealed class ProductRunTest : IDisposable
 
         async Task IUnitPreparable.PrepareAsync(UnitContext unitContext, CancellationToken cancellationToken)
             => throw new InvalidOperationException("The reason of the failure");
+    }
+
+    private class AuthorityUnit : UnitBase, IUnitPreparable
+    {
+        private readonly AuthorityControl authorityControl;
+
+        public AuthorityUnit(UnitContext context, AuthorityControl authorityControl)
+            : base(context)
+        {
+            this.authorityControl = authorityControl;
+        }
+
+        async Task IUnitPreparable.PrepareAsync(UnitContext unitContext, CancellationToken cancellationToken)
+            => this.authorityControl.NewAuthority("locked", "pass", new Authority(new byte[32], AuthorityLifecycle.Duration, Mics.FromMinutes(10)));
     }
 
     private class PersistenceFailureUnit : UnitBase, IUnitPersistable

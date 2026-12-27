@@ -42,6 +42,10 @@ public class InfoCommand : ISimpleCommand
         {
             this.logger.GetWriter()?.Write(informationResult.MergerName);
         }
+        else
+        {
+            this.logger.GetWriter(LogLevel.Error)?.Write(Hashed.Error.Connect, robustConnection.DestinationNode.ToString());
+        }
 
         /*var token = await terminal.CreateToken(Token.Type.RequestAuthorization);
         if (token == null)

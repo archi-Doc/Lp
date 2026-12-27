@@ -24,9 +24,14 @@ internal sealed class ScriptedUserInterfaceService : IUserInterfaceService
     /// <summary>
     /// Gets the tokens of all requests for input, in order.
     /// </summary>
-    public List<CancellationToken> InputTokens { get; } = new();
+    public ConcurrentQueue<CancellationToken> InputTokens { get; } = new();
 
     public ConcurrentQueue<string> Lines { get; } = new(); // Remote output is written by several threads.
+
+    /// <summary>
+    /// Gets or sets a value indicating whether a prompt without a scripted answer waits until it is canceled, instead of being terminated at once.
+    /// </summary>
+    public bool WaitsForCancellation { get; set; }
 
     public bool EnableColor { get; set; }
 
@@ -35,22 +40,22 @@ internal sealed class ScriptedUserInterfaceService : IUserInterfaceService
     public Task<InputResult> ReadPassword(bool cancelOnEscape, string? description, CancellationToken cancellationToken = default)
     {
         this.PasswordRequests++;
-        this.InputTokens.Add(cancellationToken);
-        return Task.FromResult(this.passwords.TryDequeue(out var password) && password is not null
-            ? new InputResult(password)
-            : new InputResult(InputResultKind.Terminated));
+        this.InputTokens.Enqueue(cancellationToken);
+        return this.passwords.TryDequeue(out var password) && password is not null
+            ? Task.FromResult(new InputResult(password))
+            : this.NoInput(cancellationToken);
     }
 
     public Task<InputResult> ReadLine(bool cancelOnEscape, string? description, CancellationToken cancellationToken = default)
     {
-        this.InputTokens.Add(cancellationToken);
-        return Task.FromResult(new InputResult(InputResultKind.Terminated));
+        this.InputTokens.Enqueue(cancellationToken);
+        return this.NoInput(cancellationToken);
     }
 
-    public Task<InputResultKind> ReadYesNo(bool cancelOnEscape, string? description, CancellationToken cancellationToken = default)
+    public async Task<InputResultKind> ReadYesNo(bool cancelOnEscape, string? description, CancellationToken cancellationToken = default)
     {
-        this.InputTokens.Add(cancellationToken);
-        return Task.FromResult(InputResultKind.Terminated);
+        this.InputTokens.Enqueue(cancellationToken);
+        return (await this.NoInput(cancellationToken)).Kind;
     }
 
     public Task<InputResult> ReadLineAsync(CancellationToken cancellationToken = default)
@@ -78,4 +83,15 @@ internal sealed class ScriptedUserInterfaceService : IUserInterfaceService
 
     public void WriteLine(ReadOnlySpan<char> message, ConsoleColor color = ConsoleColor.Gray)
         => this.Lines.Enqueue(message.ToString());
+
+    private async Task<InputResult> NoInput(CancellationToken cancellationToken)
+    {
+        if (!this.WaitsForCancellation)
+        {
+            return new(InputResultKind.Terminated);
+        }
+
+        await Task.Delay(Timeout.Infinite, cancellationToken).ConfigureAwait(ConfigureAwaitOptions.SuppressThrowing);
+        return new(InputResultKind.Canceled);
+    }
 }

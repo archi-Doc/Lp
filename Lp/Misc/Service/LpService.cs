@@ -237,6 +237,23 @@ public class LpService
         }
     }
 
+    /// <summary>
+    /// Gets the seed key of a code during the startup. The startup ends if the user cancels the input of the password.
+    /// </summary>
+    /// <param name="code">The code.</param>
+    /// <returns>The seed key, or <see langword="null"/> if there is no key for the code.</returns>
+    /// <exception cref="PanicException">The code names an authority, but its password was not entered.</exception>
+    public async Task<SeedKey?> GetSeedKeyForStartup(string code)
+    {
+        var seedKey = await this.GetSeedKeyFromCode(code).ConfigureAwait(false);
+        if (seedKey is null && this.AuthorityControl.Exists(code))
+        {
+            throw new PanicException();
+        }
+
+        return seedKey;
+    }
+
     public async Task<SeedKey?> GetSeedKeyFromCode(string code, CancellationToken cancellationToken = default)
     {
         SeedKey? seedKey;
@@ -271,8 +288,9 @@ public class LpService
         {// Success
             return authority.GetSeedKey();
         }
-        else if (cancellationToken.IsCancellationRequested)
-        {// The code names an authority, but its password was not entered.
+        else if (this.AuthorityControl.Exists(code))
+        {// The code names an authority, but its password was not entered. Do not use another key with the same name.
+            this.userInterfaceService.WriteLine(LogLevel.Error, Hashed.Authority.NotAvailable, code);
             return default;
         }
 

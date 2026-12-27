@@ -58,10 +58,14 @@ internal class RemoteDataSubcommand : ISimpleCommand<RemoteDataOptions>
             var path = this.fileLogger.GetCurrentPath();
             using var fileStream = File.OpenRead(path);
             sendStream = await r.Service.Put("RemoteData.txt", fileStream.Length);
-            if (sendStream is not null)
+            if (sendStream is null)
             {
-                var r3 = await NetHelper.StreamToSendStream(fileStream, sendStream, cancellationToken);
+                this.logger.GetWriter(LogLevel.Error)?.Write(Hashed.Error.Save, "RemoteData.txt", options.Node);
+                return;
             }
+
+            var r3 = await NetHelper.StreamToSendStream(fileStream, sendStream, cancellationToken);
+            this.logger.GetWriter()?.Write($"Put({r3}) RemoteData.txt {sendStream.SentLength} bytes");
         }
         finally
         {

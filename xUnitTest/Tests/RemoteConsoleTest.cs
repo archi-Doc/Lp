@@ -1,6 +1,7 @@
 // Copyright (c) All contributors. All rights reserved. Licensed under the MIT license.
 
 using Arc.Threading;
+using Arc.Unit;
 using Lp;
 using Lp.NetServices;
 using Lp.Services;
@@ -64,6 +65,85 @@ public class RemoteConsoleTest : IClassFixture<LpNetworkFixture>
     }
 
     [Fact]
+    public async Task ACanceledPromptIsNotAnAnswer()
+    {// The prompts of this command are ReadLine and ReadYesNo.
+        var ui = this.fixture.ClientUserInterface;
+        ui.WaitsForCancellation = true;
+        try
+        {
+            var (connection, sender, receiver, _) = await this.Connect(this.fixture.RemoteSeedKey, CommandTimeout);
+            using (connection)
+            {
+                await this.Run(sender, receiver, "interactive-test", async id =>
+                {
+                    var stack = this.fixture.ClientContext.ServiceProvider.GetRequiredService<ExecutionStack>();
+                    await this.WaitFor(() => ui.InputTokens.Any(x => x == stack.Find(id)!.CancellationToken)); // The user sees the prompt.
+                    stack.Find(id)!.RequestTermination(); // Ends the prompt before the server cancels the command.
+                    await this.WaitForLine(x => x == "[Server] ReadLine: Canceled");
+                    await sender.Cancel(id); // Refused if the command has just finished.
+                });
+
+                await this.WaitForLine(x => x == "[Server] No...");
+                Assert.DoesNotContain("[Server] Yes!", ui.Lines);
+            }
+        }
+        finally
+        {
+            ui.WaitsForCancellation = false;
+        }
+    }
+
+    [Fact]
+    public async Task APromptOnALostConnectionIsTerminated()
+    {
+        var (connection, _, _, _) = await this.Connect(this.fixture.RemoteSeedKey, CommandTimeout);
+        var service = new RemoteUserInterfaceService(connection.GetService<IRemoteUserInterfaceReceiver>());
+        connection.Dispose();
+
+        var token = TestContext.Current.CancellationToken;
+        Assert.Equal(InputResultKind.Terminated, (await service.ReadLineAsync(token)).Kind);
+        Assert.Equal(InputResultKind.Terminated, (await service.ReadLine(true, default, token)).Kind);
+        Assert.Equal(InputResultKind.Terminated, (await service.ReadPassword(true, default, token)).Kind);
+        Assert.Equal(InputResultKind.Terminated, await service.ReadYesNo(true, default, token));
+        Assert.Equal(InputResultKind.Canceled, await service.ReadYesNo(true, default, new CancellationToken(true)));
+    }
+
+    [Fact]
+    public async Task APromptOfAFinishedCommandIsCanceled()
+    {// Nothing could end the prompt, since the command is no longer on the stack.
+        var (connection, _, receiver, _) = await this.Connect(this.fixture.RemoteSeedKey, CommandTimeout);
+        using (connection)
+        {
+            var count = this.fixture.ClientUserInterface.InputTokens.Count;
+            receiver.Id = -1;
+            Assert.Equal(InputResultKind.Canceled, (await receiver.ReadLine(TestContext.Current.CancellationToken)).Value?.Kind);
+            Assert.Equal(InputResultKind.Canceled, (await receiver.ReadLine(true, default, TestContext.Current.CancellationToken)).Value?.Kind);
+            Assert.Equal(InputResultKind.Canceled, (await receiver.ReadPassword(true, default, TestContext.Current.CancellationToken)).Value?.Kind);
+            Assert.Equal(InputResultKind.Canceled, (await receiver.ReadYesNo(true, default, TestContext.Current.CancellationToken)).Value?.Kind);
+            Assert.Equal(count, this.fixture.ClientUserInterface.InputTokens.Count);
+        }
+    }
+
+    [Fact]
+    public async Task ThePasswordIsRequestedOnTheRemoteConsole()
+    {
+        this.fixture.ServiceProvider.GetRequiredService<AuthorityControl>().NewAuthority("locked", "pass", new Authority(new byte[32], AuthorityLifecycle.Duration, Mics.FromMinutes(10)));
+        var ui = this.fixture.ClientUserInterface;
+        var creditIdentity = StringHelper.SerializeToString(Example.CreditIdentity);
+        var (connection, sender, receiver, _) = await this.Connect(this.fixture.RemoteSeedKey, CommandTimeout);
+        using (connection)
+        {
+            var requests = ui.PasswordRequests;
+            await this.Run(sender, receiver, $"operate-credit -Code locked -CreditIdentity {creditIdentity}");
+            Assert.Equal(requests + 1, ui.PasswordRequests);
+            await this.WaitForLine(x => x == $"[Server] {HashedString.Get(Hashed.Authority.NotAvailable, "locked")}");
+
+            await this.Run(sender, receiver, $"operate-credit -Code unknown -CreditIdentity {creditIdentity}");
+            await this.WaitForLine(x => x == $"[Server] {HashedString.Get(Hashed.Error.NoPrivateKey)}");
+        }
+    }
+
+    [Fact]
     public async Task ACommandThatTakesTooLongIsReportedToTheClient()
     {
         var netBase = this.fixture.ServiceProvider.GetRequiredService<NetBase>();
@@ -117,11 +197,14 @@ public class RemoteConsoleTest : IClassFixture<LpNetworkFixture>
         return (connection, sender, receiver, result.Result);
     }
 
-    private async Task WaitForLine(Func<string, bool> predicate)
-    {// The output and the return of the control are separate transmissions, so their order is not guaranteed.
+    private Task WaitForLine(Func<string, bool> predicate)
+        => this.WaitFor(() => this.fixture.ClientUserInterface.Lines.Any(predicate)); // The output and the return of the control are separate transmissions, so their order is not guaranteed.
+
+    private async Task WaitFor(Func<bool> condition)
+    {
         using var source = CancellationTokenSource.CreateLinkedTokenSource(TestContext.Current.CancellationToken);
         source.CancelAfter(Timeout);
-        while (!this.fixture.ClientUserInterface.Lines.Any(predicate))
+        while (!condition())
         {
             await Task.Delay(10, source.Token);
         }
