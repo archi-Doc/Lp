@@ -51,6 +51,7 @@ public partial class VaultControl
     /// <summary>
     /// Saves the vault. A failure is logged, and the changes remain in memory for the next save.<br/>
     /// This method can be called at any time and by several threads: the saves run one after another, and each of them writes the state of the vault after its start.<br/>
+    /// Nothing is written if the file already holds this state, because the encryption (Argon2id) and the replacement of the file take tens of milliseconds.<br/>
     /// If another process has saved the vault with other items in the meantime, its file is kept under another name, unless a file that was kept before holds the same items.
     /// </summary>
     /// <returns>A <see cref="Task"/> that completes when the changes made before the call have been written, or when the save has failed.</returns>
@@ -59,7 +60,16 @@ public partial class VaultControl
         await this.saveSemaphore.WaitAsync().ConfigureAwait(false); // A save uses one temporary file.
         try
         {
-            var data = this.Root.SerializeVault();
+            if (!this.Root.TrySerializeModified(out var data))
+            {
+                if (await this.IsFileUnchanged().ConfigureAwait(false))
+                {
+                    return;
+                }
+
+                data = this.Root.SerializeVault(); // The file is missing, or another process has saved the vault.
+            }
+
             if (Path.GetDirectoryName(this.path) is { Length: > 0 } directory)
             {
                 Directory.CreateDirectory(directory);
@@ -114,6 +124,7 @@ public partial class VaultControl
         }
         catch (Exception e)
         {
+            this.Root.SetModifiedFlag(); // The changes are not in the file yet.
             this.logger.GetWriter(LogLevel.Error)?.Write(Hashed.Error.Save, this.path, e.Message);
         }
         finally
@@ -230,6 +241,28 @@ public partial class VaultControl
             }
 
             await Task.Delay(RetryIntervalInMilliseconds).ConfigureAwait(false);
+        }
+    }
+
+    /// <summary>
+    /// Determines whether the vault file is still the one that this process last read or wrote, and no other save is running or has been interrupted.
+    /// </summary>
+    /// <returns><see langword="true"/> if the file is unchanged; <see langword="false"/> if it has changed, is missing or cannot be read now.</returns>
+    private async Task<bool> IsFileUnchanged()
+    {
+        if (this.fileData is null || File.Exists(this.path + TemporaryExtension))
+        {
+            return false;
+        }
+
+        try
+        {
+            var data = await File.ReadAllBytesAsync(this.path).ConfigureAwait(false);
+            return data.AsSpan().SequenceEqual(this.fileData);
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+        {
+            return false;
         }
     }
 
@@ -385,8 +418,8 @@ public partial class VaultControl
         {// No password
             if (TinyhandSerializer.TryDeserializeObject<Vault>(plaintext, out var vault))
             {// Success
+                vault.Initialize(default, string.Empty);
                 this.Root = vault;
-                this.Root.SetPassword(string.Empty);
                 if (!string.IsNullOrEmpty(lppass))
                 {// The user may believe that the vault is protected.
                     this.userInterfaceService.WriteLineWarning(Hashed.Vault.NoPassword);
@@ -419,8 +452,8 @@ public partial class VaultControl
             {// Success
                 if (TinyhandSerializer.TryDeserializeObject<Vault>(plaintext, out var vault))
                 {// Success
+                    vault.Initialize(default, password);
                     this.Root = vault;
-                    this.Root.SetPassword(password);
                     return true;
                 }
                 else
