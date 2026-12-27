@@ -6,11 +6,18 @@ using Lp.Net;
 
 namespace Lp.T3cs;
 
+/// <summary>
+/// Queues certificate proofs, and passes them to their domains every second. Nothing uses it yet, and the domains do not distribute the proofs.<br/>
+/// <see cref="TryEnqueue"/> returns <see langword="false"/> while the queue is full (<see cref="LpParameters.DomainRadiantQueueCapacity"/>).
+/// </summary>
 public class DomainRadiant : IClockHandTarget
 {
     private readonly DomainControl domainControl;
     private readonly CircularQueue<Message> queue = new(LpParameters.DomainRadiantQueueCapacity);
 
+    /// <summary>
+    /// A proof to distribute in the domain with the specified hash. If this node does not have the domain, the message is ignored.
+    /// </summary>
     public record class Message(ClientConnection Destination, ulong DomainHash, CertificateProof Proof);
 
     /*public readonly record struct Message

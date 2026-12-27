@@ -5,8 +5,19 @@ using Tinyhand.IO;
 
 namespace Lp.T3cs;
 
+/// <summary>
+/// Signs proofs, evidence and linkages with a <see cref="SeedKey"/>.<br/>
+/// A method returns <see langword="false"/> if the object does not accept the key as its signer. A later change of the signed content makes the signature invalid.
+/// </summary>
 public static class SeedKeyExtensions
 {
+    /// <summary>
+    /// Signs the proof with the current time. An existing signature is replaced.
+    /// </summary>
+    /// <param name="seedKey">The key of the signer.</param>
+    /// <param name="proof">The proof to be signed. Its type must be in the union of <see cref="Proof"/>; otherwise, the signature does not cover its content.</param>
+    /// <param name="validitySeconds">The validity period, from 1 to <see cref="Proof.MaxValiditySeconds"/>.</param>
+    /// <returns><see langword="true"/> if the proof was signed; <see langword="false"/> if the period is out of range, or if the key is not permitted to sign this proof.</returns>
     public static bool TrySign(this SeedKey seedKey, Proof proof, int validitySeconds)
     {
         if (validitySeconds <= 0 || validitySeconds > proof.MaxValiditySeconds)
@@ -55,7 +66,7 @@ public static class SeedKeyExtensions
     /// <param name="evidence">The evidence to be signed.</param>
     /// <param name="mergerIndex">The index of the merger in the credit of the proof.</param>
     /// <returns><see langword="true"/> if the evidence has the signature of the merger for its current content;<br/>
-    /// <see langword="false"/> if the key does not belong to that merger, or a preceding merger has not signed yet.</returns>
+    /// <see langword="false"/> if the proof has no credit, the key does not belong to that merger, or a preceding merger has not signed yet.</returns>
     public static bool TrySign(this SeedKey seedKey, Evidence evidence, int mergerIndex)
     {
         if (!evidence.BaseProof.TryGetCredit(out var credit))

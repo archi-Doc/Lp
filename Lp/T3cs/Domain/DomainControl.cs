@@ -8,6 +8,10 @@ using Netsphere.Crypto;
 
 namespace Lp.T3cs;
 
+/// <summary>
+/// Manages the domains of this node: adds, lists and removes them, and restores the saved ones at the start.<br/>
+/// Each domain is identified by the hash of its certificate, and operated by a <see cref="Domain.DomainMachine"/>.
+/// </summary>
 [TinyhandObject(UseServiceProvider = true)]
 public partial class DomainControl
 {
@@ -129,7 +133,7 @@ public partial class DomainControl
     /// <summary>
     /// Adds a domain, or updates the domain with the same certificate, and creates its machine.
     /// </summary>
-    /// <param name="domainAssignment">The domain. Without a code, it is added without its seed key.</param>
+    /// <param name="domainAssignment">The domain. Its certificate is not verified. Without a code, the domain is added without its seed key.</param>
     /// <param name="verbose"><see langword="true"/> to log an error if the seed key is not found.</param>
     /// <param name="cancellationToken">The token to end the password prompt.</param>
     /// <returns><see cref="T3csResult.Success"/>, <see cref="T3csResult.NoData"/> if there is no key for the code, or <see cref="T3csResult.NotAuthenticated"/> if the password was not entered.</returns>

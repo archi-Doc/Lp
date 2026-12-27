@@ -5,12 +5,20 @@ using ValueLink.Integrality;
 
 namespace Lp.T3cs;
 
+/// <summary>
+/// The evidence of a <see cref="CredentialProof"/>, which nodes exchange to learn which mergers and linkers exist.<br/>
+/// It cannot be signed or verified yet, because the proof names no credit whose mergers would sign the evidence.
+/// </summary>
 [TinyhandObject]
 [ValueLinkObject(Integrality = true, Isolation = IsolationLevel.Serializable)]
 public partial class CredentialEvidence : Evidence
 {
     #region GoshujinClass
 
+    /// <summary>
+    /// A collection of credentials. If <see cref="SyncAlias"/> is set, adding a credential registers its name as the <see cref="Alias"/> of its key, and removing it removes this alias. An existing alias is not changed.<br/>
+    /// <see cref="SyncAlias"/> is not saved. Set it before credentials are added: the names of those that are already in the collection are not registered later, and aliases are only removed while it is set.
+    /// </summary>
     [TinyhandObject(External = true)]
     public partial class GoshujinClass
     {
@@ -22,6 +30,10 @@ public partial class CredentialEvidence : Evidence
 
     #region Integrality
 
+    /// <summary>
+    /// Defines how nodes synchronize credentials: a received one is accepted only if it is verified, and if its proof was signed later than that of the local one with the same key.<br/>
+    /// Local ones that the other node does not have are kept.
+    /// </summary>
     public class Integrality : Integrality<CredentialEvidence.GoshujinClass, CredentialEvidence>
     {
         public static readonly Integrality Default = new()

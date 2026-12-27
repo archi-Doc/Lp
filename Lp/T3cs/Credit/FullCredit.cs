@@ -7,8 +7,8 @@ namespace Lp.T3cs;
 #pragma warning disable SA1401
 
 /// <summary>
-/// Represents a full credit entity, including its credit, information, and associated owners.<br/>
-/// This class needs to be thread-safe.
+/// The state of a credit, with the data of all its owners in one storage point.<br/>
+/// It can be read by several threads, because a record in a collection never changes: <c>TryLock()</c> creates a copy, and <c>Commit()</c> replaces the record.
 /// </summary>
 [TinyhandObject(Structural = true)]
 [ValueLinkObject(Isolation = IsolationLevel.RepeatableRead)]
@@ -25,15 +25,15 @@ public partial record FullCredit
     public Credit Credit { get; private set; }
 
     /// <summary>
-    /// Gets the credit information for this full credit.
+    /// Gets the credit information for this full credit.<br/>
     /// Thread-safety: Immutable instance.
     /// </summary>
     [Key(1)]
     public CreditInformation CreditInformation { get; private set; } = CreditInformation.UnsafeConstructor();
 
     /// <summary>
-    /// Gets the storage data containing owner data for this full credit.
-    /// Thread-safety: Immutable instance.
+    /// Gets the storage point that contains the data of all owners.<br/>
+    /// Thread-safety: the instance does not change, and its methods can be called by several threads.
     /// </summary>
     [Key(2)]
     public StoragePoint<OwnerData.GoshujinClass> Owners { get; private set; } = new();
@@ -46,10 +46,10 @@ public partial record FullCredit
     }
 
     /// <summary>
-    /// Checks owner data for the proof without blocking while storage is loaded.
+    /// Checks whether the source owner has a linkage whose first proof has the same content as the specified proof.
     /// </summary>
     /// <param name="proof">The proof to find.</param>
-    /// <returns>Whether a proof with the same content exists.</returns>
+    /// <returns><see langword="true"/> if there is such a linkage; <see langword="false"/> if there is none, or if the owner has no data.</returns>
     public async ValueTask<bool> ContainsAsync(EvolProof proof)
     {
         var ownerData = await this.GetOwnerData(proof.SourceValue.Owner).ConfigureAwait(false);

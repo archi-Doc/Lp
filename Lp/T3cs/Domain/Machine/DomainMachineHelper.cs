@@ -2,6 +2,9 @@
 
 namespace Lp.T3cs.Domain;
 
+/// <summary>
+/// Converts the name of a <see cref="DomainMachineKind"/> to its value. The case is ignored.
+/// </summary>
 public static class DomainMachineHelper
 {
     private const StringComparison IgnoreCase = StringComparison.InvariantCultureIgnoreCase;

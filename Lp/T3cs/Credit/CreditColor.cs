@@ -25,7 +25,7 @@ public enum CreditRule
 }
 
 /// <summary>
-/// Represents a credit color.
+/// The settings of a credit, such as its openness, its evol, its limits and its fees. Nothing enforces them yet.
 /// </summary>
 [TinyhandObject]
 public sealed partial record CreditColor

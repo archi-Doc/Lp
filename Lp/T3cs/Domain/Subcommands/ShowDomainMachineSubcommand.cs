@@ -4,6 +4,9 @@ using SimpleCommandLine;
 
 namespace Lp.T3cs.Domain;
 
+/// <summary>
+/// The command <c>show-domain-machine</c>. It only parses the kind, and shows nothing yet.
+/// </summary>
 [SimpleCommand("show-domain-machine")]
 public class ShowDomainMachineSubcommand : ISimpleCommand<ShowDomainMachineOptions>
 {// DomainMachine: CreditPeer, RelayPeer, DataPeer
@@ -28,6 +31,9 @@ public class ShowDomainMachineSubcommand : ISimpleCommand<ShowDomainMachineOptio
     }
 }
 
+/// <summary>
+/// The options of <c>show-domain-machine</c>.
+/// </summary>
 public record ShowDomainMachineOptions
 {
     [SimpleOption("Kind", Description = "Domain machine kind (CreditMerger, CreditPeer...)", IsRequired = true)]

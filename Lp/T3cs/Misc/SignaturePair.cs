@@ -4,6 +4,9 @@ using System.Diagnostics.CodeAnalysis;
 
 namespace Lp.T3cs;
 
+/// <summary>
+/// A signature and the index of its signer, for <see cref="ISignable.SetSignature"/>. The default value has no signature and is not valid.
+/// </summary>
 public readonly struct SignaturePair
 {
     public readonly int Index;

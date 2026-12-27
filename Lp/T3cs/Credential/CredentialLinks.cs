@@ -7,6 +7,9 @@ using ValueLink.Integrality;
 
 namespace Lp.T3cs;
 
+/// <summary>
+/// The linkages between credits that this node knows, with at most one linkage for each linker. The methods are thread-safe.
+/// </summary>
 [TinyhandObject]
 public sealed partial class CredentialLinks
 {
@@ -17,6 +20,9 @@ public sealed partial class CredentialLinks
     {
     }
 
+    /// <summary>
+    /// Removes the linkages that are not valid, for example because a proof has expired.
+    /// </summary>
     public void Validate()
     {
         using (this.goshujin.LockObject.EnterScope())

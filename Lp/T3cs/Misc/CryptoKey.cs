@@ -12,6 +12,11 @@ namespace Lp.T3cs;
 
 #pragma warning disable SA1310 // Field names should not contain underscore
 
+/// <summary>
+/// The public key of an owner, either raw or encrypted. Only the owner and one merger can decrypt an encrypted key. Only types that are not used yet contain it.<br/>
+/// After <c>TryDecrypt</c> and until <see cref="ClearDecrypted"/>, <see cref="TryGetPublicKey"/> returns the decrypted key, and the decrypted key is also written when the object is serialized.<br/>
+/// The optional sub key is a random number with a checksum. Keys with different sub keys are not equal.
+/// </summary>
 [TinyhandObject]
 public sealed partial record class CryptoKey : IValidatable, IEquatable<CryptoKey>, IStringConvertible<CryptoKey>
 {// (!raw), (1234!raw), (:encrypted), (1234:encrypted)
@@ -349,6 +354,11 @@ Failure:
         }
     }
 
+    /// <summary>
+    /// Decrypts the public key with the encryption key of the merger.
+    /// </summary>
+    /// <param name="mergerSeedKey">The seed key of the merger. It is not checked if the public key is raw or already decrypted.</param>
+    /// <returns><see langword="true"/> if the public key is available.</returns>
     public bool TryDecrypt(SeedKey mergerSeedKey)
     {
         if (!this.IsEncrypted || this.IsDecrypted)
@@ -359,6 +369,12 @@ Failure:
         return this.TryDecryptCore(mergerSeedKey, new(this.x0, this.x1, this.x2, this.x3));
     }
 
+    /// <summary>
+    /// Decrypts the public key with the seed key of the owner who encrypted it.
+    /// </summary>
+    /// <param name="originalSeedKey">The seed key of the owner. It is not checked if the public key is raw or already decrypted.</param>
+    /// <param name="mergerPublicKey">The encryption key of the merger that was used to encrypt the public key.</param>
+    /// <returns><see langword="true"/> if the public key is available.</returns>
     public unsafe bool TryDecrypt(SeedKey originalSeedKey, ref EncryptionPublicKey mergerPublicKey)
     {
         if (!this.IsEncrypted || this.IsDecrypted)

@@ -6,12 +6,19 @@ using Netsphere.Crypto;
 
 namespace Lp.T3cs;
 
+/// <summary>
+/// The settings of a domain, which are saved with it. Nothing uses them yet.
+/// </summary>
 [TinyhandObject(ImplicitMemberNameAsKey = true)]
 public partial class DomainParameters
 {
     public int ValiditySeconds { get; set; } = 60;
 }
 
+/// <summary>
+/// The state of one domain of this node. <see cref="DomainControl"/> creates and saves it.<br/>
+/// The seed key and the role are not saved: after a restart, <see cref="Initialize"/> sets the key again, and the role is <see cref="DomainRole.User"/> until the <see cref="Domain.DomainMachine"/> has determined it.
+/// </summary>
 [TinyhandObject]
 public partial class DomainData
 {

@@ -4,6 +4,9 @@ using SimpleCommandLine;
 
 namespace Lp.T3cs.Domain;
 
+/// <summary>
+/// The command <c>list-domain</c>: shows the role and the assignment of each domain of this node, including its code.
+/// </summary>
 [SimpleCommand("list-domain")]
 public class ListDomainSubcommand : ISimpleCommand
 {

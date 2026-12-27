@@ -7,6 +7,11 @@ using ValueLink.Integrality;
 
 namespace Lp.T3cs;
 
+/// <summary>
+/// The mergers and linkers that this node knows, by their public key. The methods are thread-safe.<br/>
+/// A key is authorized while its credential is in this collection. Expired credentials are removed only when the data is loaded.<br/>
+/// The name of a credential is registered as the <see cref="Alias"/> of its key, unless one of them is already in use.
+/// </summary>
 [TinyhandObject]
 public sealed partial class CredentialNodes
 {

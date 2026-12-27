@@ -2,6 +2,9 @@
 
 namespace Lp.T3cs;
 
+/// <summary>
+/// The conditions of a credit: its source credit, and whether it excludes linkages. Nothing uses them yet.
+/// </summary>
 [TinyhandObject]
 public sealed partial class ConstraintsAndCovenants
 {
