@@ -24,7 +24,6 @@ public class ServiceIdBenchmark
     private const uint C2 = 0xc1457fc2;
     private readonly uint[] array = [0x4b51b15f, 0x5951f1b8, 0x2f36e1e4, 0xd3a6b566, 0x4b471076, 0x2d3534d8, 0x5bef11d1, 0xc1457fc2, ];
     private readonly UInt32Hashtable<ServiceObject> hashtable = new();
-    private readonly object[] objects = new object[8];
 
     public ServiceIdBenchmark()
     {
