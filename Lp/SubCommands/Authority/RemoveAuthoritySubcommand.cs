@@ -5,6 +5,9 @@ using SimpleCommandLine;
 
 namespace Lp.Subcommands.AuthorityCommand;
 
+/// <summary>
+/// Removes an authority from the vault after a confirmation. Only an authority that was created from a seed phrase can be created again.
+/// </summary>
 [SimpleCommand("remove-authority")]
 public class RemoveAuthoritySubcommand : ISimpleCommand<AuthoritySubcommandNameOptions>
 {

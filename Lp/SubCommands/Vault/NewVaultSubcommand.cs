@@ -9,6 +9,10 @@ using SimpleCommandLine;
 
 namespace Lp.Subcommands.VaultCommand;
 
+/// <summary>
+/// Adds a text or a key to the vault. An existing item is not replaced.<br/>
+/// A key is read from its text form, or created from a seed phrase. If neither is specified, a new phrase is created and shown.
+/// </summary>
 [SimpleCommand("new-vault")]
 public class NewVaultSubcommand : ISimpleCommand<NewVaultOptions>
 {
@@ -131,6 +135,9 @@ public enum VaultKind
     SignatureKey,
 }
 
+/// <summary>
+/// The options of <see cref="NewVaultSubcommand"/>.
+/// </summary>
 public record NewVaultOptions
 {
     [SimpleOption("Name", Description = "Vault name", IsRequired = true)]

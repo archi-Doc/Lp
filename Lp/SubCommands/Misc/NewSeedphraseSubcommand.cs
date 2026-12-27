@@ -4,6 +4,9 @@ using SimpleCommandLine;
 
 namespace Lp.Subcommands;
 
+/// <summary>
+/// Creates a seed phrase and shows it. The phrase is neither stored nor logged.
+/// </summary>
 [SimpleCommand("new-seedphrase")]
 public class NewSeedphraseSubcommand : ISimpleCommand
 {

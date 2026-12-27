@@ -8,6 +8,9 @@ using SimplePrompt;
 
 namespace Lp.Subcommands.OperateCredit;
 
+/// <summary>
+/// The nested console of <see cref="OperateCreditCommand"/>, which sets the properties before it opens the console.
+/// </summary>
 public class NestedCommand : NestedCommand<NestedCommand>
 {
     public static void Configure(IUnitConfigurationContext context)
@@ -33,6 +36,9 @@ public class NestedCommand : NestedCommand<NestedCommand>
     public Credit? Credit { get; set; }
 }
 
+/// <summary>
+/// Opens a nested console for the credit of a <see cref="CreditIdentity"/>, with the key that the code specifies.
+/// </summary>
 [SimpleCommand("operate-credit")]
 public class OperateCreditCommand : ISimpleCommand<OperateCreditCommand.Options>
 {
@@ -40,6 +46,9 @@ public class OperateCreditCommand : ISimpleCommand<OperateCreditCommand.Options>
     private readonly NestedCommand nestedcommand;
     private readonly LpService lpService;
 
+    /// <summary>
+    /// The options of <see cref="OperateCreditCommand"/>.
+    /// </summary>
     public record Options
     {
         [SimpleOption("Code", Description = LpConstants.CodeDescription, IsRequired = true)]

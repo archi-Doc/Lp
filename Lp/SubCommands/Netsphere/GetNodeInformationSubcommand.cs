@@ -5,6 +5,9 @@ using SimpleCommandLine;
 
 namespace Lp.Subcommands;
 
+/// <summary>
+/// Asks the node in the first argument for its name, and shows it.
+/// </summary>
 [SimpleCommand("get-node-information")]
 public class GetNodeInformationSubcommand : ISimpleCommand
 {

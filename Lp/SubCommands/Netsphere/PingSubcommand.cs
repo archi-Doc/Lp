@@ -6,6 +6,9 @@ using SimpleCommandLine;
 
 namespace Lp.Subcommands;
 
+/// <summary>
+/// Pings a node, and shows the response and the round-trip time.
+/// </summary>
 [SimpleCommand("ping")]
 public class PingSubcommand : ISimpleCommand<PingOptions>
 {
@@ -71,6 +74,9 @@ public class PingSubcommand : ISimpleCommand<PingOptions>
     private ILogger logger;
 }
 
+/// <summary>
+/// The options of <see cref="PingSubcommand"/>.
+/// </summary>
 public record PingOptions
 {
     [SimpleOption("Node", Description = "Node address", IsRequired = true)]

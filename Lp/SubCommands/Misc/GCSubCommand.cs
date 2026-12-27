@@ -4,6 +4,9 @@ using SimpleCommandLine;
 
 namespace Lp.Subcommands;
 
+/// <summary>
+/// Runs a garbage collection.
+/// </summary>
 [SimpleCommand("gc")]
 public class GCSubcommand : ISimpleCommand
 {

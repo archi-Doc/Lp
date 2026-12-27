@@ -16,6 +16,9 @@ public class TemplateSubcommand : ISimpleCommand<TemplateSubcommand.Options>
 {
     public const string Name = "template-subcommand";
 
+    /// <summary>
+    /// The options of <see cref="TemplateSubcommand"/>.
+    /// </summary>
     public record Options
     {
         [SimpleOption("Credit", Description = "Credit", IsRequired = true)]

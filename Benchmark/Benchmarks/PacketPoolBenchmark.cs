@@ -8,6 +8,9 @@ using Lp;
 
 namespace Benchmark;
 
+/// <summary>
+/// A byte array and the part of it that is used. Unlike the owner types of the pools, it cannot return the array itself.
+/// </summary>
 public readonly struct ArrayMemoryPair
 {
     public ArrayMemoryPair(byte[] array, Memory<byte> memory)
@@ -20,6 +23,9 @@ public readonly struct ArrayMemoryPair
     public readonly Memory<byte> Memory;
 }
 
+/// <summary>
+/// Compares ways to get the buffer of a packet: a new array, <see cref="System.Buffers.ArrayPool{T}"/>, <see cref="ConcurrentQueue{T}"/>, <see cref="Lp.FixedArrayPool"/> and <see cref="Arc.Collections.BytePool"/>.
+/// </summary>
 [Config(typeof(BenchmarkConfig))]
 public class PacketPoolBenchmark
 {

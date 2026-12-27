@@ -4,6 +4,9 @@ using SimpleCommandLine;
 
 namespace LpConsole.Example;
 
+/// <summary>
+/// An example of a command that a unit adds to the console. It logs a string of <see cref="ExampleHashed"/>.
+/// </summary>
 [SimpleCommand("example")]
 public class ExampleSubcommand : ISimpleCommand
 {

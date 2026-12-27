@@ -7,6 +7,9 @@ namespace Lp.Subcommands;
 
 public partial class Batch
 {
+    /// <summary>
+    /// Creates a batch. An existing batch is not changed.
+    /// </summary>
     [SimpleCommand("new-batch")]
     public class NewBatch : ISimpleCommand<Options>
     {

@@ -6,6 +6,10 @@ using SimpleCommandLine;
 
 namespace Lp.Subcommands.T3cs;
 
+/// <summary>
+/// Shows the credential state of the first merger of a credit, and checks whether the merger authenticates the owner.<br/>
+/// Only a failure of the authentication is shown.
+/// </summary>
 [SimpleCommand("inspect-owner")]
 public class InspectOwnerSubcommand : ISimpleCommand<InspectOwnerOptions>
 {
@@ -49,6 +53,9 @@ public class InspectOwnerSubcommand : ISimpleCommand<InspectOwnerOptions>
     private readonly LpService lpService;
 }
 
+/// <summary>
+/// The options of <see cref="InspectOwnerSubcommand"/>.
+/// </summary>
 public record InspectOwnerOptions
 {
     [SimpleOption("Source", Description = "Authority@Identifier/Mergers", IsRequired = true)]

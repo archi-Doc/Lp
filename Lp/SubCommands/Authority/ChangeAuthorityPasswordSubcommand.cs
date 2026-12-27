@@ -6,6 +6,9 @@ using SimpleCommandLine;
 
 namespace Lp.Subcommands.AuthorityCommand;
 
+/// <summary>
+/// Changes the password of an authority. The user has to enter the current password first.
+/// </summary>
 [SimpleCommand("change-authority-password")]
 public class ChangeAuthorityPasswordSubcommand : ISimpleCommand<AuthoritySubcommandNameOptions>
 {

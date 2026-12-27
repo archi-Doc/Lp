@@ -4,11 +4,17 @@ using SimpleCommandLine;
 
 namespace Lp.Subcommands;
 
+/// <summary>
+/// Waits for the specified number of seconds. It serves to test how a running command is canceled.
+/// </summary>
 [SimpleCommand(Name)]
 public class FreezeSubcommand : ISimpleCommand<FreezeSubcommand.Options>
 {
     public const string Name = "freeze";
 
+    /// <summary>
+    /// The options of <see cref="FreezeSubcommand"/>.
+    /// </summary>
     public record Options
     {
         [SimpleOption("Duration", Description = "Duration")]

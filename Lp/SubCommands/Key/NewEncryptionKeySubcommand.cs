@@ -5,6 +5,9 @@ using SimpleCommandLine;
 
 namespace Lp.Subcommands.KeyCommand;
 
+/// <summary>
+/// Creates an encryption key from a seed phrase, or from a new one if none is specified, and shows it. The key is not stored.
+/// </summary>
 [SimpleCommand("new-encryption-key")]
 public class NewEncryptionKeySubcommand : ISimpleCommand<Subcommand.NewKeyOptions>
 {

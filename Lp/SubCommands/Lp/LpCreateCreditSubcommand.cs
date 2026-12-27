@@ -6,6 +6,10 @@ using SimpleCommandLine;
 
 namespace Lp.Subcommands;
 
+/// <summary>
+/// Signs, with the Lp key, the <see cref="EvolProof"/> for the first value of a new credit, and authenticates with a merger of the credit.<br/>
+/// The command is unfinished: the proof is not sent to the merger.
+/// </summary>
 [SimpleCommand("lp-create-credit", Alias = "lpcc")]
 public class LpCreateCreditSubcommand : ISimpleCommand<LpCreateCreditOptions>
 {// lpcc A#Point@Identifier/Mergers: LpPublicKey#0@LpIdentifier/LpPublicKey -> A#InitialPoint@Identifier/Mergers
@@ -65,6 +69,9 @@ public class LpCreateCreditSubcommand : ISimpleCommand<LpCreateCreditOptions>
     private readonly LpService lpService;
 }
 
+/// <summary>
+/// The options of <see cref="LpCreateCreditSubcommand"/>.
+/// </summary>
 public record LpCreateCreditOptions
 {
     [SimpleOption("Source", Description = "Authority@Identifier/Mergers", IsRequired = true)]

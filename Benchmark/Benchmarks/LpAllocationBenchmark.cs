@@ -11,6 +11,9 @@ using LpCredit = Lp.T3cs.Credit;
 
 namespace Benchmark;
 
+/// <summary>
+/// Measures the time and the allocations of small operations of Lp, such as parsing, formatting and listing names.
+/// </summary>
 [MemoryDiagnoser]
 public class LpAllocationBenchmark
 {

@@ -7,6 +7,9 @@ namespace Lp.Subcommands;
 
 public partial class Batch
 {
+    /// <summary>
+    /// Enters the command lines of a batch into the console, as if the user had typed them. They are executed after this command has ended.
+    /// </summary>
     [SimpleCommand("execute-batch")]
     public class ExecuteBatch : ISimpleCommand<ExecuteOptions>
     {

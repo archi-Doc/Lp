@@ -6,6 +6,9 @@ using Netsphere.Crypto;
 
 namespace Benchmark;
 
+/// <summary>
+/// Compares ways to find a <see cref="SignaturePublicKey"/> in a short array: <c>IndexOf</c>, and comparisons that pass the key by value or by reference.
+/// </summary>
 [Config(typeof(BenchmarkConfig))]
 public class SignaturePublicKeyBenchmark
 {

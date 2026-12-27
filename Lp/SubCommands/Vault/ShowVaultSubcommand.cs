@@ -8,6 +8,9 @@ using SimpleCommandLine;
 
 namespace Lp.Subcommands.VaultCommand;
 
+/// <summary>
+/// Shows a text or a key of the vault, including the private key. Other items, such as authorities, are not shown.
+/// </summary>
 [SimpleCommand("show-vault")]
 public class ShowVaultSubcommand : ISimpleCommand<SimpleVaultOptions>
 {

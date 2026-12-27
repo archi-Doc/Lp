@@ -4,6 +4,10 @@ using SimpleCommandLine;
 
 namespace Lp.Subcommands;
 
+/// <summary>
+/// Logs the version of the operating system and the current time.<br/>
+/// <see cref="Lp.LpUnit"/> does not register this command (<c>lp</c>), so the user cannot execute it.
+/// </summary>
 [SimpleCommand("lp")]
 public class InfoSubcommandLp : ISimpleCommand<DumpSubcommandInfoOptions>
 {
@@ -27,6 +31,9 @@ public class InfoSubcommandLp : ISimpleCommand<DumpSubcommandInfoOptions>
     public LpUnit LpUnit { get; set; }
 }
 
+/// <summary>
+/// The options of <see cref="InfoSubcommandLp"/>.
+/// </summary>
 public record DumpSubcommandInfoOptions
 {
     [SimpleOption("Count", Description = "Count")]

@@ -6,6 +6,9 @@ using BenchmarkDotNet.Attributes;
 
 namespace Benchmark;
 
+/// <summary>
+/// Compares three designs of a 32-byte identifier: <see cref="Identifier_ClassULong"/>, <see cref="Identifier_ClassByte"/> and <see cref="Identifier_StructByte"/>.
+/// </summary>
 [Config(typeof(BenchmarkConfig))]
 public class IdentifierBenchmark
 {

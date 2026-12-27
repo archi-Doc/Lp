@@ -2,6 +2,9 @@
 
 namespace Benchmark.Design;
 
+/// <summary>
+/// A 32-byte identifier as a class that holds four <see cref="ulong"/> values.
+/// </summary>
 public class Identifier_ClassULong
 {
     public Identifier_ClassULong()
@@ -46,6 +49,9 @@ public class Identifier_ClassULong
     public ulong Id3 { get; set; }
 }
 
+/// <summary>
+/// A 32-byte identifier as a class that holds a byte array. The array is not copied.
+/// </summary>
 public class Identifier_ClassByte
 {
     public Identifier_ClassByte()
@@ -67,6 +73,9 @@ public class Identifier_ClassByte
     public byte[] Identifier { get; set; }
 }
 
+/// <summary>
+/// A 32-byte identifier as a struct that holds a byte array. The array is not copied.
+/// </summary>
 public struct Identifier_StructByte
 {
     public Identifier_StructByte()

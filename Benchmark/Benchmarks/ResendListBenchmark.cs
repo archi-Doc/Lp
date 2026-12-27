@@ -5,9 +5,15 @@ using BenchmarkDotNet.Attributes;
 
 namespace Benchmark;
 
+/// <summary>
+/// Compares collections that could hold the packets to be resent: <see cref="Queue{T}"/>, <see cref="List{T}"/> and <see cref="OrderedMap{TKey, TValue}"/>.
+/// </summary>
 [Config(typeof(BenchmarkConfig))]
 public class ResendListBenchmark
 {
+    /// <summary>
+    /// An element of the collections, in place of a packet.
+    /// </summary>
     public record Item(int Id);
 
     public const int N = 1_000;

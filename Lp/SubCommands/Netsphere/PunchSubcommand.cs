@@ -8,6 +8,10 @@ using SimpleCommandLine;
 
 namespace Lp.Subcommands;
 
+/// <summary>
+/// Asks a node to send a packet to the address of this node, and shows whether it arrived. It serves to test NAT traversal.<br/>
+/// If a relay is specified, the node passes the request on to it, and the relay sends the packet.
+/// </summary>
 [SimpleCommand("punch")]
 public class PunchSubcommand : ISimpleCommand<PunchOptions>
 {
@@ -71,6 +75,9 @@ public class PunchSubcommand : ISimpleCommand<PunchOptions>
     private readonly ILogger logger;
 }
 
+/// <summary>
+/// The options of <see cref="PunchSubcommand"/>.
+/// </summary>
 public record PunchOptions
 {
     [SimpleOption("Destination", Description = "Destination node", IsRequired = true)]

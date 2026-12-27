@@ -9,6 +9,9 @@ using Tinyhand.IO;
 
 namespace Benchmark;
 
+/// <summary>
+/// A value with three ways to calculate its checksum: from the serialized form, directly from the memory, and from a copy of the fields.
+/// </summary>
 [TinyhandObject]
 public readonly partial struct ChecksumStruct
 {
@@ -68,6 +71,9 @@ public readonly partial struct ChecksumStruct
     }
 }
 
+/// <summary>
+/// Compares the three ways in which <see cref="ChecksumStruct"/> calculates its checksum.
+/// </summary>
 [Config(typeof(BenchmarkConfig))]
 public class ChecksumBenchmark
 {

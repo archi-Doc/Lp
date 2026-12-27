@@ -6,6 +6,9 @@ using SimpleCommandLine;
 
 namespace Lp.Subcommands.Credential;
 
+/// <summary>
+/// Shows the credential evidences that this node holds in <see cref="Credentials.Nodes"/>.
+/// </summary>
 [SimpleCommand("show-credentials")]
 public class ShowCredentialsCommand : ISimpleCommand
 {

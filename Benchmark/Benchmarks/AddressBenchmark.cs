@@ -7,6 +7,9 @@ using ValueLink;
 
 namespace Benchmark;
 
+/// <summary>
+/// An entry of the endpoint cache in <see cref="AddressBenchmark"/>. The collection of these entries has a lock.
+/// </summary>
 [ValueLinkObject(Isolation = IsolationLevel.Serializable)]
 public partial class NetAddressToEndPoint
 {
@@ -24,6 +27,9 @@ public partial class NetAddressToEndPoint
     public EndPoint? EndPoint { get; }
 }
 
+/// <summary>
+/// An entry of the endpoint cache in <see cref="AddressBenchmark"/>. The collection of these entries has no lock, and it also keeps the order in which they were added.
+/// </summary>
 [ValueLinkObject]
 public partial class NetAddressToEndPoint2
 {
@@ -42,6 +48,9 @@ public partial class NetAddressToEndPoint2
     public EndPoint? EndPoint { get; }
 }
 
+/// <summary>
+/// Compares the conversion of a <see cref="Netsphere.NetAddress"/> to an <see cref="EndPoint"/> with a cache of the endpoints.
+/// </summary>
 [Config(typeof(BenchmarkConfig))]
 public class AddressBenchmark
 {

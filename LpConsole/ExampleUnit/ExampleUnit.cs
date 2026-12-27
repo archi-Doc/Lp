@@ -4,6 +4,9 @@ using Tinyhand;
 
 namespace LpConsole.Example;
 
+/// <summary>
+/// An example of a unit that extends Lp with a command, strings, and work at the start and the end of the program.
+/// </summary>
 public class ExampleUnit : UnitBase, IUnitPreparable, IUnitExecutable
 {
     public static void SampleCode()
@@ -20,6 +23,9 @@ public class ExampleUnit : UnitBase, IUnitPreparable, IUnitExecutable
         context.AddSubcommand(typeof(ExampleSubcommand));
     }
 
+    /// <summary>
+    /// Builds <see cref="ExampleUnit"/> as a program of its own. It can also be added to the builder of another unit instead of calling <see cref="ExampleUnit.Configure(IUnitConfigurationContext)"/>.
+    /// </summary>
     public class Builder : UnitBuilder<Product>
     {// Builder class for customizing dependencies.
         public Builder()
@@ -29,8 +35,12 @@ public class ExampleUnit : UnitBase, IUnitPreparable, IUnitExecutable
         }
     }
 
+    /// <summary>
+    /// The product of <see cref="Builder"/>. A real unit adds its own behavior here.
+    /// </summary>
     public class Product : UnitProduct
     {// Unit class for customizing behaviors.
+        /** <summary>An example of a parameter object. It is not used.</summary> */
         public record Param();
 
         public Product(UnitContext context)

@@ -5,6 +5,9 @@ using BenchmarkDotNet.Attributes;
 
 namespace Benchmark;
 
+/// <summary>
+/// Compares two ways to hold service instances by the identifier of the service: an array, whose indices are in a table that is created once, and a new table.
+/// </summary>
 [Config(typeof(BenchmarkConfig))]
 public class ServiceIdBenchmark
 {

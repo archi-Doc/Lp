@@ -2,6 +2,9 @@
 
 namespace Lp.Subcommands.Relay;
 
+/// <summary>
+/// Registers the commands that add and show relays.
+/// </summary>
 public static class Subcommand
 {
     public static void Configure(IUnitConfigurationContext context)

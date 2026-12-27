@@ -5,6 +5,9 @@ using SimpleCommandLine;
 
 namespace Lp.Subcommands.Relay;
 
+/// <summary>
+/// Shows the relay circuits that this node uses, and the relay exchanges that it provides for other nodes.
+/// </summary>
 [SimpleCommand("show-relay-circuit", Description = "Display relay information")]
 public class ShowRelayCircuitSubcommand : ISimpleCommand
 {

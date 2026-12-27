@@ -5,6 +5,10 @@ using SimpleCommandLine;
 
 namespace Lp.Subcommands.AuthorityCommand;
 
+/// <summary>
+/// Creates an authority from a seed phrase, or from a random seed if none is specified, and stores it in the vault.<br/>
+/// Without a passphrase, the authority is available to anyone who can open the vault.
+/// </summary>
 [SimpleCommand("new-authority")]
 public class NewAuthoritySubcommand : ISimpleCommand<AuthoritySubcommandNewOptions>
 {
@@ -58,6 +62,9 @@ public class NewAuthoritySubcommand : ISimpleCommand<AuthoritySubcommandNewOptio
     private readonly VaultControl vaultControl;
 }
 
+/// <summary>
+/// The options of <see cref="NewAuthoritySubcommand"/>.
+/// </summary>
 public record AuthoritySubcommandNewOptions
 {
     [SimpleOption("Name", Description = "Key name", IsRequired = true)]

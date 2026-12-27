@@ -4,16 +4,26 @@ using SimpleCommandLine;
 
 namespace Lp.Subcommands;
 
+/// <summary>
+/// Contains the commands that manage batches, and what they share.<br/>
+/// A batch is a named list of command lines. It is stored in the vault, because it can contain secrets.
+/// </summary>
 public partial class Batch
 {
     public const string Prefix = "Batch\\";
 
+    /// <summary>
+    /// The options of <see cref="ExecuteBatch"/>, <see cref="ShowBatch"/> and <see cref="RemoveBatch"/>.
+    /// </summary>
     public record ExecuteOptions
     {
         [SimpleOption("Name", Description = "Batch name", IsRequired = true)]
         public string Name { get; init; } = string.Empty;
     }
 
+    /// <summary>
+    /// The options of <see cref="NewBatch"/> and <see cref="ChangeBatch"/>.
+    /// </summary>
     public record Options
     {
         [SimpleOption("Name", Description = "Batch name", IsRequired = true)]

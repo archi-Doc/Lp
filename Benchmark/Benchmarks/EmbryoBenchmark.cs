@@ -11,6 +11,9 @@ using BenchmarkDotNet.Attributes;
 
 namespace Benchmark;
 
+/// <summary>
+/// A 64-byte embryo as a struct, so that it does not need an object of its own.
+/// </summary>
 public readonly struct StructEmbryo
 {
     private readonly ulong x0;
@@ -27,6 +30,9 @@ public readonly struct StructEmbryo
         => MemoryMarshal.AsBytes(MemoryMarshal.CreateSpan(ref Unsafe.AsRef(in this), 1));
 }
 
+/// <summary>
+/// Holds an embryo as a <see cref="StructEmbryo"/>. The embryo is a 64-byte hash, and its second half is the <see cref="Key"/>.
+/// </summary>
 public class StructEmbryoClass
 {
     public StructEmbryoClass()
@@ -43,6 +49,9 @@ public class StructEmbryoClass
     private readonly StructEmbryo embryo;
 }
 
+/// <summary>
+/// Holds the same embryo as <see cref="StructEmbryoClass"/>, but as a byte array.
+/// </summary>
 public class ByteArrayEmbryoClass
 {
     public ByteArrayEmbryoClass()
@@ -59,6 +68,9 @@ public class ByteArrayEmbryoClass
     private readonly byte[] embryo = new byte[64];
 }
 
+/// <summary>
+/// Compares an embryo that is held as a struct (<see cref="StructEmbryoClass"/>) or as a byte array (<see cref="ByteArrayEmbryoClass"/>).
+/// </summary>
 [Config(typeof(BenchmarkConfig))]
 public class EmbryoBenchmark
 {

@@ -6,6 +6,9 @@ namespace Benchmark;
 
 #pragma warning disable SA1401 // Fields should be private
 
+/// <summary>
+/// Compares <see cref="double"/>, <see cref="decimal"/> and <see cref="long"/> in calculations and in serialization.
+/// </summary>
 [Config(typeof(BenchmarkConfig))]
 public class DoubleDecimalBenchmark
 {

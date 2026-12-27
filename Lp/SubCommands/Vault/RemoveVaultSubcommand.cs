@@ -5,6 +5,9 @@ using SimpleCommandLine;
 
 namespace Lp.Subcommands.VaultCommand;
 
+/// <summary>
+/// Removes an item from the vault after a confirmation.
+/// </summary>
 [SimpleCommand("remove-vault")]
 public class RemoveVaultSubcommand : ISimpleCommand<SimpleVaultOptions>
 {

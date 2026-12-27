@@ -7,6 +7,9 @@ namespace Lp.Subcommands;
 
 public partial class Batch
 {
+    /// <summary>
+    /// Removes a batch without a confirmation.
+    /// </summary>
     [SimpleCommand("remove-batch")]
     public class RemoveBatch : ISimpleCommand<ExecuteOptions>
     {

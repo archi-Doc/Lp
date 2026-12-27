@@ -6,14 +6,14 @@ using System.Runtime.CompilerServices;
 namespace Lp;
 
 /// <summary>
-/// A fast and thread-safe pool of fixed-length (1 kbytes or more) byte arrays (uses <see cref="ConcurrentQueue{T}"/>).<br/>
+/// A fast and thread-safe pool of fixed-length (1 kbytes or more) byte arrays (uses <see cref="ConcurrentQueue{T}"/>).
 /// </summary>
 public class FixedArrayPoolObsolete
 {
     /// <summary>
-    /// Initializes a new instance of the <see cref="FixedArrayPoolObsolete"/> class.<br/>
+    /// Initializes a new instance of the <see cref="FixedArrayPoolObsolete"/> class.
     /// </summary>
-    /// <param name="arrayLength">The length of fixed-length byte array.</param>
+    /// <param name="arrayLength">The length of the byte arrays.</param>
     /// <param name="maxPool">The maximum number of pooled arrays (0 for unlimited).</param>
     public FixedArrayPoolObsolete(int arrayLength, int maxPool = 0)
     {
@@ -22,9 +22,9 @@ public class FixedArrayPoolObsolete
     }
 
     /// <summary>
-    /// Gets a fixed-length byte array from the pool or create a new byte array if not available.<br/>
+    /// Gets a byte array from the pool, or creates a new one if none is available.
     /// </summary>
-    /// <returns>A fixed-length byte array.</returns>
+    /// <returns>A byte array of the length <see cref="ArrayLength"/>, which is not cleared.</returns>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     public byte[] Rent()
     {
@@ -39,9 +39,10 @@ public class FixedArrayPoolObsolete
 
     /// <summary>
     /// Returns a byte array to the pool.<br/>
-    /// Failure to return a rented array is not a fatal error (eventually be garbage-collected).
+    /// Failure to return a rented array is not a fatal error (it is eventually garbage-collected).
     /// </summary>
-    /// <param name="array">A buffer to return to the pool.</param>
+    /// <param name="array">The byte array to return. It is dropped if the pool is full.</param>
+    /// <exception cref="InvalidDataException">The length of the array is not <see cref="ArrayLength"/>.</exception>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     public void Return(byte[] array)
     {

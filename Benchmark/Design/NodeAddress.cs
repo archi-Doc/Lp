@@ -10,7 +10,7 @@ using Tinyhand;
 namespace Netsphere;
 
 /// <summary>
-/// Represents a basic node information (Address, Port, RelayId, Type).
+/// The address, port and relay ID of a node. <see cref="IPAddress.None"/> means that there is no address.
 /// </summary>
 [TinyhandObject]
 public partial class NodeAddress : IEquatable<NodeAddress>

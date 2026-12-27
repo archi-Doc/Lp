@@ -7,6 +7,9 @@ namespace Lp.Subcommands;
 
 public partial class Batch
 {
+    /// <summary>
+    /// Replaces the command lines of a batch, or creates the batch if it does not exist.
+    /// </summary>
     [SimpleCommand("change-batch")]
     public class ChangeBatch : ISimpleCommand<Options>
     {

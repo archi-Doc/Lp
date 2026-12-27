@@ -8,6 +8,10 @@ using SimpleCommandLine;
 
 namespace Lp.Subcommands;
 
+/// <summary>
+/// Asks the runner of a container (Netsphere.Runner) to restart it.<br/>
+/// If the port of the container is specified, the command then pings the container, up to five times, until it answers.
+/// </summary>
 [SimpleCommand("restart-remote-container")]
 public class RestartRemoteContainerSubcommand : ISimpleCommand<RestartRemoteContainerOptions>
 {
@@ -163,6 +167,9 @@ public class RestartRemoteContainerSubcommand : ISimpleCommand<RestartRemoteCont
     private NetAddress containerAddress;
 }
 
+/// <summary>
+/// The options of <see cref="RestartRemoteContainerSubcommand"/>.
+/// </summary>
 public record RestartRemoteContainerOptions
 {
     [SimpleOption("RunnerNode", Description = "Runner node", IsRequired = true)]

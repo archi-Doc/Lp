@@ -5,6 +5,9 @@ using Tinyhand;
 
 namespace Benchmark;
 
+/// <summary>
+/// A 32-byte key as a struct.
+/// </summary>
 [TinyhandObject]
 public readonly partial struct StructKey32
 {
@@ -32,6 +35,9 @@ public readonly partial struct StructKey32
         => this.x1 + this.x2 + this.x3 + this.x4;
 }
 
+/// <summary>
+/// A 32-byte key as a class.
+/// </summary>
 [TinyhandObject]
 public partial class ClassKey32
 {
@@ -63,6 +69,9 @@ public partial class ClassKey32
         => this.x1 + this.x2 + this.x3 + this.x4;
 }
 
+/// <summary>
+/// A model of a proof whose key is a <see cref="StructKey32"/>.
+/// </summary>
 [TinyhandObject]
 public partial class ProofStruct
 {
@@ -83,6 +92,9 @@ public partial class ProofStruct
     }
 }
 
+/// <summary>
+/// A model of a proof whose key is a <see cref="ClassKey32"/>.
+/// </summary>
 [TinyhandObject]
 public partial class ProofClass
 {
@@ -103,6 +115,9 @@ public partial class ProofClass
     }
 }
 
+/// <summary>
+/// A model of a linkage that contains a <see cref="ProofStruct"/>.
+/// </summary>
 [TinyhandObject]
 public partial class LinkageStruct
 {
@@ -123,6 +138,9 @@ public partial class LinkageStruct
     }
 }
 
+/// <summary>
+/// A model of a linkage that contains a <see cref="ProofClass"/>.
+/// </summary>
 [TinyhandObject]
 public partial class LinkageClass
 {
@@ -143,6 +161,9 @@ public partial class LinkageClass
     }
 }
 
+/// <summary>
+/// Compares the serialization of objects whose key is a struct (<see cref="StructKey32"/>) or a class (<see cref="ClassKey32"/>).
+/// </summary>
 [Config(typeof(BenchmarkConfig))]
 public class KeyBenchmark
 {

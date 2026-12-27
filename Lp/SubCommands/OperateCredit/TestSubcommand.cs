@@ -4,6 +4,9 @@ using SimpleCommandLine;
 
 namespace Lp.Subcommands.OperateCredit;
 
+/// <summary>
+/// Tests the output to the log and, three seconds later, to the user interface in the nested console of <see cref="OperateCreditCommand"/>.
+/// </summary>
 [SimpleCommand("test")]
 public class TestSubcommand : ISimpleCommand
 {

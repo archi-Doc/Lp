@@ -12,6 +12,9 @@ using BenchmarkDotNet.Running;
 
 namespace Benchmark;
 
+/// <summary>
+/// Runs the benchmarks that the command line selects, or asks which ones to run if there are no arguments.
+/// </summary>
 public class Program
 {
     public static void Main(string[] args)
@@ -101,6 +104,9 @@ public class Program
     }
 }
 
+/// <summary>
+/// The configuration of most benchmarks: a medium job, the measurement of allocations, and a report in the Markdown of GitHub.
+/// </summary>
 public class BenchmarkConfig : BenchmarkDotNet.Configs.ManualConfig
 {
     public BenchmarkConfig()

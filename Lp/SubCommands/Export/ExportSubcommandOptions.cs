@@ -5,6 +5,10 @@ using SimpleCommandLine;
 
 namespace Lp.Subcommands;
 
+/// <summary>
+/// Implements <c>export options</c>: writes the current options to a file that can be loaded with the option <c>LoadOptions</c>.<br/>
+/// The file contains the passwords and private keys among the options as plain text.
+/// </summary>
 [SimpleCommand("options")]
 public class ExportSubcommandOptions : ISimpleCommand<ExportSubcommandOptionsOptions>
 {
@@ -45,6 +49,9 @@ public class ExportSubcommandOptions : ISimpleCommand<ExportSubcommandOptionsOpt
     private IUserInterfaceService userInterfaceService;
 }
 
+/// <summary>
+/// The options of <see cref="ExportSubcommandOptions"/>.
+/// </summary>
 public record ExportSubcommandOptionsOptions
 {
     [SimpleOption("Output", Description = "Output path")]

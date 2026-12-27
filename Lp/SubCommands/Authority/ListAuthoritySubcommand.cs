@@ -5,6 +5,9 @@ using SimpleCommandLine;
 
 namespace Lp.Subcommands.AuthorityCommand;
 
+/// <summary>
+/// Shows the names of all authorities in the vault.
+/// </summary>
 [SimpleCommand("list-authority")]
 public class ListAuthoritySubcommand : ISimpleCommand
 {

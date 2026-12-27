@@ -13,6 +13,9 @@ using Lp.Services;
 
 namespace Playground;
 
+/// <summary>
+/// Creates and locks credits, and calls <see cref="ITestService"/> through a direct connection of this node to itself.
+/// </summary>
 [SimpleCommand("basic", IsDefault = true)]
 public class BasicCommand : ISimpleCommand
 {

@@ -8,6 +8,10 @@ using SimpleCommandLine;
 
 namespace Lp.Subcommands.Relay;
 
+/// <summary>
+/// Adds a relay to the outgoing circuit of this node, or to the incoming circuit with the option <c>Incoming</c>.<br/>
+/// The relay node accepts only the key that belongs to its <see cref="Lp.Data.LpOptions.CertificateRelayPublicKey"/>.
+/// </summary>
 [SimpleCommand("add-certificate-relay")]
 public class AddCertificateRelaySubcommand : ISimpleCommand<AddCertificateRelayOptions>
 {
@@ -103,6 +107,9 @@ public class AddCertificateRelaySubcommand : ISimpleCommand<AddCertificateRelayO
     private readonly LpService lpService;
 }
 
+/// <summary>
+/// The options of <see cref="AddCertificateRelaySubcommand"/>.
+/// </summary>
 public record AddCertificateRelayOptions
 {
     [SimpleOption("Code", IsRequired = true, Description = "Code")]

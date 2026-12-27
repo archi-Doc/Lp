@@ -9,9 +9,16 @@ using SimplePrompt;
 
 namespace Lp.Subcommands;
 
+/// <summary>
+/// Opens a console of another node, in which the user can execute the commands of <see cref="LpUnit.RemoteSubcommands"/> on that node.<br/>
+/// The node accepts only the key that belongs to its <see cref="LpBase.RemotePublicKey"/>.
+/// </summary>
 [SimpleCommand("remote")]
 public class RemoteSubcommand : ISimpleCommand<RemoteSubcommand.Options>
 {
+    /// <summary>
+    /// The options of <see cref="RemoteSubcommand"/>.
+    /// </summary>
     public record Options
     {
         [SimpleOption("Node", Description = "Node information", IsRequired = true)]

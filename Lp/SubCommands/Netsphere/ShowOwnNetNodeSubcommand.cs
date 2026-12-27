@@ -5,6 +5,9 @@ using SimpleCommandLine;
 
 namespace Lp.Subcommands;
 
+/// <summary>
+/// Shows the address, public key and reachability (<see cref="NodeType"/>) of this node.
+/// </summary>
 [SimpleCommand("show-own-netnode")]
 public class ShowOwnNetNodeSubcommand : ISimpleCommand
 {// Control -> context.AddSubcommand(typeof(Lp.Subcommands.ShowOwnNodeSubcommand));

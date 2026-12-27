@@ -5,6 +5,9 @@ using SimpleCommandLine;
 
 namespace Lp.Subcommands.VaultCommand;
 
+/// <summary>
+/// Changes the password of the vault. The user has to enter the current password first.
+/// </summary>
 [SimpleCommand("change-vault-password")]
 public class ChangeVaultPasswordSubcommand : ISimpleCommand
 {
