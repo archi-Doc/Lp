@@ -5,6 +5,7 @@ using Lp;
 using Lp.Services;
 using Lp.Subcommands;
 using Lp.Subcommands.T3cs;
+using Lp.T3cs;
 using Microsoft.Extensions.DependencyInjection;
 using Netsphere;
 using Netsphere.Crypto;
@@ -75,5 +76,47 @@ public class SubcommandFailureTest : IClassFixture<LpFixture>
         var command = ActivatorUtilities.CreateInstance<SignEvolProofSubcommand>(this.fixture.ServiceProvider, ui);
         await command.Execute(new() { KeyCode = SeedKey.NewSignature().UnsafeToString(), Proof = "invalid", }, [], TestContext.Current.CancellationToken);
         Assert.Equal(HashedString.Get(Hashed.Subcommands.InvalidEvolProof), Assert.Single(ui.Lines));
+    }
+
+    [Theory]
+    [InlineData("{}")]
+    [InlineData("{SourceValue=null}")]
+    [InlineData("{ValiditySeconds=60, SourceValue=null}")]
+    public async Task AnIncompleteEvolProofIsReported(string text)
+        => Assert.Equal(HashedString.Get(Hashed.Subcommands.InvalidEvolProof), Assert.Single(await this.SignEvolProof(SeedKey.NewSignature(), text)));
+
+    [Fact]
+    public async Task AnEvolProofIsSignedOnlyByItsOwnerAndWithAValidDestination()
+    {
+        var owner = SeedKey.NewSignature();
+        var publicKey = owner.GetSignaturePublicKey();
+        var credit = new Credit(default, [publicKey]);
+        var source = new Value(publicKey, 1, credit);
+        var error = HashedString.Get(Hashed.Subcommands.InvalidEvolProof);
+
+        var proof = new EvolProof(default, source, new Value(publicKey, 2, credit), default);
+        var text = StringHelper.SerializeToString(proof); // Not signed
+        Assert.Equal(error, Assert.Single(await this.SignEvolProof(SeedKey.NewSignature(), text)));
+        for (var i = 0; i < 2; i++)
+        {// The command accepts its own output.
+            text = (await this.SignEvolProof(owner, text)).Last();
+            var signed = StringHelper.DeserializeFromString<EvolProof>(text);
+            Assert.NotNull(signed);
+            Assert.True(signed.ValidateAndVerify());
+            Assert.True(signed.ContentEquals(proof));
+        }
+
+        proof = new EvolProof(default, source, new Value(publicKey, -1, credit), default);
+        Assert.Equal(error, Assert.Single(await this.SignEvolProof(owner, StringHelper.SerializeToString(proof))));
+        proof = new EvolProof(default, source, default!, default);
+        Assert.Equal(error, Assert.Single(await this.SignEvolProof(owner, StringHelper.SerializeToString(proof))));
+    }
+
+    private async Task<IEnumerable<string>> SignEvolProof(SeedKey seedKey, string text)
+    {
+        var ui = new ScriptedUserInterfaceService();
+        var command = ActivatorUtilities.CreateInstance<SignEvolProofSubcommand>(this.fixture.ServiceProvider, ui);
+        await command.Execute(new() { KeyCode = seedKey.UnsafeToString(), Proof = text, }, [], TestContext.Current.CancellationToken);
+        return ui.Lines;
     }
 }

@@ -61,8 +61,8 @@ public partial class EvolProof : ContractableProof
 
     public override bool PrepareForSigning(ref SignaturePublicKey publicKey, int validitySeconds)
     {
-        if (!this.SourceValue.Owner.Equals(ref publicKey))
-        {
+        if (this.SourceValue is null || !this.SourceValue.Owner.Equals(ref publicKey))
+        {// sign-evolproof signs a parsed proof before it is validated.
             return false;
         }
 
