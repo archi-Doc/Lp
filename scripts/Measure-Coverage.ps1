@@ -1,3 +1,4 @@
+#Requires -Version 7
 param(
     [string]$Configuration = 'Release',
     [string]$CoverageTool
@@ -6,9 +7,10 @@ param(
 $ErrorActionPreference = 'Stop'
 $projectRoot = Split-Path $PSScriptRoot -Parent
 if (-not $CoverageTool) {
-    $packageRoot = Join-Path $env:USERPROFILE '.nuget/packages/dotnet-coverage'
-    $CoverageTool = Get-ChildItem -LiteralPath $packageRoot -Recurse -Filter dotnet-coverage.dll |
-        Sort-Object FullName -Descending | Select-Object -First 1 -ExpandProperty FullName
+    $packages = if ($env:NUGET_PACKAGES) { $env:NUGET_PACKAGES } else { Join-Path $HOME '.nuget/packages' }
+    $CoverageTool = Get-ChildItem -LiteralPath (Join-Path $packages 'dotnet-coverage') -Directory -ErrorAction Ignore |
+        Sort-Object { [semver]$_.Name } -Descending | # As text, 18.9.0 would be newer than 18.12.0.
+        Get-ChildItem -Recurse -Filter dotnet-coverage.dll | Select-Object -First 1 -ExpandProperty FullName
 }
 if (-not $CoverageTool) {
     throw 'Supply -CoverageTool with the path to dotnet-coverage.dll.'
@@ -16,7 +18,7 @@ if (-not $CoverageTool) {
 
 Push-Location $projectRoot
 try {
-    dotnet build xUnitTest/xUnitTest.csproj -c $Configuration --no-restore --verbosity minimal
+    dotnet build xUnitTest/xUnitTest.csproj -c $Configuration --verbosity minimal
     if ($LASTEXITCODE -ne 0) { throw 'Test build failed.' }
 
     $output = Join-Path $projectRoot 'artifacts/coverage.cobertura.xml'

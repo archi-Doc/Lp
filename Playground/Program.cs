@@ -90,7 +90,6 @@ public class Program
         var unit = builder.Build();
         root = unit.Context.ExecutionRoot;
         var options = unit.Context.ServiceProvider.GetRequiredService<NetOptions>();
-        await Console.Out.WriteLineAsync($"Port: {options.Port.ToString()}");
 
         var netBase = unit.Context.ServiceProvider.GetRequiredService<NetBase>();
         if (BaseHelper.TryParseFromEnvironmentVariable<SeedKey>("nodesecretkey", out var seedKey))
@@ -99,6 +98,7 @@ public class Program
         }
 
         await unit.Run(options, true);
+        await Console.Out.WriteLineAsync($"Port: {options.Port.ToString()}"); // The port is assigned while the unit starts.
 
         var parserOptions = SimpleParserOptions.Standard with
         {
@@ -107,7 +107,14 @@ public class Program
             RejectUnknownOptionNames = false,
         };
 
-        await SimpleParser.ParseAndExecute(unit.Context.CommandTypes, SimpleParserHelper.GetCommandLineArguments(), parserOptions); // Main process
+        try
+        {
+            // Some network calls accept no token and might never complete after the termination, so the wait itself is also canceled.
+            await SimpleParser.ParseAndExecute(unit.Context.CommandTypes, SimpleParserHelper.GetCommandLineArguments(), parserOptions, root.CancellationToken).WaitAsync(root.CancellationToken); // Main process
+        }
+        catch (OperationCanceledException) when (root.IsTerminated)
+        {// Ctrl+C
+        }
 
         await unit.Terminate();
 

@@ -1,6 +1,5 @@
 ﻿// Copyright (c) All contributors. All rights reserved. Licensed under the MIT license.
 
-using System.Diagnostics;
 using Arc.Crypto;
 using System.Threading;
 using Arc.Unit;
@@ -16,8 +15,6 @@ namespace Playground;
 [SimpleCommand("relay")]
 public class RelayCommand : ISimpleCommand
 {
-    public static bool BreakpointFlag { get; set; } = false;
-
     public RelayCommand(ILogger<RelayCommand> logger, NetUnit netUnit, IRelayControl relayControl)
     {
         this.logger = logger;
@@ -27,12 +24,9 @@ public class RelayCommand : ISimpleCommand
 
     public async Task Execute(string[] args, CancellationToken cancellationToken)
     {
-        this.netUnit.Responders.Register(Netsphere.Responder.MemoryResponder.Instance);
-        this.netUnit.Responders.Register(Netsphere.Responder.TestBlockResponder.Instance);
-
-        var sw = Stopwatch.StartNew();
         var netTerminal = this.netUnit.NetTerminal;
-        var packetTerminal = netTerminal.PacketTerminal;
+
+        netTerminal.Services.EnableNetService<ITestService>(); // Applies to connections that are established after this.
 
         var seedKey = SeedKey.NewSignature();
         if (this.relayControl is CertificateRelayControl rc)
@@ -63,8 +57,8 @@ public class RelayCommand : ISimpleCommand
                 return;
             }
             else if (r.Value.Result != RelayResult.Success)
-            {
-                Console.WriteLine(r.Result.ToString());
+            {// r.Result is Success here, so show the relay result.
+                Console.WriteLine(r.Value.Result.ToString());
                 return;
             }
 
@@ -91,8 +85,8 @@ public class RelayCommand : ISimpleCommand
                 return;
             }
             else if (r.Value.Result != RelayResult.Success)
-            {
-                Console.WriteLine(r.Result.ToString());
+            {// r.Result is Success here, so show the relay result.
+                Console.WriteLine(r.Value.Result.ToString());
                 return;
             }
 
@@ -103,11 +97,10 @@ public class RelayCommand : ISimpleCommand
             Console.WriteLine();
 
             var service2 = relayConnection.GetService<ITestService>();
-            var rr2 = await service2.DoubleString("Hello2");
+            var rr2 = await service2.DoubleString("Hello2", cancellationToken);
             Console.WriteLine($"{rr2}");
         }
 
-        BreakpointFlag = true;
         Console.WriteLine(await netTerminal.OutgoingCircuit.UnsafeDetailedToString());
 
         using (var clientConnection = await netTerminal.Connect(netNode, Connection.ConnectMode.NoReuse, 2))
@@ -125,7 +118,7 @@ public class RelayCommand : ISimpleCommand
                 this.logger.GetWriter()?.Write("Pingpong");
                 var bin = new byte[5000];
                 bin.AsSpan().Fill(0x12);
-                var result = await service.Pingpong(bin);
+                var result = await service.Pingpong(bin, cancellationToken);
                 // await Task.Delay(100);
                 this.logger.GetWriter()?.Write((result is not null).ToString());
                 if (result is not null &&

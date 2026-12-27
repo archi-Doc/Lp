@@ -14,8 +14,6 @@ public class PacketBenchmark
 
     public Aes Aes { get; }
 
-    public Sha2_256 Sha256 { get; }
-
     public byte[] Key { get; }
 
     public byte[] Iv { get; }
@@ -33,7 +31,6 @@ public class PacketBenchmark
     public PacketBenchmark()
     {
         this.Aes = Aes.Create();
-        this.Sha256 = new();
 
         this.Key = new byte[16];
         RandomVault.Xoshiro.NextBytes(this.Key);
@@ -44,7 +41,7 @@ public class PacketBenchmark
         this.Source = new byte[Length];
         this.Encrypted = new byte[Length];
         this.Aes.TryEncryptCbc(this.Source, this.Iv, this.Encrypted, out var written, PaddingMode.None);
-        this.Decrypted = new byte[Length];
+        this.Decrypted = new byte[Length + 16]; // The PKCS7 ciphertext is one block longer. With a shorter destination, .NET decrypts through a temporary buffer.
         this.Aes.TryDecryptCbc(this.Encrypted, this.Iv, this.Decrypted, out written, PaddingMode.None);
 
         this.Encrypted_PKCS7 = new byte[Length + 32];
@@ -91,7 +88,7 @@ public class PacketBenchmark
         this.Iv.AsSpan().CopyTo(source.Slice(16));
 
         Span<byte> hash = stackalloc byte[32];
-        Sha3Helper.Get256Span(source, hash);
+        Sha2Helper.Get256Span(source, hash);
         this.Aes.TryDecryptCbc(this.Encrypted, hash.Slice(0, 16), this.Decrypted, out var written, PaddingMode.None);
         return this.Decrypted;
     }

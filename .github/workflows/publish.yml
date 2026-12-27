@@ -14,9 +14,9 @@ jobs:
     - name: Install dependencies
       run: dotnet restore
     - name: Build
-      run: dotnet build --configuration Release --no-restore
+      run: dotnet build --configuration Release --no-restore -warnaserror
     - name: Test
-      run: dotnet test --no-restore --verbosity normal
+      run: dotnet test -c Release --no-build --verbosity normal
 
     - name: Package3
       run: dotnet pack -c Release -o bin Lp/Lp.csproj

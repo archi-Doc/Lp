@@ -76,21 +76,6 @@ public class ChecksumBenchmark
     public ChecksumBenchmark()
     {
         this.TestStruct = new(1, 2222, 3333333, 4444444444);
-
-        var d1 = default(ChecksumStruct);
-        var c1 = d1.GetChecksum();
-        var c2 = d1.GetChecksum2();
-        var c3 = d1.GetChecksum3();
-
-        d1 = new ChecksumStruct(1, 0, 0, 0);
-        c1 = d1.GetChecksum();
-        c2 = d1.GetChecksum2();
-        c3 = d1.GetChecksum3();
-
-        d1 = this.TestStruct;
-        c1 = d1.GetChecksum();
-        c2 = d1.GetChecksum2();
-        c3 = d1.GetChecksum3();
     }
 
     [GlobalSetup]

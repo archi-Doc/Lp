@@ -1,6 +1,5 @@
 ﻿// Copyright (c) All contributors. All rights reserved. Licensed under the MIT license.
 
-using System.Diagnostics;
 using Arc.Crypto;
 using System.Threading;
 using Arc.Unit;
@@ -8,7 +7,6 @@ using Netsphere;
 using Netsphere.Packet;
 using SimpleCommandLine;
 using Netsphere.Crypto;
-using Netsphere.Relay;
 using Lp.T3cs;
 using ValueLink;
 using Lp.Services;
@@ -20,20 +18,20 @@ public class BasicCommand : ISimpleCommand
 {
     private readonly NetUnit netUnit;
     private readonly ILogger logger;
-    private readonly IRelayControl relayControl;
     private readonly CreditService creditService;
 
-    public BasicCommand(ILogger<BasicCommand> logger, NetUnit netUnit, IRelayControl relayControl)
+    public BasicCommand(ILogger<BasicCommand> logger, NetUnit netUnit)
     {
         this.logger = logger;
         this.netUnit = netUnit;
-        this.relayControl = relayControl;
         this.creditService = new(new());
     }
 
     public async Task Execute(string[] args, CancellationToken cancellationToken)
     {
         var r = await this.creditService.CreateEquityCredit(Lp.LpConstants.LpIdentity);
+        r.Dispose(); // Unlock the credit.
+
         CreditBase CreateEquityCredit(CreditPoint creditPoint, CreditIdentity creditIdentity)
         {
             var obj = new EquityCredit();
@@ -47,9 +45,7 @@ public class BasicCommand : ISimpleCommand
             var credit = dataScope.Data;
         }
 
-        var sw = Stopwatch.StartNew();
         var netTerminal = this.netUnit.NetTerminal;
-        var packetTerminal = netTerminal.PacketTerminal;
 
         netTerminal.Services.EnableNetService<ITestService>();
 
@@ -71,19 +67,19 @@ public class BasicCommand : ISimpleCommand
             var seedKey = SeedKey.NewSignature();
             clientConnection.SignWithSalt(token, seedKey);
             var rr = await service.UpdateAgreement(token);
-            var result3 = await service.DoubleString("Test1");
+            var result3 = await service.DoubleString("Test1", cancellationToken);
             Console.WriteLine(result3);
 
             this.logger.GetWriter()?.Write("Pingpong");
             var bin = new byte[1000];
             bin.AsSpan().Fill(0x12);
-            var result = await service.Pingpong(bin);
+            var result = await service.Pingpong(bin, cancellationToken);
             this.logger.GetWriter()?.Write((result is not null).ToString());
 
             this.logger.GetWriter()?.Write("Pingpong");
             var bin2 = new byte[2000];
-            bin.AsSpan().Fill(0x12);
-            var result2 = await service.Pingpong(bin2);
+            bin2.AsSpan().Fill(0x12);
+            var result2 = await service.Pingpong(bin2, cancellationToken);
             this.logger.GetWriter()?.Write((result2 is not null).ToString());
         }
     }
