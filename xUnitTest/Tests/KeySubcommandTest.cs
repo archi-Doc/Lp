@@ -1,7 +1,9 @@
 // Copyright (c) All contributors. All rights reserved. Licensed under the MIT license.
 
+using Arc;
 using Lp;
 using Lp.Services;
+using Lp.Subcommands;
 using Lp.Subcommands.KeyCommand;
 using Lp.Subcommands.VaultCommand;
 using Microsoft.Extensions.DependencyInjection;
@@ -49,6 +51,19 @@ public class KeySubcommandTest : IClassFixture<LpFixture>
         lines = await this.Execute(orientation, isVault, "invalid");
         Assert.Equal(HashedString.Get(Hashed.Seedphrase.Invalid, "invalid"), Assert.Single(lines));
         Assert.False(this.vaultControl.Root.Contains(this.vaultName));
+    }
+
+    [Fact]
+    public async Task TheTemplateDoesNotLogThePrivateKey()
+    {// The code is copied to create new commands.
+        var seedKey = SeedKey.NewSignature();
+        var credit = Example.Credit.ConvertToString();
+        await this.fixture.ServiceProvider.GetRequiredService<LpUnit>().Subcommand($"{TemplateSubcommand.Name} -credit {credit} -code {seedKey.UnsafeToString()}", TestContext.Current.CancellationToken);
+
+        var log = await this.fixture.ReadLog();
+        Assert.Contains(seedKey.GetSignaturePublicKey().ToString(), log);
+        Assert.Contains(credit, log);
+        Assert.DoesNotContain(seedKey.UnsafeToString(), log);
     }
 
     private async Task<string[]> Execute(KeyOrientation orientation, bool isVault, string? seedphrase)
