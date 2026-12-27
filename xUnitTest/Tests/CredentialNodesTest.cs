@@ -61,6 +61,17 @@ public class CredentialNodesTest
     }
 
     [Fact]
+    public void AMergeableEvidenceWithoutAProofIsRejectedWithoutThrowing()
+    {
+        var evidence = TinyhandSerializer.Deserialize<MergeableEvidence>(TinyhandSerializer.Serialize(new MergeableEvidence(null!)));
+        Assert.NotNull(evidence);
+        Assert.Null(evidence.Proof);
+
+        Assert.False(evidence.ValidateAndVerify());
+        Assert.Equal(IntegralityResult.InvalidData, MergeableEvidence.Integrality.Default.IntegrateObject(new(), evidence));
+    }
+
+    [Fact]
     public void RemovingAnEvidenceKeepsAnAliasItDidNotAdd()
     {
         var key = SeedKey.NewSignature().GetSignaturePublicKey();
