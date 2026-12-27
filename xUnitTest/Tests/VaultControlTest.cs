@@ -82,6 +82,28 @@ public sealed class VaultControlTest : IClassFixture<LpFixture>, IDisposable
         Assert.Equal(data, await File.ReadAllBytesAsync(preserved, TestContext.Current.CancellationToken));
     }
 
+    [Theory]
+    [InlineData(0)]
+    [InlineData(47)]
+    public async Task ATruncatedVaultIsPreservedInsteadOfAskingForAPassword(int length)
+    {// The salt and the tag alone have 48 bytes, so no password can be correct.
+        Directory.CreateDirectory(this.directory);
+        var vaultPath = Path.Combine(this.directory, "Vault.th");
+        var data = new byte[length];
+        await File.WriteAllBytesAsync(vaultPath, data, TestContext.Current.CancellationToken);
+
+        var ui = new ScriptedUserInterfaceService();
+        var control = this.CreateVaultControl(ui, vaultPath, "Data", "pass");
+        await control.LoadAsync();
+        Assert.True(control.NewlyCreated);
+        Assert.Equal(0, ui.PasswordRequests);
+        Assert.DoesNotContain(HashedString.Get(Hashed.Dialog.Password.NotMatch), ui.Lines);
+
+        var preserved = Assert.Single(Directory.GetFiles(this.directory));
+        Assert.StartsWith(vaultPath + ".", preserved);
+        Assert.Equal(data, await File.ReadAllBytesAsync(preserved, TestContext.Current.CancellationToken));
+    }
+
     [Fact]
     public async Task AVaultThatCannotBeReadIsLeftAsItIs()
     {
@@ -169,10 +191,10 @@ public sealed class VaultControlTest : IClassFixture<LpFixture>, IDisposable
         Assert.False(File.Exists(vaultPath));
     }
 
-    private VaultControl CreateVaultControl(IUserInterfaceService userInterfaceService, string vaultPath, string dataDirectoryName)
+    private VaultControl CreateVaultControl(IUserInterfaceService userInterfaceService, string vaultPath, string dataDirectoryName, string vaultPass = "")
     {
         var lpBase = new LpBase();
-        lpBase.Initialize(Path.Combine(this.directory, dataDirectoryName), new LpOptions() { VaultPath = vaultPath, }, false, "test");
+        lpBase.Initialize(Path.Combine(this.directory, dataDirectoryName), new LpOptions() { VaultPath = vaultPath, VaultPass = vaultPass, }, false, "test");
         return new VaultControl(this.logger, userInterfaceService, lpBase, new CrystalOptions());
     }
 }

@@ -9,6 +9,7 @@ public partial class VaultControl
 {
     public const string Filename = "Vault" + CrystalControl.BinaryExtension;
     private const string TemporaryExtension = ".tmp";
+    private const int MinimumFileSize = PasswordEncryption.SaltSize + PasswordEncryption.TagSize;
 
     public VaultControl(ILogger<VaultControl> logger, IUserInterfaceService userInterfaceService, LpBase lpBase, CrystalOptions options)
     {// Vault cannot use CrystalControl due to its dependency on IStorageKey.
@@ -105,7 +106,7 @@ public partial class VaultControl
                 throw new PanicException();
             }*/
 
-            // The vault was read and decrypted but could not be deserialized: keep it instead of overwriting it with a new one when saving.
+            // The vault was read, but it is truncated or could not be deserialized: keep it instead of overwriting it with a new one when saving.
             var preservedPath = $"{this.path}.{DateTime.UtcNow.ToString("yyyyMMddHHmmss", CultureInfo.InvariantCulture)}";
             try
             {
@@ -158,6 +159,12 @@ public partial class VaultControl
         {// The vault exists but cannot be read (e.g., access denied or in use), which does not mean it is broken: stop without replacing it.
             this.logger.GetWriter(LogLevel.Error)?.Write(Hashed.Error.Load, this.path);
             throw new PanicException();
+        }
+
+        if (data.Length < MinimumFileSize)
+        {// Empty or truncated: no password can be correct.
+            this.logger.GetWriter(LogLevel.Error)?.Write(Hashed.Error.Deserialize, this.path);
+            return false;
         }
 
         if (PasswordEncryption.TryDecrypt(data, string.Empty, out var plaintext))
