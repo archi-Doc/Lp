@@ -94,6 +94,13 @@ public sealed partial class Vault
     public bool TryAdd<T>(string name, T obj, out VaultResult result)
         => this.TryAddByteArray(name, TinyhandSerializer.Serialize(obj), out result);
 
+    /// <summary>
+    /// Adds a byte array if no item has this name.
+    /// </summary>
+    /// <param name="name">The name of the item.</param>
+    /// <param name="byteArray">The data. The vault keeps the array itself, so do not change it afterwards.</param>
+    /// <param name="result">The result of the operation.</param>
+    /// <returns><see langword="true"/> if the byte array has been added.</returns>
     public bool TryAddByteArray(string name, byte[] byteArray, out VaultResult result)
     {
         using (this.lockObject.EnterScope())
@@ -117,6 +124,11 @@ public sealed partial class Vault
     public void Add<T>(string name, T obj)
         => this.AddByteArray(name, TinyhandSerializer.Serialize(obj));
 
+    /// <summary>
+    /// Adds a byte array, or replaces the item that has this name.
+    /// </summary>
+    /// <param name="name">The name of the item.</param>
+    /// <param name="byteArray">The data. The vault keeps the array itself, so do not change it afterwards.</param>
     public void AddByteArray(string name, byte[] byteArray)
     {
         using (this.lockObject.EnterScope())
@@ -151,6 +163,13 @@ public sealed partial class Vault
         return false;
     }
 
+    /// <summary>
+    /// Tries to get a byte array by name.
+    /// </summary>
+    /// <param name="name">The name of the item.</param>
+    /// <param name="byteArray">The data if successful. It is the array of the vault itself, so do not change it: unlike a change of an object, such a change is not noticed and may not be saved. Use <see cref="AddByteArray"/> to change the item.</param>
+    /// <param name="result">The result of the operation.</param>
+    /// <returns><see langword="true"/> if the byte array is found.</returns>
     public bool TryGetByteArray(string name, [MaybeNullWhen(false)] out byte[] byteArray, out VaultResult result)
     {
         using (this.lockObject.EnterScope())
