@@ -6,7 +6,7 @@ namespace Lp.T3cs;
 
 /// <summary>
 /// The answer to a <see cref="RequestMergeProof"/>: the mergers of the credit sign the request together with <see cref="Point"/>.<br/>
-/// So far, only the command <c>test</c> uses it.
+/// So far, only the command <c>test</c> creates it; the service <see cref="IDomainRoot"/>, which returns it, is not implemented.
 /// </summary>
 [TinyhandObject]
 // [ValueLinkObject(Integrality = true)]

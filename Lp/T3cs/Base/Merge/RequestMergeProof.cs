@@ -6,7 +6,7 @@ using Netsphere.Crypto;
 namespace Lp.T3cs;
 
 /// <summary>
-/// Asks the mergers of a credit for a <see cref="MergedEvidence"/>. Any key can sign it.
+/// Asks the mergers of a credit for a <see cref="MergedEvidence"/>. Any key can sign it. So far, only tests and the command <c>test</c> create it.
 /// </summary>
 [TinyhandObject]
 // [ValueLinkObject(Isolation = IsolationLevel.Serializable)]

@@ -6,7 +6,7 @@ using Netsphere.Crypto;
 namespace Lp.T3cs;
 
 /// <summary>
-/// A credit, and the code of the key that is used for it (<c>Code@Credit</c>).<br/>
+/// A credit, and the code of the key that is used for it (<c>Code@Credit</c>). Not used yet.<br/>
 /// The code is a private key, or the name of an authority or vault entry, so the text can contain a secret.
 /// </summary>
 [TinyhandObject]

@@ -5,7 +5,7 @@ using Netsphere.Crypto;
 namespace Lp.T3cs;
 
 /// <summary>
-/// Announces the signer as a peer of a domain. It is valid for one day at most.<br/>
+/// Announces the signer as a peer of a domain. It is valid for one day at most. So far, only tests and benchmarks create it.<br/>
 /// Any key can sign it, and it does not name the domain, so it does not prove membership.
 /// </summary>
 [TinyhandObject]

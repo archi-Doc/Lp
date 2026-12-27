@@ -6,7 +6,7 @@ namespace Lp.T3cs;
 
 /// <summary>
 /// The evidence for a <see cref="MergeableProof"/>, that is, for a transaction inside one credit.<br/>
-/// The signing time of the proof identifies it in a collection.
+/// The signing time of the proof identifies it in a collection. Not used yet, because <see cref="MergeableProof"/> has no derived class.
 /// </summary>
 [TinyhandObject]
 [ValueLinkObject(Integrality = true)]

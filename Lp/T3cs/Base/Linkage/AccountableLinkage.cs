@@ -6,7 +6,7 @@ using Netsphere.Crypto;
 namespace Lp.T3cs;
 
 /// <summary>
-/// A linkage that is stored with a credit or with one of its owners (<see cref="OwnerData"/>).<br/>
+/// A linkage that is stored with a credit or with one of its owners (<see cref="OwnerData"/>). So far, only tests create it.<br/>
 /// The link time identifies it in a collection, which can also be searched by <see cref="SourceKey"/>, the key that signed the first proof.
 /// </summary>
 [ValueLinkObject]

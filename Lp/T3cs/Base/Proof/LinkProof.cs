@@ -5,7 +5,7 @@ using Netsphere.Crypto;
 namespace Lp.T3cs;
 
 /// <summary>
-/// The proof for one of the credits that a <see cref="LinkLinkage"/> connects. It names the linker.<br/>
+/// The proof for one of the credits that a <see cref="LinkLinkage"/> connects. It names the linker. So far, only tests and benchmarks create it.<br/>
 /// A merger of the credit or the Lp key signs it, not the owner of the value.
 /// </summary>
 [TinyhandObject]

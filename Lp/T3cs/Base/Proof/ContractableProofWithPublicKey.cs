@@ -5,7 +5,7 @@ using Netsphere.Crypto;
 namespace Lp.T3cs;
 
 /// <summary>
-/// A <see cref="ContractableProof"/> that any key can sign. Signing replaces <see cref="PublicKey"/> with the key of the signer.
+/// A <see cref="ContractableProof"/> that any key can sign. Signing replaces <see cref="PublicKey"/> with the key of the signer. No class derives from it yet.
 /// </summary>
 public abstract partial class ContractableProofWithPublicKey : ContractableProof
 {
