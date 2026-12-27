@@ -201,6 +201,54 @@ public sealed class ProductRunTest : IDisposable
     }
 
     [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task ANodeKeyReplacedByTheUserIsKept(bool specified)
+    {
+        this.DisableNtp();
+        await this.Prepare(new ScriptedUserInterfaceService()); // Creates the node key.
+        if (specified)
+        {
+            this.options.NodeSecretKey = SeedKey.NewEncryption().UnsafeToString();
+        }
+
+        NodeKeyUnit.NewKey = SeedKey.NewEncryption();
+        var context = await this.Run(context => AddUnit<NodeKeyUnit>(context));
+        Assert.EndsWith("Terminated", this.ReadLog().TrimEnd());
+        Assert.True((await LoadVault(context)).Root.TryGetObject<SeedKey>(NetConstants.NodeSecretKeyName, out var nodeKey, out _));
+        Assert.Equal(NodeKeyUnit.NewKey, nodeKey);
+    }
+
+    [Fact]
+    public async Task ASpecifiedNodeKeyIsSaved()
+    {
+        await this.Prepare(new ScriptedUserInterfaceService()); // Creates another node key.
+        var seedKey = SeedKey.NewEncryption();
+        this.options.NodeSecretKey = seedKey.UnsafeToString();
+        await this.Prepare(new ScriptedUserInterfaceService());
+
+        this.options = this.options with { NodeSecretKey = string.Empty, };
+        var context = await this.Prepare(new ScriptedUserInterfaceService());
+        Assert.Equal(seedKey, context.ServiceProvider.GetRequiredService<NetBase>().NodeSeedKey);
+    }
+
+    [Fact]
+    public async Task AnUnreadableNodeKeyIsNotReplaced()
+    {
+        this.DisableNtp();
+        var vaultControl = await LoadVault(await this.Prepare(new ScriptedUserInterfaceService()));
+        vaultControl.Root.AddByteArray(NetConstants.NodeSecretKeyName, [1, 2, 3]);
+        await vaultControl.SaveAsync();
+
+        var ui = new ScriptedUserInterfaceService();
+        var context = await this.Run(context => context.Services.AddScoped<IUserInterfaceService>(x => ui));
+        Assert.EndsWith("Aborted", this.ReadLog().TrimEnd());
+        Assert.Contains(HashedString.Get(Hashed.Vault.NoRestore, NetConstants.NodeSecretKeyName), ui.Lines);
+        Assert.True((await LoadVault(context)).Root.TryGetByteArray(NetConstants.NodeSecretKeyName, out var data, out _));
+        Assert.Equal(new byte[] { 1, 2, 3, }, data);
+    }
+
+    [Theory]
     [InlineData(nameof(IUnitPersistable.LoadAsync))]
     [InlineData(nameof(IUnitPersistable.SaveAsync))]
     public async Task TheProcessEndsAfterAFailureOfTheData(string method)
@@ -343,6 +391,29 @@ public sealed class ProductRunTest : IDisposable
         {
             Vault = (await LoadVault(unitContext)).Root;
             throw new PanicException();
+        }
+
+        async Task IUnitPersistable.SaveAsync(UnitContext unitContext, CancellationToken cancellationToken)
+        {
+        }
+    }
+
+    private class NodeKeyUnit : UnitBase, IUnitPersistable
+    {// Replaces the node key as remove-vault and new-vault do, while the unit is running.
+        private readonly VaultControl vaultControl;
+
+        public NodeKeyUnit(UnitContext context, VaultControl vaultControl)
+            : base(context)
+        {
+            this.vaultControl = vaultControl;
+        }
+
+        public static SeedKey NewKey { get; set; } = SeedKey.Invalid;
+
+        async Task IUnitPersistable.LoadAsync(UnitContext unitContext, CancellationToken cancellationToken)
+        {
+            Assert.True(this.vaultControl.Root.Remove(NetConstants.NodeSecretKeyName));
+            Assert.True(this.vaultControl.Root.TryAddObject(NetConstants.NodeSecretKeyName, NewKey, out _));
         }
 
         async Task IUnitPersistable.SaveAsync(UnitContext unitContext, CancellationToken cancellationToken)

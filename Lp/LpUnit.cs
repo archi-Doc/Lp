@@ -624,6 +624,7 @@ public class LpUnit
     private readonly SimpleParser subcommandParser;
     private readonly SimpleConsole simpleConsole;
     private readonly LpService lpService;
+    private SeedKey? storedNodeKey; // The node key that has been read from the vault or added to it.
 
     public async Task PreparePeer(UnitContext context)
     {
@@ -961,7 +962,8 @@ public class LpUnit
             return;
         }
 
-        if (!this.VaultControl.Root.TryGetObject<SeedKey>(NetConstants.NodeSecretKeyName, out var key, out _))
+        if (!this.VaultControl.Root.TryGetObject<SeedKey>(NetConstants.NodeSecretKeyName, out var key, out var result) &&
+            result == VaultResult.NotFound)
         {// Failure
             if (!this.VaultControl.NewlyCreated)
             {
@@ -971,18 +973,26 @@ public class LpUnit
             return;
         }
 
-        if (!this.NetUnit.NetBase.SetNodeSeedKey(key))
-        {
+        if (key is null || !this.NetUnit.NetBase.SetNodeSeedKey(key))
+        {// The item is not a readable key. Do not replace it.
             this.UserInterfaceService.WriteLineError(Hashed.Vault.NoRestore, NetConstants.NodeSecretKeyName);
-            return;
+            throw new PanicException();
         }
+
+        this.storedNodeKey = key;
     }
 
+    /// <summary>
+    /// Saves the vault. A node key that is new, or was specified by the option, is added first.<br/>
+    /// Each key is added only once, because the user may replace or remove it in the vault afterwards.
+    /// </summary>
     private async Task SaveVault()
     {
-        if (this.NetUnit.NetBase.IsValidNodeKey)
+        if (this.NetUnit.NetBase.IsValidNodeKey &&
+            !ReferenceEquals(this.NetUnit.NetBase.NodeSeedKey, this.storedNodeKey))
         {// The node key is not yet loaded if startup fails early; storing null would erase the saved key.
-            this.VaultControl.Root.AddObject(NetConstants.NodeSecretKeyName, this.NetUnit.NetBase.NodeSeedKey);
+            this.storedNodeKey = this.NetUnit.NetBase.NodeSeedKey;
+            this.VaultControl.Root.AddObject(NetConstants.NodeSecretKeyName, this.storedNodeKey);
         }
 
         await this.VaultControl.SaveAsync(); // Creates the directory, and logs a failure.
