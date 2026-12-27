@@ -20,12 +20,11 @@ public sealed class AddCertificateRelayTest : IClassFixture<LpFixture>, IAsyncLi
     private readonly ScriptedUserInterfaceService ui = new();
     private readonly SeedKey seedKey = SeedKey.NewSignature();
     private readonly List<NetUnit.Product> products = new();
-    private readonly bool skipValidation = NetAddress.SkipValidation;
+    private readonly LocalAddressScope localAddresses = new();
 
     public AddCertificateRelayTest(LpFixture fixture)
     {
         this.serviceProvider = fixture.ServiceProvider;
-        NetAddress.SkipValidation = true; // The command accepts only public addresses, but the relays use the loopback address.
     }
 
     public ValueTask InitializeAsync()
@@ -33,7 +32,7 @@ public sealed class AddCertificateRelayTest : IClassFixture<LpFixture>, IAsyncLi
 
     public async ValueTask DisposeAsync()
     {
-        NetAddress.SkipValidation = this.skipValidation;
+        this.localAddresses.Dispose();
         foreach (var x in this.products)
         {
             await x.Terminate();

@@ -40,7 +40,7 @@ public class MergerSubcommandTest : IClassFixture<LpNetworkFixture>
         var nestedCommand = scope.ServiceProvider.GetRequiredService<NestedCommand>();
         var command = scope.ServiceProvider.GetRequiredService<ShowMergerKeySubcommand>();
 
-        using (nestedCommand.RobustConnection = this.Create(async x => true))
+        using (nestedCommand.RobustConnection = this.fixture.CreateRobustConnection(async x => true))
         {// Not authenticated, so the server does not return the key.
             await command.Execute([], TestContext.Current.CancellationToken);
             var log = await this.fixture.ReadLog();
@@ -48,7 +48,7 @@ public class MergerSubcommandTest : IClassFixture<LpNetworkFixture>
             Assert.Contains($"[ERR {nameof(ShowMergerKeySubcommand)}] {HashedString.Get(Hashed.Error.Connect, this.fixture.ServerNode.ToString())}", log);
         }
 
-        using (nestedCommand.RobustConnection = this.Create(async x => (await x.GetService<IMergerAdministration>().Authenticate(AuthenticationToken.CreateAndSign(this.fixture.RemoteSeedKey, x))).IsSuccess))
+        using (nestedCommand.RobustConnection = this.fixture.CreateRobustConnection(async x => (await x.GetService<IMergerAdministration>().Authenticate(AuthenticationToken.CreateAndSign(this.fixture.RemoteSeedKey, x))).IsSuccess))
         {
             await command.Execute([], TestContext.Current.CancellationToken);
             Assert.Contains($"[INF {nameof(ShowMergerKeySubcommand)}] {this.merger.PublicKey}", await this.fixture.ReadLog());
@@ -61,7 +61,7 @@ public class MergerSubcommandTest : IClassFixture<LpNetworkFixture>
         var services = this.fixture.ServiceProvider.GetRequiredService<NetUnit>().Services;
         var logger = this.fixture.ServiceProvider.GetRequiredService<ILogger<Command>>();
 
-        using (var robustConnection = this.Create(x => Command.Authenticate(x, this.fixture.RemoteSeedKey, logger)))
+        using (var robustConnection = this.fixture.CreateRobustConnection(x => Command.Authenticate(x, this.fixture.RemoteSeedKey, logger)))
         {
             Assert.NotNull(await robustConnection.Get());
         }
@@ -76,7 +76,7 @@ public class MergerSubcommandTest : IClassFixture<LpNetworkFixture>
         {
             var expected = $"[ERR {nameof(Command)}] {HashedString.FromEnum(result)}";
             Assert.DoesNotContain(expected, await this.fixture.ReadLog());
-            using var robustConnection = this.Create(x => Command.Authenticate(x, seedKey, logger));
+            using var robustConnection = this.fixture.CreateRobustConnection(x => Command.Authenticate(x, seedKey, logger));
             Assert.Null(await robustConnection.Get());
             Assert.Contains(expected, await this.fixture.ReadLog());
         }
@@ -114,7 +114,4 @@ public class MergerSubcommandTest : IClassFixture<LpNetworkFixture>
     [Fact]
     public void EveryNetResultHasAText()
         => Assert.All(Enum.GetValues<NetResult>(), x => Assert.NotEqual(HashedString.NotFoundMessage, HashedString.FromEnum(x)));
-
-    private RobustConnection Create(RobustConnection.AuthenticationDelegate authenticationDelegate)
-        => new RobustConnection.Factory(this.fixture.Client).Create(this.fixture.ServerNode, authenticationDelegate);
 }

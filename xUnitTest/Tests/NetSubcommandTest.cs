@@ -29,7 +29,7 @@ public sealed class NetSubcommandTest : IClassFixture<LpNetworkFixture>, IDispos
     private readonly NetNode clientNode;
     private readonly UdpClient silentSocket = new(new IPEndPoint(IPAddress.Loopback, 0));
     private readonly NetNode silentNode; // Never answers.
-    private readonly bool skipValidation = NetAddress.SkipValidation;
+    private readonly LocalAddressScope localAddresses = new();
     private readonly PacketTerminal packetTerminal; // Of the commands
     private readonly long retransmissionTimeout;
 
@@ -38,14 +38,13 @@ public sealed class NetSubcommandTest : IClassFixture<LpNetworkFixture>, IDispos
         this.fixture = fixture;
         this.clientNode = new(new NetAddress(IPAddress.Loopback, (ushort)fixture.Client.Port), fixture.Client.NodePublicKey);
         this.silentNode = new(new NetAddress(IPAddress.Loopback, (ushort)((IPEndPoint)this.silentSocket.Client.LocalEndPoint!).Port), Alternative.PublicKey);
-        NetAddress.SkipValidation = true; // The commands accept only public addresses, but the nodes use the loopback address.
         this.packetTerminal = fixture.ServiceProvider.GetRequiredService<LpUnit>().NetUnit.NetTerminal.PacketTerminal;
         this.retransmissionTimeout = this.packetTerminal.RetransmissionTimeoutMics;
     }
 
     public void Dispose()
     {
-        NetAddress.SkipValidation = this.skipValidation;
+        this.localAddresses.Dispose();
         this.packetTerminal.RetransmissionTimeoutMics = this.retransmissionTimeout;
         this.silentSocket.Dispose();
     }
@@ -140,7 +139,7 @@ public sealed class NetSubcommandTest : IClassFixture<LpNetworkFixture>, IDispos
         merger.Configuration!.Name = UnsafeName;
         this.fixture.ServiceProvider.GetRequiredService<LpUnit>().NetUnit.Services.EnableNetService<IMergerService>();
 
-        using var robustConnection = new RobustConnection.Factory(this.fixture.Client).Create(this.fixture.ServerNode, null);
+        using var robustConnection = this.fixture.CreateRobustConnection(null);
         var session = ActivatorUtilities.CreateInstance<NestedCommand>(this.fixture.ServiceProvider);
         session.RobustConnection = robustConnection;
         var log = await this.Execute<InfoCommand>(x => x.Execute([], TestContext.Current.CancellationToken), session);
@@ -158,10 +157,6 @@ public sealed class NetSubcommandTest : IClassFixture<LpNetworkFixture>, IDispos
     private Task<string> GetNodeInformation(NetNode node, params object[] parameters)
         => this.Execute<GetNodeInformationSubcommand>(x => x.Execute([node.ToString()], TestContext.Current.CancellationToken), parameters);
 
-    private async Task<string> Execute<TCommand>(Func<TCommand, Task> execute, params object[] parameters)
-    {// Returns the log of the command.
-        var length = (await this.fixture.ReadLog()).Length;
-        await execute(ActivatorUtilities.CreateInstance<TCommand>(this.fixture.ServiceProvider, parameters));
-        return (await this.fixture.ReadLog())[length..];
-    }
+    private Task<string> Execute<TCommand>(Func<TCommand, Task> execute, params object[] parameters)
+        => this.fixture.ReadLog(() => execute(ActivatorUtilities.CreateInstance<TCommand>(this.fixture.ServiceProvider, parameters)));
 }

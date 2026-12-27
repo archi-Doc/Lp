@@ -93,6 +93,14 @@ public sealed class LpNetworkFixture : LpFixture
         this.ClientNode = new(new NetAddress(IPAddress.Loopback, IPAddress.IPv6Loopback, (ushort)this.Client.Port), this.Client.NodePublicKey);
     }
 
+    /// <summary>
+    /// Creates a connection from the client to the unit.
+    /// </summary>
+    /// <param name="authenticationDelegate">The authentication, or <see langword="null"/> if it is not required.</param>
+    /// <returns>The connection, which is established when it is used.</returns>
+    public RobustConnection CreateRobustConnection(RobustConnection.AuthenticationDelegate? authenticationDelegate)
+        => new RobustConnection.Factory(this.Client).Create(this.ServerNode, authenticationDelegate);
+
     public override async ValueTask DisposeAsync()
     {
         try

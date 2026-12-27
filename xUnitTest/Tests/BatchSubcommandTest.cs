@@ -34,7 +34,7 @@ public class BatchSubcommandTest : IClassFixture<LpFixture>
     {
         var name = Guid.NewGuid().ToString("N");
         var lines = new[] { "\"\"\"", "mics", " ", "list-vault -x \"a b\"", "\"\"\"", };
-        await this.Subcommand($"{subcommand} -name {name} -command {string.Join(newLine + indent, lines)}");
+        await this.fixture.Subcommand($"{subcommand} -name {name} -command {string.Join(newLine + indent, lines)}");
         Assert.Equal(["mics", "list-vault -x \"a b\"",], this.GetCommands(name));
     }
 
@@ -44,7 +44,7 @@ public class BatchSubcommandTest : IClassFixture<LpFixture>
     public async Task ABatchOfOneLineKeepsItsQuotes(string subcommand)
     {
         var name = Guid.NewGuid().ToString("N");
-        await this.Subcommand($"{subcommand} {name} \"new-vault a -kind string -plaintext \\\"x \\'y\\'\\\" C:\\Temp\"");
+        await this.fixture.Subcommand($"{subcommand} {name} \"new-vault a -kind string -plaintext \\\"x \\'y\\'\\\" C:\\Temp\"");
         Assert.Equal(["new-vault a -kind string -plaintext \"x 'y'\" C:\\Temp",], this.GetCommands(name));
     }
 
@@ -53,11 +53,11 @@ public class BatchSubcommandTest : IClassFixture<LpFixture>
     {// A command can contain a secret, and the log file is not encrypted.
         var name = Guid.NewGuid().ToString("N");
         var secret = SeedKey.NewSignature().UnsafeToString();
-        await this.Subcommand($"new-batch {name} \"get-seed -code {secret}\"");
+        await this.fixture.Subcommand($"new-batch {name} \"get-seed -code {secret}\"");
         Assert.DoesNotContain(secret, await this.fixture.ReadLog());
-        await this.Subcommand($"change-batch {name} \"get-seed -code {secret}\"");
+        await this.fixture.Subcommand($"change-batch {name} \"get-seed -code {secret}\"");
         Assert.DoesNotContain(secret, await this.fixture.ReadLog());
-        await this.Subcommand($"show-batch {name}");
+        await this.fixture.Subcommand($"show-batch {name}");
         Assert.DoesNotContain(secret, await this.fixture.ReadLog());
         Assert.Equal([$"get-seed -code {secret}",], this.GetCommands(name));
     }
@@ -78,8 +78,8 @@ public class BatchSubcommandTest : IClassFixture<LpFixture>
     public async Task TheLogShowsTheNameOfTheCommand()
     {
         var name = Guid.NewGuid().ToString("N");
-        await this.Subcommand($"new-batch {name} mics");
-        await this.Subcommand($"remove-batch {name}");
+        await this.fixture.Subcommand($"new-batch {name} mics");
+        await this.fixture.Subcommand($"remove-batch {name}");
 
         var log = await this.fixture.ReadLog();
         Assert.Contains($"[INF NewBatch] {HashedString.Get(Hashed.CommandGroup.Created, name)}", log);
@@ -90,14 +90,11 @@ public class BatchSubcommandTest : IClassFixture<LpFixture>
     public async Task AnExistingNameIsAnError()
     {
         var name = Guid.NewGuid().ToString("N");
-        await this.Subcommand($"new-batch {name} mics");
-        await this.Subcommand($"new-batch {name} list-vault");
+        await this.fixture.Subcommand($"new-batch {name} mics");
+        await this.fixture.Subcommand($"new-batch {name} list-vault");
         Assert.Contains($"[ERR NewBatch] {HashedString.Get(Hashed.CommandGroup.AlreadyExists, name)}", await this.fixture.ReadLog());
         Assert.Equal(["mics",], this.GetCommands(name));
     }
-
-    private Task Subcommand(string subcommand)
-        => this.fixture.ServiceProvider.GetRequiredService<LpUnit>().Subcommand(subcommand, TestContext.Current.CancellationToken);
 
     private string[] GetCommands(string name)
         => this.vaultControl.Root.TryGet<string[]>(Batch.GetName(name), out var commands, out _) ? commands : [];

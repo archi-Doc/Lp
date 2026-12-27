@@ -197,7 +197,7 @@ public class RemoteConsoleTest : IClassFixture<LpNetworkFixture>
                 await this.Run(sender, receiver, "interactive-test", async id =>
                 {
                     var stack = this.fixture.ClientContext.ServiceProvider.GetRequiredService<ExecutionStack>();
-                    await this.WaitFor(() => ui.InputTokens.Any(x => x == stack.Find(id)!.CancellationToken)); // The user sees the prompt.
+                    await Polling.WaitFor(() => ui.InputTokens.Any(x => x == stack.Find(id)!.CancellationToken)); // The user sees the prompt.
                     stack.Find(id)!.RequestTermination(); // Ends the prompt before the server cancels the command.
                     await this.WaitForLine(x => x == "[Server] ReadLine: Canceled");
                     await sender.Cancel(id);
@@ -230,7 +230,7 @@ public class RemoteConsoleTest : IClassFixture<LpNetworkFixture>
                 await this.Run(sender, receiver, command, async id =>
                 {
                     var stack = this.fixture.ClientContext.ServiceProvider.GetRequiredService<ExecutionStack>();
-                    await this.WaitFor(() => ui.InputTokens.Any(x => x == stack.Find(id)!.CancellationToken)); // The user sees the prompt.
+                    await Polling.WaitFor(() => ui.InputTokens.Any(x => x == stack.Find(id)!.CancellationToken)); // The user sees the prompt.
 
                     Assert.Same(serverGroup, serverStack.LastCore);
                     serverStack.LastCore!.SendSignal(ExecutionSignal.Cancel); // Ctrl+Q
@@ -381,17 +381,7 @@ public class RemoteConsoleTest : IClassFixture<LpNetworkFixture>
     }
 
     private Task WaitForLine(Func<string, bool> predicate)
-        => this.WaitFor(() => this.fixture.ClientUserInterface.Lines.Any(predicate)); // The command may still be running.
-
-    private async Task WaitFor(Func<bool> condition)
-    {
-        using var source = CancellationTokenSource.CreateLinkedTokenSource(TestContext.Current.CancellationToken);
-        source.CancelAfter(Timeout);
-        while (!condition())
-        {
-            await Task.Delay(10, source.Token);
-        }
-    }
+        => Polling.WaitFor(() => this.fixture.ClientUserInterface.Lines.Any(predicate)); // The command may still be running.
 
     private async Task Run(IRemoteUserInterfaceSender sender, IRemoteUserInterfaceReceiver receiver, string command, Func<int, Task>? action = null)
     {

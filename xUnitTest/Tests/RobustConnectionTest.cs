@@ -28,7 +28,7 @@ public class RobustConnectionTest : IClassFixture<LpNetworkFixture>
     public async Task TheConnectionIsSharedUntilItIsClosed()
     {
         var authentications = 0;
-        using var robustConnection = this.Create(async x =>
+        using var robustConnection = this.fixture.CreateRobustConnection(async x =>
         {
             Interlocked.Increment(ref authentications);
             return true;
@@ -60,7 +60,7 @@ public class RobustConnectionTest : IClassFixture<LpNetworkFixture>
     [Fact]
     public async Task TheFirstConnectionIsNotSuppressed()
     {
-        using var robustConnection = this.Create(async x => true);
+        using var robustConnection = this.fixture.CreateRobustConnection(async x => true);
         robustConnection.DurationToSuppressReconnection = Mics.GetSystem() + Mics.FromHours(1); // Longer than the time since the computer was started.
         Assert.NotNull(await robustConnection.Get());
 
@@ -75,7 +75,7 @@ public class RobustConnectionTest : IClassFixture<LpNetworkFixture>
     public async Task CallersThatWaitForAFailedAttemptDoNotRepeatIt()
     {
         var attempts = 0;
-        using var robustConnection = this.Create(async x =>
+        using var robustConnection = this.fixture.CreateRobustConnection(async x =>
         {// Takes longer than the suppression, like a node that does not answer.
             if (Interlocked.Increment(ref attempts) == 1)
             {
@@ -99,7 +99,7 @@ public class RobustConnectionTest : IClassFixture<LpNetworkFixture>
     public async Task AConnectionThatIsNotAuthenticatedIsClosed()
     {
         ClientConnection? rejected = default;
-        using var robustConnection = this.Create(async x =>
+        using var robustConnection = this.fixture.CreateRobustConnection(async x =>
         {
             rejected = x;
             return false;
@@ -114,7 +114,7 @@ public class RobustConnectionTest : IClassFixture<LpNetworkFixture>
     public async Task AFailedConnectionIsLoggedAsAnError()
     {
         var logger = this.fixture.ServiceProvider.GetRequiredService<ILogger<RobustConnectionTest>>();
-        using var robustConnection = this.Create(async x => false);
+        using var robustConnection = this.fixture.CreateRobustConnection(async x => false);
         Assert.Null(await robustConnection.Get(logger));
 
         var message = HashedString.Get(Hashed.Error.Connect, this.fixture.ServerNode.ToString());
@@ -125,7 +125,7 @@ public class RobustConnectionTest : IClassFixture<LpNetworkFixture>
     public async Task AFailedAuthenticationDoesNotBlockTheNextAttempt()
     {
         var fail = true;
-        using var robustConnection = this.Create(async x => fail ? throw new InvalidOperationException() : true);
+        using var robustConnection = this.fixture.CreateRobustConnection(async x => fail ? throw new InvalidOperationException() : true);
         robustConnection.DurationToSuppressReconnection = 0;
 
         await Assert.ThrowsAsync<InvalidOperationException>(async () => await robustConnection.Get());
@@ -137,7 +137,7 @@ public class RobustConnectionTest : IClassFixture<LpNetworkFixture>
     public async Task TheAuthenticationTokenIsSetOnce()
     {
         var seedKey = SeedKey.NewSignature();
-        using var robustConnection = this.Create(x => RobustConnection.SetAuthenticationToken(x, seedKey));
+        using var robustConnection = this.fixture.CreateRobustConnection(x => RobustConnection.SetAuthenticationToken(x, seedKey));
         var connection = await robustConnection.Get();
         Assert.NotNull(connection);
         Assert.True(connection.GetContext().AuthenticationTokenEquals(seedKey.GetSignaturePublicKey()));
@@ -154,14 +154,11 @@ public class RobustConnectionTest : IClassFixture<LpNetworkFixture>
 
         async Task Test(RobustConnection.AuthenticationDelegate setAuthenticationToken, SeedKey seedKey)
         {
-            using var robustConnection = this.Create(setAuthenticationToken);
+            using var robustConnection = this.fixture.CreateRobustConnection(setAuthenticationToken);
             var connection = await robustConnection.Get();
             Assert.NotNull(connection);
             Assert.True(connection.GetContext().AuthenticationTokenEquals(seedKey.GetSignaturePublicKey()));
             Assert.True(await setAuthenticationToken(connection));
         }
     }
-
-    private RobustConnection Create(RobustConnection.AuthenticationDelegate authenticationDelegate)
-        => new RobustConnection.Factory(this.fixture.Client).Create(this.fixture.ServerNode, authenticationDelegate);
 }

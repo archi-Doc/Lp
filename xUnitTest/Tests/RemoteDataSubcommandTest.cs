@@ -53,21 +53,20 @@ public sealed class RemoteDataSubcommandTest : IClassFixture<LpNetworkFixture>, 
 
     private readonly LpNetworkFixture fixture;
     private readonly string networkLogPath;
-    private readonly bool skipValidation = NetAddress.SkipValidation;
+    private readonly LocalAddressScope localAddresses = new();
 
     public RemoteDataSubcommandTest(LpNetworkFixture fixture)
     {
         this.fixture = fixture;
         this.networkLogPath = fixture.ServiceProvider.GetRequiredService<FileLogOutput<NetsphereLoggerOptions>>().GetCurrentPath();
         fixture.ServiceProvider.GetRequiredService<LpUnit>().NetUnit.Services.EnableNetService<IRemoteData>();
-        NetAddress.SkipValidation = true;
         RemoteDataStub.Lengths.Clear();
         RemoteDataStub.OnPut = _ => NetResult.Success;
     }
 
     public void Dispose()
     {
-        NetAddress.SkipValidation = this.skipValidation;
+        this.localAddresses.Dispose();
         File.Delete(this.networkLogPath);
     }
 
@@ -127,12 +126,10 @@ public sealed class RemoteDataSubcommandTest : IClassFixture<LpNetworkFixture>, 
         return NetResult.Success;
     }
 
-    private async Task<string> Execute(CancellationToken cancellationToken)
+    private Task<string> Execute(CancellationToken cancellationToken)
     {// Returns the log of the command.
-        var length = (await this.fixture.ReadLog()).Length;
         var command = ActivatorUtilities.CreateInstance<RemoteDataSubcommand>(this.fixture.ServiceProvider, this.fixture.Client);
         var options = new RemoteDataOptions() { Node = this.fixture.ServerNode.ToString(), RemotePrivateKey = SeedKey.NewSignature().UnsafeToString(), };
-        await command.Execute(options, [], cancellationToken).WaitAsync(TimeSpan.FromSeconds(20), TestContext.Current.CancellationToken);
-        return (await this.fixture.ReadLog())[length..].TrimEnd();
+        return this.fixture.ReadLog(() => command.Execute(options, [], cancellationToken).WaitAsync(TimeSpan.FromSeconds(20), TestContext.Current.CancellationToken));
     }
 }

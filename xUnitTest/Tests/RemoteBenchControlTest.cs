@@ -127,11 +127,8 @@ public class RemoteBenchControlTest : IClassFixture<LpNetworkFixture>
     [InlineData(true)]
     public async Task AMissingNetworkLogIsReportedOnlyIfTheUploadIsRequested(bool requested)
     {// The network log is usually disabled.
-        this.position = (await this.fixture.ReadLog()).Length;
         var options = new RemoteBenchOptions() { Node = requested ? this.fixture.ServerNode.ToString() : string.Empty, };
-        await this.control.Start(options, TestContext.Current.CancellationToken)!.WaitAsync(Timeout, TestContext.Current.CancellationToken);
-
-        var log = await this.ReadLog();
+        var log = await this.fixture.ReadLog(() => this.control.Start(options, TestContext.Current.CancellationToken)!.WaitAsync(Timeout, TestContext.Current.CancellationToken));
         Assert.Equal(requested, log.Contains($"[WRN {nameof(RemoteBenchControl)}] {HashedString.Get(Hashed.Error.NoNetworkLog)}"));
         Assert.DoesNotContain("[ERR", log);
     }
@@ -148,7 +145,7 @@ public class RemoteBenchControlTest : IClassFixture<LpNetworkFixture>
             var error = $"[ERR {nameof(RemoteBenchControl)}] {HashedString.Get(Hashed.Error.Save, "RemoteBench.Server.txt", string.Empty)}";
             await this.Run(new() { Total = TestBenchRunner.NoReport, Node = this.fixture.ServerNode.ToString(), }, async () =>
             {// The key is missing.
-                await this.WaitFor(async () => !File.Exists(path)); // The previous log is deleted at the start.
+                await Polling.WaitFor(() => !File.Exists(path)); // The previous log is deleted at the start.
                 File.WriteAllText(path, "Test");
                 await connection.GetService<IRemoteBenchHost>().Report(new());
                 await this.WaitForLog(error);
@@ -183,17 +180,7 @@ public class RemoteBenchControlTest : IClassFixture<LpNetworkFixture>
         => (await this.fixture.ReadLog())[this.position..];
 
     private Task WaitForLog(string text)
-        => this.WaitFor(async () => (await this.ReadLog()).Contains(text));
-
-    private async Task WaitFor(Func<Task<bool>> condition)
-    {
-        using var source = CancellationTokenSource.CreateLinkedTokenSource(TestContext.Current.CancellationToken);
-        source.CancelAfter(Timeout);
-        while (!await condition())
-        {
-            await Task.Delay(20, source.Token);
-        }
-    }
+        => Polling.WaitFor(async () => (await this.ReadLog()).Contains(text));
 
     private async Task<ClientConnection> Register()
     {

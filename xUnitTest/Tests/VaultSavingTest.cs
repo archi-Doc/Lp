@@ -1,7 +1,6 @@
 // Copyright (c) All contributors. All rights reserved. Licensed under the MIT license.
 
 using Arc.Threading;
-using Lp;
 using Lp.Services;
 using Lp.Subcommands;
 using Lp.Subcommands.AuthorityCommand;
@@ -27,13 +26,13 @@ public class VaultSavingTest : IClassFixture<LpFixture>
     [Fact]
     public async Task TheBatchCommandsSaveTheVault()
     {
-        await this.Subcommand($"new-batch {this.name} mics");
+        await this.fixture.Subcommand($"new-batch {this.name} mics");
         Assert.Equal(["mics",], GetCommands(await this.LoadSavedVault()));
 
-        await this.Subcommand($"change-batch {this.name} list-vault");
+        await this.fixture.Subcommand($"change-batch {this.name} list-vault");
         Assert.Equal(["list-vault",], GetCommands(await this.LoadSavedVault()));
 
-        await this.Subcommand($"remove-batch {this.name}");
+        await this.fixture.Subcommand($"remove-batch {this.name}");
         Assert.False((await this.LoadSavedVault()).Contains(Batch.GetName(this.name)));
 
         string[] GetCommands(Vault vault)
@@ -43,7 +42,7 @@ public class VaultSavingTest : IClassFixture<LpFixture>
     [Fact]
     public async Task TheVaultCommandsSaveTheVault()
     {
-        await this.Subcommand($"new-vault {this.name} -kind string -plaintext text");
+        await this.fixture.Subcommand($"new-vault {this.name} -kind string -plaintext text");
         Assert.True((await this.LoadSavedVault()).TryGetByteArray(this.name, out var byteArray, out _));
         Assert.Equal("text"u8.ToArray(), byteArray);
 
@@ -51,7 +50,7 @@ public class VaultSavingTest : IClassFixture<LpFixture>
         await ActivatorUtilities.CreateInstance<RemoveVaultSubcommand>(this.fixture.ServiceProvider, ui).Execute(new() { Name = this.name, }, [], TestContext.Current.CancellationToken);
         Assert.False((await this.LoadSavedVault()).Contains(this.name));
 
-        await this.Subcommand($"new-vault {this.name}");
+        await this.fixture.Subcommand($"new-vault {this.name}");
         Assert.True((await this.LoadSavedVault()).TryGetObject<SeedKey>(this.name, out _, out _));
     }
 
@@ -74,7 +73,7 @@ public class VaultSavingTest : IClassFixture<LpFixture>
     [Fact]
     public async Task TheAuthorityCommandsSaveTheVault()
     {
-        await this.Subcommand($"new-authority {this.name} -passphrase old");
+        await this.fixture.Subcommand($"new-authority {this.name} -passphrase old");
         Assert.True(IsAvailable(await this.LoadSavedVault(), "old"));
 
         var ui = new ScriptedUserInterfaceService("old", "new", "new") { AnswersYes = true, };
@@ -88,9 +87,6 @@ public class VaultSavingTest : IClassFixture<LpFixture>
         bool IsAvailable(Vault vault, string password)
             => vault.TryGetVault(AuthorityControl.VaultPrefix + this.name, password, out var authorityVault, out _) && Authority.GetFromVault(authorityVault) is not null;
     }
-
-    private Task Subcommand(string subcommand)
-        => this.fixture.ServiceProvider.GetRequiredService<LpUnit>().Subcommand(subcommand, TestContext.Current.CancellationToken);
 
     /// <summary>
     /// Loads the file of the vault in the same way as the next start.

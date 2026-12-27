@@ -2,7 +2,6 @@
 
 using Lp;
 using Lp.T3cs;
-using Netsphere;
 using Netsphere.Crypto;
 using Tinyhand;
 using Xunit;
@@ -52,10 +51,5 @@ public class DomainAssignmentTest
     }
 
     private static DomainAssignment CreateAssignment()
-    {
-        var key = SeedKey.NewSignature().GetSignaturePublicKey();
-        var value = new Value(key, 1, new Credit(default, [key]));
-        var proof = new CertificateProof(new MergedProof(value), new NetNode());
-        return new DomainAssignment(Guid.NewGuid().ToString("N"), string.Empty, proof);
-    }
+        => TestDomain.CreateUnsigned(Guid.NewGuid().ToString("N"), SeedKey.NewSignature(), string.Empty);
 }

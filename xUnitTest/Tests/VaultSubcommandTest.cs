@@ -87,7 +87,7 @@ public class VaultSubcommandTest : IClassFixture<LpFixture>
     [Fact]
     public async Task RemovingAnUnknownVaultIsAnError()
     {
-        await this.fixture.ServiceProvider.GetRequiredService<LpUnit>().Subcommand($"remove-vault {this.name}", TestContext.Current.CancellationToken);
+        await this.fixture.Subcommand($"remove-vault {this.name}");
         Assert.Contains($"[ERR {nameof(RemoveVaultSubcommand)}] {HashedString.Get(Hashed.Vault.NotFound, this.name)}", await this.fixture.ReadLog());
     }
 

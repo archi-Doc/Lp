@@ -5,7 +5,6 @@ using Lp.Services;
 using Lp.T3cs;
 using Lp.T3cs.Domain;
 using Microsoft.Extensions.DependencyInjection;
-using Netsphere;
 using Netsphere.Crypto;
 using Tinyhand;
 using Xunit;
@@ -30,7 +29,7 @@ public class DomainControlTest : IClassFixture<LpFixture>
     [Fact]
     public async Task ADomainWithoutItsSeedKeyIsReportedSeparatelyFromInvalidData()
     {// NoData makes the startup skip the domain, while InvalidData terminates it.
-        var assignment = CreateAssignment("test", SeedKey.NewSignature(), "missing-authority");
+        var assignment = TestDomain.CreateUnsigned("test", SeedKey.NewSignature(), "missing-authority");
 
         Assert.Equal(T3csResult.NoData, await this.domainControl.AddDomain(assignment, cancellationToken: TestContext.Current.CancellationToken));
         Assert.Null(this.domainControl.GetDomainData(assignment.GetDomainHash()));
@@ -43,8 +42,8 @@ public class DomainControlTest : IClassFixture<LpFixture>
     {
         var seedKey1 = SeedKey.NewSignature();
         var seedKey2 = SeedKey.NewSignature();
-        var assignment1 = CreateAssignment("domain1", seedKey1, seedKey1.UnsafeToString());
-        var assignment2 = CreateAssignment("domain2", seedKey2, seedKey2.UnsafeToString());
+        var assignment1 = TestDomain.CreateUnsigned("domain1", seedKey1, seedKey1.UnsafeToString());
+        var assignment2 = TestDomain.CreateUnsigned("domain2", seedKey2, seedKey2.UnsafeToString());
         var hash1 = assignment1.GetDomainHash();
         var hash2 = assignment2.GetDomainHash();
 
@@ -114,7 +113,7 @@ public class DomainControlTest : IClassFixture<LpFixture>
     public async Task ADomainWithAnInvalidCertificateIsReportedAndRemovedAtTheStartup()
     {
         var seedKey = SeedKey.NewSignature();
-        var assignment = CreateAssignment("unsigned", seedKey, seedKey.UnsafeToString());
+        var assignment = TestDomain.CreateUnsigned("unsigned", seedKey, seedKey.UnsafeToString());
         var hash = assignment.GetDomainHash();
         Assert.Equal(T3csResult.Success, await this.domainControl.AddDomain(assignment, cancellationToken: TestContext.Current.CancellationToken));
 
@@ -144,18 +143,10 @@ public class DomainControlTest : IClassFixture<LpFixture>
         Assert.Null(this.domainControl.GetDomainData(assignment.GetDomainHash()));
 
         ui.Lines.Clear();
-        assignment = CreateAssignment("command", SeedKey.NewSignature(), "missing-authority");
+        assignment = TestDomain.CreateUnsigned("command", SeedKey.NewSignature(), "missing-authority");
         await this.AddDomain(ui, assignment);
         Assert.Equal(HashedString.Get(Hashed.Subcommands.InvalidCertificateProof), Assert.Single(ui.Lines));
         Assert.Null(this.domainControl.GetDomainData(assignment.GetDomainHash()));
-    }
-
-    private static DomainAssignment CreateAssignment(string name, SeedKey seedKey, string code)
-    {
-        var publicKey = seedKey.GetSignaturePublicKey();
-        var value = new Value(publicKey, 1, new Credit(default, [publicKey]));
-        var proof = new CertificateProof(new MergedProof(value), new NetNode());
-        return new DomainAssignment(name, code, proof);
     }
 
     private Task AddDomain(ScriptedUserInterfaceService ui, DomainAssignment assignment)

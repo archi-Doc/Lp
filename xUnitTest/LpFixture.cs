@@ -66,6 +66,26 @@ public class LpFixture : IAsyncLifetime
         return TestUnit.ReadLog(this.DataDirectory);
     }
 
+    /// <summary>
+    /// Runs an action, and gets only the logs that have been added.
+    /// </summary>
+    /// <param name="action">The action.</param>
+    /// <returns>The logs without the last line break.</returns>
+    public async Task<string> ReadLog(Func<Task> action)
+    {
+        var length = (await this.ReadLog()).Length;
+        await action();
+        return (await this.ReadLog())[length..].TrimEnd();
+    }
+
+    /// <summary>
+    /// Executes a command line as the console does.
+    /// </summary>
+    /// <param name="subcommand">The command line.</param>
+    /// <returns>A task that represents the command.</returns>
+    public Task Subcommand(string subcommand)
+        => this.ServiceProvider.GetRequiredService<LpUnit>().Subcommand(subcommand, TestContext.Current.CancellationToken);
+
     public virtual async ValueTask DisposeAsync()
     {// Save the data before terminating the root, and write all logs before waiting for the independent groups.
         var root = this.Context.ExecutionRoot;

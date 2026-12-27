@@ -21,18 +21,17 @@ public sealed class RemoteSubcommandTest : IClassFixture<LpNetworkFixture>, IDis
     private readonly LpNetworkFixture fixture;
     private readonly ExecutionStack stack;
     private readonly ScriptedUserInterfaceService ui = new();
-    private readonly bool skipValidation = NetAddress.SkipValidation;
+    private readonly LocalAddressScope localAddresses = new();
 
     public RemoteSubcommandTest(LpNetworkFixture fixture)
     {
         this.fixture = fixture;
         this.stack = fixture.ClientContext.ServiceProvider.GetRequiredService<ExecutionStack>();
         fixture.ServiceProvider.GetRequiredService<LpUnit>().NetUnit.Services.EnableNetService<IConnectionTestService>();
-        NetAddress.SkipValidation = true; // Otherwise, the command rejects the loopback address.
     }
 
     public void Dispose()
-        => NetAddress.SkipValidation = this.skipValidation;
+        => this.localAddresses.Dispose();
 
     [Fact]
     public async Task TheCommandsAreExecutedOnTheServer()
@@ -48,7 +47,7 @@ public sealed class RemoteSubcommandTest : IClassFixture<LpNetworkFixture>, IDis
     {
         this.Enter("freeze 1000", "freeze 0", "exit");
         var task = this.Execute(this.fixture.ServerNode);
-        await this.WaitFor(() => this.ui.Lines.Contains("[Server] Freeze for 1000 seconds"));
+        await Polling.WaitFor(() => this.ui.Lines.Contains("[Server] Freeze for 1000 seconds"));
         this.stack.LastCore!.SendSignal(ExecutionSignal.Cancel);
         await task;
         Assert.Contains(HashedString.Get(Hashed.Dialog.Canceled), this.ui.Lines);
@@ -60,7 +59,7 @@ public sealed class RemoteSubcommandTest : IClassFixture<LpNetworkFixture>, IDis
     {// Nobody can return the control.
         this.Enter("freeze 1000", "freeze 0");
         var task = this.Execute(this.fixture.ServerNode);
-        await this.WaitFor(() => this.ui.Lines.Contains("[Server] Freeze for 1000 seconds"));
+        await Polling.WaitFor(() => this.ui.Lines.Contains("[Server] Freeze for 1000 seconds"));
 
         using (var connection = await this.fixture.Client.Connect(this.fixture.ServerNode, Connection.ConnectMode.ReuseOnly))
         {// The connection of the command
@@ -85,7 +84,7 @@ public sealed class RemoteSubcommandTest : IClassFixture<LpNetworkFixture>, IDis
         });
 
         var task = this.Execute(new(new NetAddress(IPAddress.Loopback, (ushort)proxy.Port), this.fixture.ServerNode.PublicKey));
-        await this.WaitFor(() => this.stack.Count == 2); // The session and its command
+        await Polling.WaitFor(() => this.stack.Count == 2); // The session and its command
         this.stack.LastCore!.SendSignal(ExecutionSignal.Cancel);
         await task; // Otherwise, the prompt returns only after the timeout of the transmission (one minute).
         Assert.Equal(2, this.ui.InputTokens.Count);
@@ -134,15 +133,5 @@ public sealed class RemoteSubcommandTest : IClassFixture<LpNetworkFixture>, IDis
         using var group = new ExecutionGroup(this.fixture.ClientContext.ExecutionRoot);
         var command = ActivatorUtilities.CreateInstance<RemoteSubcommand>(this.fixture.ServiceProvider, this.ui, this.fixture.Client, this.stack);
         await command.Execute(new() { Node = node.ToString(), Code = (seedKey ?? this.fixture.RemoteSeedKey).UnsafeToString(), }, [], group.CancellationToken).WaitAsync(Timeout, TestContext.Current.CancellationToken);
-    }
-
-    private async Task WaitFor(Func<bool> condition)
-    {
-        using var source = CancellationTokenSource.CreateLinkedTokenSource(TestContext.Current.CancellationToken);
-        source.CancelAfter(Timeout);
-        while (!condition())
-        {
-            await Task.Delay(10, source.Token);
-        }
     }
 }
