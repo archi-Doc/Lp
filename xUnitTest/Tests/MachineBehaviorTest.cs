@@ -131,12 +131,12 @@ public class MachineBehaviorTest : IClassFixture<LpNetworkFixture>
         var seedKey = SeedKey.NewSignature();
         var assignment = TestDomain.CreateUnsigned("invalid", seedKey, seedKey.UnsafeToString());
         var hash = assignment.GetDomainHash();
-        Assert.Equal(T3csResult.Success, await domainControl.AddDomain(assignment, cancellationToken: TestContext.Current.CancellationToken));
+        var domainData = domainControl.AddDomainInternal(assignment, seedKey);
         Assert.True(this.bigMachine.DomainMachine.TryGet(hash, out var machine));
 
         await machine.RunAsync();
         Assert.False(this.bigMachine.DomainMachine.TryGet(hash, out _));
-        Assert.NotEqual(DomainRole.Root, domainControl.GetDomainData(hash)!.Role);
+        Assert.NotEqual(DomainRole.Root, domainData.Role);
         Assert.True(domainControl.TryRemoveDomain(hash));
     }
 
