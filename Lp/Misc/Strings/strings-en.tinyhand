@@ -38,6 +38,7 @@ Error=
   Connect="Could not connect to '{0}'"
   Authorization="Authorization error"
   NoPingFromContainer="Failed to receive a Ping response from the container"
+  InvalidOption="The value '{1}' of the option '{0}' is invalid"
   InvalidPublicKey="The public key of the option '{0}' is invalid, so the option is ignored"
   InvalidPrivateKey="PrivateKey is invalid"
   InvalidMasterKey="MasterKey is invalid"

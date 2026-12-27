@@ -38,6 +38,7 @@ Error=
   Connect="'{0}' に接続できませんでした"
   Authorization="Authorization error"
   NoPingFromContainer="Failed to receive a Ping response from the container"
+  InvalidOption="オプション '{0}' の値 '{1}' が正しくありません"
   InvalidPublicKey="オプション '{0}' の公開鍵が正しくないため、このオプションは無視されます"
   InvalidPrivateKey="PrivateKey is invalid"
   InvalidMasterKey="マスターキーが正しくありません"

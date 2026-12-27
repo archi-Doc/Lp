@@ -49,6 +49,14 @@ public class AuthoritySubcommandTest : IClassFixture<LpFixture>
         Assert.Contains($"[ERR {nameof(NewAuthoritySubcommand)}] {HashedString.Get(Hashed.Authority.AlreadyExists, this.name)}", log);
     }
 
+    [Fact]
+    public async Task AnUndefinedLifetimeIsRejected()
+    {// The parser accepts any number.
+        await this.Subcommand($"new-authority -name {this.name} -lifetime 5");
+        Assert.False(this.authorityControl.Exists(this.name));
+        Assert.Contains($"[ERR {nameof(NewAuthoritySubcommand)}] {HashedString.Get(Hashed.Error.InvalidOption, nameof(AuthoritySubcommandNewOptions.Lifetime), 5)}", await this.fixture.ReadLog());
+    }
+
     [Theory]
     [InlineData(false)]
     [InlineData(true)]
