@@ -93,15 +93,11 @@ public class CreditBenchmark
 
     public Benchmark.CreditB CreditB1 { get; private set; }
 
-    public Benchmark.CreditB CreditB3 { get; private set; }
-
     public byte[] Byte1 { get; private set; }
 
     public byte[] Byte3 { get; private set; }
 
     public byte[] ByteB1 { get; private set; }
-
-    public byte[] ByteB3 { get; private set; }
 
     public CreditBenchmark()
     {
@@ -111,12 +107,10 @@ public class CreditBenchmark
         this.Credit1 = new(this.PublicKey, 1);
         this.Credit3 = new(this.PublicKey, 3);
         this.CreditB1 = new(this.PublicKey, 1);
-        this.CreditB3 = new(this.PublicKey, 3);
 
         this.Byte1 = TinyhandSerializer.SerializeObject(this.Credit1);
         this.Byte3 = TinyhandSerializer.SerializeObject(this.Credit3);
         this.ByteB1 = TinyhandSerializer.SerializeObject(this.CreditB1);
-        this.ByteB3 = TinyhandSerializer.SerializeObject(this.CreditB3);
     }
 
     [GlobalSetup]
@@ -148,12 +142,6 @@ public class CreditBenchmark
     }
 
     [Benchmark]
-    public byte[] Serialize_CreditB3()
-    {
-        return TinyhandSerializer.SerializeObject(this.CreditB3);
-    }
-
-    [Benchmark]
     public Benchmark.Credit? Deserialize_Credit1()
     {
         return TinyhandSerializer.DeserializeObject<Benchmark.Credit>(this.Byte1);
@@ -169,11 +157,5 @@ public class CreditBenchmark
     public Benchmark.Credit? Deserialize_Credit3()
     {
         return TinyhandSerializer.DeserializeObject<Benchmark.Credit>(this.Byte3);
-    }
-
-    [Benchmark]
-    public Benchmark.CreditB? Deserialize_CreditB3()
-    {
-        return TinyhandSerializer.DeserializeObject<Benchmark.CreditB>(this.ByteB3);
     }
 }
