@@ -1,5 +1,6 @@
 ﻿// Copyright (c) All contributors. All rights reserved. Licensed under the MIT license.
 
+using System.Runtime.CompilerServices;
 using Lp.T3cs;
 using Netsphere.Crypto;
 using Tinyhand;
@@ -165,4 +166,37 @@ public class CryptoKeyTest
         Assert.False(key.TryDecrypt(original, ref defaultPublicKey));
         Assert.False(key.IsDecrypted);
     }
+
+    [Theory]
+    [InlineData(0)]
+    [InlineData(5)]
+    [InlineData(31)]
+    [InlineData(33)]
+    [InlineData(100)]
+    public void DataWithAnotherLengthIsNotDeserialized(int length)
+    {
+        var original = SeedKey.NewSignature();
+        var merger = SeedKey.NewEncryption();
+        var publicKey = original.GetSignaturePublicKey();
+        var mergerPublicKey = merger.GetEncryptionPublicKey();
+        var key = new CryptoKey(original, ref mergerPublicKey, true);
+        Assert.True(key.TryDecrypt(merger));
+
+        var encryptedChanged = key with { };
+        Encrypted(encryptedChanged) = new byte[length];
+        var decryptedChanged = key with { };
+        Decrypted(decryptedChanged) = new byte[length];
+        foreach (var malformed in new[] { encryptedChanged, decryptedChanged, })
+        {
+            var ownership = new CryptoOwnership(malformed, new Credit(default, [publicKey]));
+            Assert.Throws<TinyhandException>(() => TinyhandSerializer.Deserialize<CryptoKey>(TinyhandSerializer.Serialize(malformed)));
+            Assert.Throws<TinyhandException>(() => TinyhandSerializer.Deserialize<CryptoOwnership>(TinyhandSerializer.Serialize(ownership)));
+        }
+    }
+
+    [UnsafeAccessor(UnsafeAccessorKind.Field, Name = "encrypted")]
+    private static extern ref byte[]? Encrypted(CryptoKey key);
+
+    [UnsafeAccessor(UnsafeAccessorKind.Field, Name = "decrypted")]
+    private static extern ref byte[]? Decrypted(CryptoKey key);
 }

@@ -441,6 +441,16 @@ Failure:
         return (subId & SubKey_HashMask) == (hash & SubKey_HashMask);
     }
 
+    [TinyhandOnDeserialized]
+    private void OnDeserialized()
+    {// The constructors always create 32 bytes, and the other methods depend on it.
+        if ((this.encrypted is not null && this.encrypted.Length != SeedKeyHelper.PublicKeySize) ||
+            (this.decrypted is not null && this.decrypted.Length != SeedKeyHelper.PublicKeySize))
+        {
+            throw new TinyhandException("The size of the encrypted or decrypted public key is not valid.");
+        }
+    }
+
     private bool TryDecryptCore(SeedKey seedKey, EncryptionPublicKey publicKey)
     {
         Span<byte> material = stackalloc byte[CryptoBox.SharedSecretSize + sizeof(uint)]; // KeyMaterial + Salt
