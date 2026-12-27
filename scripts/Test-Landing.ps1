@@ -105,7 +105,7 @@ try {
     $data = Join-Path $outputDirectory 'data'
     $consoleArguments = $console, '-DataDirectory', $data, '-VaultPass', 'test', '-Lifespan', $lifespan
 
-    $test = Start-Step 'test' 'test', '--project', 'xUnitTest/xUnitTest.csproj', '-c', 'Release', '--no-build', '--fail-skips', 'on'
+    $test = Start-Step 'test' 'test', '--project', 'xUnitTest/xUnitTest.csproj', '-c', 'Release', '--no-build', '--fail-skips', ($IsWindows ? 'on' : 'off') # Some tests concern only Windows.
     Complete-Step (Start-Step 'console-new-data' $consoleArguments -CleanEnvironment) { Get-LogFailure $data 1 }
     Complete-Step (Start-Step 'console-saved-data' $consoleArguments -CleanEnvironment) { Get-LogFailure $data 2 }
     Complete-Step $test
