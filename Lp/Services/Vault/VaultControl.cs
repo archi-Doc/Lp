@@ -38,11 +38,18 @@ public partial class VaultControl
     private readonly IUserInterfaceService userInterfaceService;
     private readonly LpBase lpBase;
     private readonly string path;
+    private readonly SemaphoreSlim saveSemaphore = new(1, 1);
 
     #endregion
 
+    /// <summary>
+    /// Saves the vault. A failure is logged, and the changes remain in memory for the next save.<br/>
+    /// This method can be called at any time and by several threads: the saves run one after another, and each of them writes the state of the vault after its start.
+    /// </summary>
+    /// <returns>A <see cref="Task"/> that completes when the changes made before the call have been written, or when the save has failed.</returns>
     public async Task SaveAsync()
     {
+        await this.saveSemaphore.WaitAsync().ConfigureAwait(false); // A save uses one temporary file.
         try
         {
             var data = this.Root.SerializeVault();
@@ -78,6 +85,10 @@ public partial class VaultControl
         catch (Exception e)
         {
             this.logger.GetWriter(LogLevel.Error)?.Write(Hashed.Error.Save, this.path, e.Message);
+        }
+        finally
+        {
+            this.saveSemaphore.Release();
         }
     }
 

@@ -164,6 +164,26 @@ public sealed class VaultControlTest : IClassFixture<LpFixture>, IDisposable
     }
 
     [Fact]
+    public async Task ParallelSavesWriteEveryChange()
+    {
+        var vaultPath = Path.Combine(this.directory, "Vault.th");
+        var control = this.CreateVaultControl(new ScriptedUserInterfaceService(), vaultPath, "Data", "pass");
+        await control.LoadAsync();
+        var names = Enumerable.Range(0, 8).Select(x => $"Key{x}").ToArray();
+        await Task.WhenAll(names.Select(x => Task.Run(
+            async () =>
+            {
+                control.Root.AddByteArray(x, [1]);
+                await control.SaveAsync();
+            },
+            TestContext.Current.CancellationToken)));
+
+        Assert.Equal([vaultPath], Directory.GetFiles(this.directory));
+        Assert.Equal(names, await this.ReadNames(vaultPath));
+        Assert.DoesNotContain(HashedString.Get(Hashed.Error.Save, vaultPath, string.Empty), await this.fixture.ReadLog());
+    }
+
+    [Fact]
     public async Task AnItemThatCannotBeSavedIsKeptAndReported()
     {
         var vaultPath = Path.Combine(this.directory, "Vault.th");
@@ -205,6 +225,13 @@ public sealed class VaultControlTest : IClassFixture<LpFixture>, IDisposable
         await Assert.ThrowsAsync<PanicException>(control.LoadAsync);
         Assert.False(control.NewlyCreated);
         Assert.False(File.Exists(vaultPath));
+    }
+
+    private async Task<string[]> ReadNames(string path)
+    {
+        var control = this.CreateVaultControl(new ScriptedUserInterfaceService(), path, "Data", "pass");
+        await control.LoadAsync();
+        return control.Root.GetNames();
     }
 
     private VaultControl CreateVaultControl(IUserInterfaceService userInterfaceService, string vaultPath, string dataDirectoryName, string vaultPass = "")
