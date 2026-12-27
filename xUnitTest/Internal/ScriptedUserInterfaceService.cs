@@ -7,8 +7,8 @@ using Lp;
 namespace xUnitTest;
 
 /// <summary>
-/// An <see cref="IUserInterfaceService"/> that answers password prompts from a script, and ReadLine from <see cref="LineSource"/>.<br/>
-/// A <see langword="null"/> entry, or the end of the script, is answered as <see cref="InputResultKind.Terminated"/>.
+/// An <see cref="IUserInterfaceService"/> that records the output, and answers password prompts from a script, ReadLine from <see cref="LineSource"/> and yes/no prompts from <see cref="AnswersYes"/>.<br/>
+/// A prompt without an answer (e.g. a <see langword="null"/> entry, or the end of the script) returns <see cref="InputResultKind.Terminated"/>, unless <see cref="WaitsForCancellation"/> is set.
 /// </summary>
 internal sealed class ScriptedUserInterfaceService : IUserInterfaceService
 {
@@ -22,12 +22,12 @@ internal sealed class ScriptedUserInterfaceService : IUserInterfaceService
     public int PasswordRequests { get; private set; }
 
     /// <summary>
-    /// Gets the tokens of all requests for input, in order.
+    /// Gets the tokens of all prompts, in order. <see cref="ReadLineAsync"/> is not a prompt: it always returns <see cref="InputResultKind.Terminated"/>.
     /// </summary>
     public ConcurrentQueue<CancellationToken> InputTokens { get; } = new();
 
     /// <summary>
-    /// Gets the lines that the user sees. A text that contains newlines is several lines, as on the console.
+    /// Gets the lines that the user sees, without their colors. A text that contains newlines is several lines, as on the console. The text of <c>Write</c> is not recorded.
     /// </summary>
     public ConcurrentQueue<string> Lines { get; } = new(); // Remote output is written by several threads.
 
@@ -37,12 +37,12 @@ internal sealed class ScriptedUserInterfaceService : IUserInterfaceService
     public Func<string?>? LineSource { get; set; }
 
     /// <summary>
-    /// Gets or sets a value indicating whether a prompt without a scripted answer waits until it is canceled, instead of being terminated at once.
+    /// Gets or sets a value indicating whether a prompt without a scripted answer waits until it is canceled and returns <see cref="InputResultKind.Canceled"/>, instead of being terminated at once.
     /// </summary>
     public bool WaitsForCancellation { get; set; }
 
     /// <summary>
-    /// Gets or sets a value indicating whether a yes/no prompt is answered with yes.
+    /// Gets or sets a value indicating whether a yes/no prompt is answered with yes. Otherwise, it has no scripted answer, which is not the same as no.
     /// </summary>
     public bool AnswersYes { get; set; }
 

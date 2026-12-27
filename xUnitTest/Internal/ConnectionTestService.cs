@@ -6,7 +6,7 @@ using Netsphere;
 namespace xUnitTest;
 
 /// <summary>
-/// Lets a test end its connection on the side of the server. Enable it with <c>NetUnit.Services</c>.
+/// Lets a test end its connection, or only the remote console of it, on the side of the server. Enable it with <c>NetUnit.Services</c>.
 /// </summary>
 [NetService]
 public interface IConnectionTestService : INetService
@@ -14,7 +14,7 @@ public interface IConnectionTestService : INetService
     /// <summary>
     /// Releases the remote console of this connection, as Netsphere does about 10 seconds after a connection has been closed.
     /// </summary>
-    /// <returns>The result.</returns>
+    /// <returns><see cref="NetResult.Success"/>, or <see cref="NetResult.NotFound"/> if the connection has no remote console.</returns>
     Task<NetResult> ReleaseRemoteConsole();
 
     /// <summary>
@@ -24,6 +24,9 @@ public interface IConnectionTestService : INetService
     Task<NetResult> Close();
 }
 
+/// <summary>
+/// The server side of <see cref="IConnectionTestService"/>, which acts on the connection of the caller.
+/// </summary>
 [NetObject]
 public class ConnectionTestAgent : IConnectionTestService
 {

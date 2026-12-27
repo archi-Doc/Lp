@@ -10,7 +10,8 @@ namespace xUnitTest;
 /// <summary>
 /// Keeps the cached clocks (e.g. <see cref="Mics.FastCorrected"/>) up to date, as NetSender does in the application.<br/>
 /// Proof validation compares the signed time with <see cref="Mics.FastCorrected"/> within a margin of a few seconds,
-/// so tests that sign and validate would fail once the test run takes longer than that margin.
+/// so tests that sign and validate would fail once the test run takes longer than that margin.<br/>
+/// It is an assembly fixture: it runs during all tests, and no test class has to request it.
 /// </summary>
 public sealed class FastClockFixture : IDisposable
 {

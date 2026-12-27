@@ -7,10 +7,14 @@ using Lp.Data;
 namespace xUnitTest;
 
 /// <summary>
-/// Creates units for tests. Use it only in the test classes of <see cref="Lp.LpFixtureCollection"/>.
+/// Creates units with other options or services than <see cref="Lp.LpFixture"/>. Build a unit only in the test classes of <see cref="Lp.LpFixtureCollection"/>.
 /// </summary>
 internal static class TestUnit
 {
+    /// <summary>
+    /// Gets the path of a new temporary directory. It is not created here, and the test has to delete it.
+    /// </summary>
+    /// <returns>The path.</returns>
     public static string NewDataDirectory()
         => Path.Combine(Path.GetTempPath(), "LpTest", Guid.NewGuid().ToString("N"));
 
