@@ -145,4 +145,22 @@ public sealed partial class MasterKey : IStringConvertible<MasterKey>
         CryptographicOperations.ZeroMemory(seed);
         return (seedphrase, seedKey);
     }
+
+    /// <summary>
+    /// Parses a text that must be a master key as a whole. White space around the key and the padding of Base64 are accepted.
+    /// </summary>
+    /// <param name="text">The text.</param>
+    /// <param name="masterKey">The master key.</param>
+    /// <returns><see langword="true"/> if the text is valid. A master key has no checksum, so the length is the only sign of an additional character.</returns>
+    internal static bool TryParseWhole(ReadOnlySpan<char> text, [MaybeNullWhen(false)] out MasterKey masterKey)
+    {
+        text = text.Trim().TrimEnd('=');
+        if (text.Length != MaxStringLength)
+        {
+            masterKey = null;
+            return false;
+        }
+
+        return TryParse(text, out masterKey, out _);
+    }
 }

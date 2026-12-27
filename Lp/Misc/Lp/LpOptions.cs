@@ -114,7 +114,7 @@ public partial record LpOptions
         var key = this.MasterKey;
         if (!string.IsNullOrEmpty(key))
         {
-            if (!Lp.Services.MasterKey.TryParse(key, out var masterKey, out _))
+            if (!Lp.Services.MasterKey.TryParseWhole(key, out var masterKey))
             {
                 // this.logger?.GetWriter(LogLevel.Error)?.Write(Hashed.Error.InvalidMasterKey);
                 return false;
