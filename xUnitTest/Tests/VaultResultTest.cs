@@ -104,10 +104,28 @@ public class VaultResultTest : IClassFixture<LpFixture>
     [Fact]
     public void TheModifiedFlagIsRaisedByEveryMutation()
     {
-        var vaultControl = new Vault(null!);
-        Assert.False(vaultControl.ModifiedFlag);
-        vaultControl.AddByteArray(this.prefix + "x", [1]);
-        Assert.True(vaultControl.ModifiedFlag);
+        var parent = new Vault(null!);
+        Assert.False(parent.ModifiedFlag);
+        parent.AddVault("child", out var child);
+        Assert.True(parent.ModifiedFlag);
+
+        AssertModified(() => child.AddByteArray("bytes", [1]));
+        AssertModified(() => child.AddByteArray("bytes", [2])); // Replaces the item.
+        AssertModified(() => child.TryAddByteArray("bytes2", [1], out _));
+        AssertModified(() => child.AddObject("object", new ThrowingVaultObject()));
+        AssertModified(() => child.TryAddObject("object2", new ThrowingVaultObject(), out _));
+        AssertModified(() => child.AddVault("vault", out _));
+        AssertModified(() => child.TryAddVault("vault2", out _, out _));
+        AssertModified(() => child.Remove("bytes"));
+        AssertModified(() => child.SetPassword("pass"));
+
+        void AssertModified(Action mutation)
+        {
+            _ = parent.SerializeVault(); // Resets the flag of the child vault.
+            Assert.False(child.ModifiedFlag);
+            mutation();
+            Assert.True(child.ModifiedFlag);
+        }
     }
 
     [Fact]
