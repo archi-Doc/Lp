@@ -444,7 +444,11 @@ Failure:
     private bool TryDecryptCore(SeedKey seedKey, EncryptionPublicKey publicKey)
     {
         Span<byte> material = stackalloc byte[CryptoBox.SharedSecretSize + sizeof(uint)]; // KeyMaterial + Salt
-        seedKey.DeriveKeyMaterial(publicKey, material.Slice(0, CryptoBox.SharedSecretSize));
+        if (!seedKey.TryDeriveKeyMaterial(publicKey, material.Slice(0, CryptoBox.SharedSecretSize)))
+        {// Unusable public key.
+            return false;
+        }
+
         MemoryMarshal.Write(material.Slice(CryptoBox.SharedSecretSize), this.encryptionSalt); // Salt
         Blake3.Get256Span(material, material.Slice(0, Blake3.HashLength));
 

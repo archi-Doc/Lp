@@ -147,4 +147,22 @@ public class CryptoKeyTest
         Assert.True(restored.TryGetPublicKey(out var restoredPublicKey));
         Assert.Equal(publicKey, restoredPublicKey);
     }
+
+    [Fact]
+    public void TryDecryptReturnsFalseForAnUnusablePublicKey()
+    {// No key can be derived from a public key of zeros.
+        var original = SeedKey.NewSignature();
+        var merger = SeedKey.NewEncryption();
+        var mergerPublicKey = merger.GetEncryptionPublicKey();
+        var defaultPublicKey = default(EncryptionPublicKey);
+
+        Assert.True(CryptoKey.TryParse($"(:{new string('A', CryptoKey.EncryptedStringLength)})", out var key, out _));
+        Assert.False(key.TryDecrypt(merger));
+        Assert.False(key.TryDecrypt(original, ref mergerPublicKey));
+        Assert.False(key.IsDecrypted);
+
+        key = new CryptoKey(original, ref mergerPublicKey);
+        Assert.False(key.TryDecrypt(original, ref defaultPublicKey));
+        Assert.False(key.IsDecrypted);
+    }
 }
