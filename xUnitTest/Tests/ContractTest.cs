@@ -79,6 +79,7 @@ public class ContractTest
         Assert.False(new Contract(proof, 1, 2).Equals(new Contract(proof, 1, 2).StripProof()));
         Assert.False(new Contract(proof, 1, 2).Equals(default(Contract)));
         Assert.True(new Contract(proof, 1, 2).StripProof().Equals(new Contract(proof, 1, 2).StripProof()));
+        Assert.False(new Contract(proof, 1, 2).StripProof().Equals(new Contract(CreateProof(), 1, 2).StripProof()));
     }
 
     [Fact]
@@ -148,6 +149,34 @@ public class ContractTest
         {
             Assert.True(key.TrySign(proof, 60));
             Assert.Throws<TinyhandException>(() => TinyhandSerializer.Deserialize<Contract>(Serialize(null, proof)));
+        }
+    }
+
+    [Fact]
+    public void AdditionalMembersOfANewerVersionAreSkipped()
+    {
+        var writer = TinyhandWriter.CreateFromBytePool();
+        try
+        {
+            writer.WriteArrayHeader(2);
+            for (var i = 0; i < 2; i++)
+            {
+                writer.WriteArrayHeader(5);
+                writer.Write(new byte[32].AsSpan());
+                writer.Write(5L + i);
+                writer.Write(6L);
+                writer.WriteArrayHeader(1);
+                writer.Write(7L);
+                writer.Write(8L);
+            }
+
+            var contracts = TinyhandSerializer.Deserialize<Contract[]>(writer.FlushAndGetArray())!;
+            Assert.Equal([(5L, 6L), (6L, 6L)], contracts.Select(x => (x.Partial, x.Total)));
+            Assert.All(contracts, x => Assert.True(x.IsIdentifier));
+        }
+        finally
+        {
+            writer.Dispose();
         }
     }
 

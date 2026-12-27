@@ -1,10 +1,12 @@
 // Copyright (c) All contributors. All rights reserved. Licensed under the MIT license.
 
+using Arc.Crypto;
 using Lp;
 using Lp.Services;
 using Lp.T3cs;
 using Lp.T3cs.Domain;
 using Microsoft.Extensions.DependencyInjection;
+using Netsphere;
 using Netsphere.Crypto;
 using Tinyhand;
 using Xunit;
@@ -113,6 +115,85 @@ public class DomainControlTest : IClassFixture<LpFixture>
     }
 
     [Fact]
+    public async Task AStoredDomainIsKeptIfItsSeedKeyIsMissingAtTheStartup()
+    {// The authority can be added again.
+        var assignment = TestDomain.Create("lost-key", SeedKey.NewSignature(), "missing-authority");
+        var hash = assignment.GetDomainHash();
+        this.domainControl.AddDomainInternal(assignment, SeedKey.NewSignature());
+        Assert.True(this.bigMachine.DomainMachine.TryGet(hash, out var machine));
+        Assert.True(machine.Terminate()); // After a restart, only the data exists.
+
+        await this.domainControl.Prepare(this.fixture.Context);
+        Assert.Same(assignment, this.domainControl.GetDomainData(hash)?.DomainAssignment);
+        Assert.False(this.bigMachine.DomainMachine.TryGet(hash, out _));
+        var log = await this.fixture.ReadLog();
+        Assert.Contains(HashedString.Get(Hashed.Domain.FailedToRetrieveSeedKey, "lost-key"), log);
+        Assert.DoesNotContain(HashedString.Get(Hashed.Domain.Added, "lost-key"), log);
+
+        Assert.True(this.domainControl.TryRemoveDomain(hash));
+    }
+
+    [Fact]
+    public async Task AStoredDomainIsKeptIfItsCertificateHasExpired()
+    {
+        var seedKey = SeedKey.NewSignature();
+        var assignment = TestDomain.Create("expired", seedKey, seedKey.UnsafeToString());
+        SignExpired(assignment.CertificateProof, seedKey);
+        var hash = assignment.GetDomainHash();
+        this.domainControl.AddDomainInternal(assignment, seedKey);
+        Assert.True(this.bigMachine.DomainMachine.TryGet(hash, out var machine));
+        Assert.True(machine.Terminate()); // After a restart, only the data exists.
+
+        await this.domainControl.Prepare(this.fixture.Context);
+        Assert.Same(assignment, this.domainControl.GetDomainData(hash)?.DomainAssignment);
+        Assert.True(this.bigMachine.DomainMachine.TryGet(hash, out machine));
+        await machine.RunAsync();
+        Assert.True(this.bigMachine.DomainMachine.TryGet(hash, out _)); // The machine accepts the certificate too.
+        var log = await this.fixture.ReadLog();
+        Assert.DoesNotContain(HashedString.Get(Hashed.Domain.Invalid, "expired"), log);
+        Assert.Contains(HashedString.Get(Hashed.Domain.Added, "expired"), log);
+
+        Assert.True(this.domainControl.TryRemoveDomain(hash));
+    }
+
+    [Fact]
+    public async Task OnlyTheNodeWithTheKeyOfThePrimaryMergerIsTheRoot()
+    {
+        var owner = SeedKey.NewSignature();
+        SeedKey[] mergers = [SeedKey.NewSignature(), SeedKey.NewSignature()];
+        foreach (var x in new[] { null, SeedKey.NewSignature(), owner, mergers[1], mergers[0], })
+        {
+            var assignment = TestDomain.Create("root", owner, mergers, x?.UnsafeToString() ?? string.Empty);
+            Assert.Equal(T3csResult.Success, await this.domainControl.AddDomain(assignment, cancellationToken: TestContext.Current.CancellationToken));
+            var domainData = this.domainControl.GetDomainData(assignment.GetDomainHash())!;
+            domainData.DetermineRole();
+            Assert.Equal(x == mergers[0], domainData.Role == DomainRole.Root);
+        }
+
+        Assert.True(this.domainControl.TryRemoveDomain("root"));
+    }
+
+    [Fact]
+    public void TheListContainsTheNameOfEveryDomain()
+    {
+        var ui = new ScriptedUserInterfaceService();
+        var domainControl = ActivatorUtilities.CreateInstance<DomainControl>(this.fixture.ServiceProvider, ui); // Has its own domains.
+        domainControl.ListDomain();
+        Assert.Empty(ui.Lines);
+
+        string[] names = ["list-1", "list-2"];
+        foreach (var x in names)
+        {
+            domainControl.AddDomainInternal(TestDomain.Create(x, SeedKey.NewSignature(), string.Empty), default);
+        }
+
+        domainControl.ListDomain();
+        Assert.Equal(names.Length, ui.Lines.Count);
+        Assert.All(names, x => Assert.Single(ui.Lines, y => y.Contains(x)));
+        Assert.All(names, x => Assert.True(domainControl.TryRemoveDomain(x)));
+    }
+
+    [Fact]
     public async Task ADomainWithAnInvalidCertificateIsReportedAndRemovedAtTheStartup()
     {
         var seedKey = SeedKey.NewSignature();
@@ -126,11 +207,19 @@ public class DomainControlTest : IClassFixture<LpFixture>
         Assert.Contains(HashedString.Get(Hashed.Domain.Invalid, "unsigned"), await this.fixture.ReadLog());
     }
 
-    [Fact]
-    public async Task TheCommandConfirmsTheDomain()
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task TheCommandConfirmsTheDomain(bool expired)
     {// This node is not the root of the domain, so there is no other output.
         var ui = new ScriptedUserInterfaceService();
-        var assignment = TestDomain.Create("command", SeedKey.NewSignature(), SeedKey.NewSignature().UnsafeToString());
+        var owner = SeedKey.NewSignature();
+        var assignment = TestDomain.Create("command", owner, SeedKey.NewSignature().UnsafeToString());
+        if (expired)
+        {
+            SignExpired(assignment.CertificateProof, owner);
+        }
+
         await this.AddDomain(ui, assignment);
         Assert.Equal(HashedString.Get(Hashed.Domain.Added, "command"), Assert.Single(ui.Lines));
         Assert.True(this.domainControl.TryRemoveDomain(assignment.GetDomainHash()));
@@ -150,6 +239,16 @@ public class DomainControlTest : IClassFixture<LpFixture>
         await this.AddDomain(ui, assignment);
         Assert.Equal(HashedString.Get(Hashed.Subcommands.InvalidCertificateProof), Assert.Single(ui.Lines));
         Assert.Null(this.domainControl.GetDomainData(assignment.GetDomainHash()));
+    }
+
+    private static void SignExpired(CertificateProof proof, SeedKey owner)
+    {// Only the period has passed; the signature is correct.
+        typeof(Proof).GetProperty(nameof(Proof.SignedMics))!.SetValue(proof, proof.SignedMics - Mics.FromSeconds(120)); // The certificate is valid for 60 seconds.
+        var signature = new byte[CryptoSign.SignatureSize];
+        owner.Sign(MergerProofTest.GetSignedData(proof), signature);
+        Assert.True(proof.SetSignature(new(0, signature)));
+        Assert.False(proof.ValidateAndVerify());
+        Assert.True(proof.ValidateAndVerify(ValidationOption.IgnoreExpiration));
     }
 
     private Task AddDomain(ScriptedUserInterfaceService ui, DomainAssignment assignment)

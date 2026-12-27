@@ -133,8 +133,36 @@ public class CreditStructureTest
     [InlineData("@")]
     [InlineData("Originator/Merger")]
     [InlineData("@Originator")]
+    [InlineData("@{0}")]
+    [InlineData("@{0}+{1}")]
+    [InlineData("@{0}/x")]
+    [InlineData("@{0}/{1}/{1}")]
+    [InlineData("@{0}/{1}+")]
+    [InlineData("@{0}/{1}+x")]
+    [InlineData("@{0}/{1}+{1}/{1}")]
+    [InlineData("@{0}/{1}+{1}+x")]
+    [InlineData("@{0}/{1}+{1}+{1}+{1}")] // More than LpConstants.MaxMergers
     public void MalformedTextIsRejected(string text)
-        => Assert.False(Credit.TryParse(text, out _, out _));
+    {// {0} is a valid identifier, and {1} is a valid merger.
+        Assert.False(Credit.TryParse(string.Format(text, LpConstants.LpIdentifier, LpConstants.LpPublicKey), out var credit, out _));
+        Assert.Null(credit);
+    }
+
+    [Theory]
+    [InlineData(1)]
+    [InlineData(2)]
+    [InlineData(3)]
+    public void EveryMergerMustBeValid(int mergerCount)
+    {
+        var keys = Enumerable.Repeat(SeedKey.NewSignature().GetSignaturePublicKey(), mergerCount).ToArray();
+        for (var i = 0; i < mergerCount; i++)
+        {
+            Assert.True(new Credit(default, keys).Validate());
+            var invalidKeys = keys.ToArray();
+            invalidKeys[i] = default;
+            Assert.False(new Credit(default, invalidKeys).Validate());
+        }
+    }
 
     [Fact]
     public void EqualityDistinguishesIdentifiersAndMergerLists()
@@ -162,6 +190,27 @@ public class CreditStructureTest
         Assert.True(identity.Validate());
         Assert.NotNull(identity.ToCredit());
         Assert.Null(new CreditIdentity(default, key, []).ToCredit());
+    }
+
+    [Theory]
+    [InlineData(LpConstants.MaxMergers, true)]
+    [InlineData(LpConstants.MaxMergers + 1, false)]
+    public void AReceivedIdentityWithTooManyMergersIsInvalid(int mergerCount, bool expected)
+    {// Deserialization does not apply the limit.
+        var key = SeedKey.NewSignature().GetSignaturePublicKey();
+        byte[] data =
+        [
+            0x94, // [SourceIdentifier, Originator, nil, Mergers]
+            .. TinyhandSerializer.Serialize(LpConstants.LpIdentifier),
+            .. TinyhandSerializer.Serialize(key),
+            0xc0,
+            .. TinyhandSerializer.Serialize(Enumerable.Repeat(key, mergerCount).ToArray()),
+        ];
+
+        var identity = TinyhandSerializer.Deserialize<CreditIdentity>(data)!;
+        Assert.Equal(mergerCount, identity.Mergers.Length);
+        Assert.Equal(expected, identity.Validate());
+        Assert.Equal(expected, identity.ToCredit() is not null);
     }
 
     [Fact]

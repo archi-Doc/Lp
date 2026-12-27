@@ -32,11 +32,33 @@ public class ObjectEqualityTest
     {
         Check(this.credit, new Credit(default, [this.publicKey, this.publicKey]));
         Check(this.value, new Value(this.publicKey, 2, this.credit));
+        Check(this.value, new Value(SeedKey.NewSignature().GetSignaturePublicKey(), 1, this.credit));
+        Check(this.value, new Value(this.publicKey, 1, new Credit(default, [this.publicKey, this.publicKey])));
         Check(new CodeAndCredit("Code", this.credit), new CodeAndCredit("Code2", this.credit));
+        Check(new CodeAndCredit("Code", this.credit), new CodeAndCredit("Code", new Credit(default, [this.publicKey, this.publicKey])));
 
         var order = new Order();
         typeof(Order).GetProperty(nameof(Order.Credit))!.SetValue(order, this.credit);
         Check(order, new Order());
+    }
+
+    [Fact]
+    public void CryptoKeys()
+    {
+        var publicKey = this.publicKey;
+        var mergerKey = SeedKey.NewEncryption().GetEncryptionPublicKey();
+        var otherPublicKey = SeedKey.NewSignature().GetSignaturePublicKey();
+        var key = new CryptoKey(ref publicKey);
+        Check(key, new CryptoKey(ref otherPublicKey));
+        Check(key, new CryptoKey(ref publicKey, true)); // Another sub key
+
+        var encryptedKey = new CryptoKey(this.seedKey, ref mergerKey);
+        Check(encryptedKey, new CryptoKey(SeedKey.NewSignature(), ref mergerKey));
+        Check(encryptedKey, key);
+
+        var ownership = new CryptoOwnership(key, this.credit);
+        Check(ownership, new CryptoOwnership(encryptedKey, this.credit));
+        Check(ownership, new CryptoOwnership(key, new Credit(default, [this.publicKey, this.publicKey])));
     }
 
     [Fact]

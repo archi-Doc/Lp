@@ -32,6 +32,82 @@ public class LinkageSignatureTest
         Assert.True(LinkLinkage.TryCreate(evidence1, evidence2, out var link));
         Assert.True(linker.TrySign(link));
         Assert.True(link.ValidateAndVerify());
+
+        Assert.True(MergeableLinkage.TryCreate(evidence1, evidence2, out var mergeable));
+        Assert.True(linker.TrySign(mergeable));
+        Assert.True(mergeable.ValidateAndVerify());
+
+        Assert.True(EvolLinkage.TryCreate(evidence1, evidence2, out var evol));
+        Assert.True(linker.TrySign(evol));
+        Assert.True(evol.ValidateAndVerify());
+    }
+
+    [Fact]
+    public void ALinkageNeedsTheSignaturesOfAllMergersOfBothSides()
+    {
+        var linker = SeedKey.NewSignature();
+        var (evidence1, evidence2, mergers1, mergers2) = CreateEvidencesOfTwoCredits(linker);
+        Assert.All(mergers1, x => Assert.True(x.TrySign(evidence1)));
+        Assert.All(mergers2, x => Assert.True(x.TrySign(evidence2)));
+        Assert.True(Linkage.TryCreate(evidence1, evidence2, out var linkage));
+        Assert.True(linker.TrySign(linkage));
+        Assert.True(linkage.ValidateAndVerify());
+
+        foreach (var x in new[]
+        {
+            nameof(Linkage.MergerSignature10), nameof(Linkage.MergerSignature11), nameof(Linkage.MergerSignature12),
+            nameof(Linkage.MergerSignature20), nameof(Linkage.MergerSignature21), nameof(Linkage.MergerSignature22),
+        })
+        {
+            var property = typeof(Linkage).GetProperty(x)!;
+            var signature = (byte[])property.GetValue(linkage)!;
+            byte[] tampered = [.. signature];
+            tampered[0] ^= 1;
+            foreach (var y in new[] { null, tampered, })
+            {
+                property.SetValue(linkage, y);
+                Assert.True(linker.TrySign(linkage)); // The signature of the linker does not replace the missing one.
+                Assert.False(linkage.ValidateAndVerify(), x);
+            }
+
+            property.SetValue(linkage, signature);
+        }
+
+        Assert.True(linker.TrySign(linkage));
+        Assert.True(linkage.ValidateAndVerify());
+    }
+
+    [Fact]
+    public void EvidencesThatAreNotSignedByAllMergersDoNotCreateALinkage()
+    {
+        for (var side = 0; side < 2; side++)
+        {// Only this side is incomplete.
+            var (evidence1, evidence2, mergers1, mergers2) = CreateEvidencesOfTwoCredits(SeedKey.NewSignature());
+            var (evidence, mergers) = side == 0 ? (evidence1, mergers1) : (evidence2, mergers2);
+            var (otherEvidence, otherMergers) = side == 0 ? (evidence2, mergers2) : (evidence1, mergers1);
+            Assert.All(otherMergers, x => Assert.True(x.TrySign(otherEvidence)));
+            foreach (var x in mergers)
+            {
+                Assert.False(Linkage.TryCreate(evidence1, evidence2, out _));
+                Assert.True(x.TrySign(evidence));
+            }
+
+            Assert.True(Linkage.TryCreate(evidence1, evidence2, out _));
+        }
+    }
+
+    [Fact]
+    public void TheOrderOfTheEvidencesDoesNotMatter()
+    {
+        var linker = SeedKey.NewSignature();
+        var (evidence1, evidence2, mergers1, mergers2) = CreateEvidencesOfTwoCredits(linker);
+        Assert.All(mergers1, x => Assert.True(x.TrySign(evidence1)));
+        Assert.All(mergers2, x => Assert.True(x.TrySign(evidence2)));
+        Assert.True(Linkage.TryCreate(evidence2, evidence1, out var linkage));
+        Assert.Same(evidence1.Proof1, linkage.Proof1);
+        Assert.Same(evidence2.Proof2, linkage.Proof2);
+        Assert.True(linker.TrySign(linkage));
+        Assert.True(linkage.ValidateAndVerify());
     }
 
     [Fact]
@@ -98,9 +174,11 @@ public class LinkageSignatureTest
         Assert.True(linkage.ValidateAndVerify());
     }
 
-    [Fact]
-    public void EvidencesWithDifferentProofsDoNotCreateALinkage()
-    {// The first evidence does not verify the second proof.
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void EvidencesWithDifferentProofsDoNotCreateALinkage(bool secondProof)
+    {// An evidence does not verify the proof of the other side.
         var owner = SeedKey.NewSignature();
         var merger = SeedKey.NewSignature();
         var linkerKey = SeedKey.NewSignature().GetSignaturePublicKey();
@@ -111,15 +189,15 @@ public class LinkageSignatureTest
         var proof2 = new LinkProof(linkerKey, new Value(ownerKey, 2, credit));
         Assert.True(merger.TrySign(proof1, 60));
         Assert.True(merger.TrySign(proof2, 60));
-        var tampered = TinyhandSerializer.Deserialize<LinkProof>(TinyhandSerializer.Serialize(proof2))!;
+        var tampered = TinyhandSerializer.Deserialize<LinkProof>(TinyhandSerializer.Serialize(secondProof ? proof2 : proof1))!;
         typeof(ContractableProofWithSigner).GetProperty(nameof(LinkProof.Value))!.SetValue(tampered, new Value(ownerKey, 1_000_000, credit));
         Assert.False(tampered.ValidateAndVerify());
-        Assert.False(new Contract(proof2).Equals(new Contract(tampered)));
+        Assert.False(new Contract(secondProof ? proof2 : proof1).Equals(new Contract(tampered)));
 
         var now = Mics.GetCorrected();
         var expiration = now + Mics.FromSeconds(60);
-        var evidence1 = new ContractableEvidence(true, proof1, tampered, now, expiration);
-        var evidence2 = new ContractableEvidence(false, proof1, proof2, now, expiration);
+        var evidence1 = new ContractableEvidence(true, proof1, secondProof ? tampered : proof2, now, expiration);
+        var evidence2 = new ContractableEvidence(false, secondProof ? proof1 : tampered, proof2, now, expiration);
         Assert.True(merger.TrySign(evidence1));
         Assert.True(merger.TrySign(evidence2));
         Assert.True(evidence1.ValidateAndVerify());
@@ -293,6 +371,25 @@ public class LinkageSignatureTest
         }
 
         return (evidence1, evidence2, merger1.GetSignaturePublicKey(), merger2.GetSignaturePublicKey());
+    }
+
+    private static (ContractableEvidence Evidence1, ContractableEvidence Evidence2, SeedKey[] Mergers1, SeedKey[] Mergers2) CreateEvidencesOfTwoCredits(SeedKey linker)
+    {// The mergers have not signed the evidences.
+        var mergers1 = Enumerable.Range(0, LpConstants.MaxMergers).Select(_ => SeedKey.NewSignature()).ToArray();
+        var mergers2 = Enumerable.Range(0, LpConstants.MaxMergers).Select(_ => SeedKey.NewSignature()).ToArray();
+        var proof1 = CreateProof(mergers1);
+        var proof2 = CreateProof(mergers2);
+        var now = Mics.GetCorrected();
+        var expiration = now + Mics.FromSeconds(60);
+        return (new(true, proof1, proof2, now, expiration), new(false, proof1, proof2, now, expiration), mergers1, mergers2);
+
+        LinkProof CreateProof(SeedKey[] mergers)
+        {
+            var credit = new Credit(default, [.. mergers.Select(x => x.GetSignaturePublicKey())]);
+            var proof = new LinkProof(linker.GetSignaturePublicKey(), new Value(SeedKey.NewSignature().GetSignaturePublicKey(), 1, credit));
+            Assert.True(mergers[^1].TrySignAndValidate(proof, 60));
+            return proof;
+        }
     }
 
     private static byte[] ReplaceContract2(AccountableLinkage linkage, int extraLength)

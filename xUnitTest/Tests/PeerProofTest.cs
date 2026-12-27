@@ -28,6 +28,7 @@ public class PeerProofTest
             expected.Add(peer);
         }
 
+        var selected = new HashSet<PeerProof>();
         for (var i = 0; i < 1000; i++)
         {
             var peer = peers.GetRandomInternal();
@@ -39,7 +40,10 @@ public class PeerProofTest
             {
                 Assert.NotNull(peer);
                 Assert.Contains(peer, expected);
+                selected.Add(peer);
             }
         }
+
+        Assert.True(selected.Count > 1 || count < 2); // Not always the first peer
     }
 }

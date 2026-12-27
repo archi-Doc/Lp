@@ -35,6 +35,21 @@ public class OrderTest
         Assert.False(new Order().ValidateAndVerify());
     }
 
+    [Fact]
+    public void AnOrderNeedsAnAuthorityAndItsSignature()
+    {
+        var publicKey = SeedKey.NewSignature().GetSignaturePublicKey();
+        var order = new Order();
+        typeof(Order).GetProperty(nameof(Order.Credit))!.SetValue(order, new Credit(default, [publicKey]));
+        Assert.False(order.Validate());
+
+        typeof(Order).GetProperty(nameof(Order.Authority))!.SetValue(order, publicKey);
+        Assert.True(order.Validate());
+        Assert.False(order.ValidateAndVerify());
+        typeof(Order).GetProperty(nameof(Order.Signature))!.SetValue(order, new byte[64]);
+        Assert.False(order.ValidateAndVerify());
+    }
+
     [Theory]
     [InlineData(nameof(Order.OrderType), Order.Type.Ask)]
     [InlineData(nameof(Order.Point), 123L)]

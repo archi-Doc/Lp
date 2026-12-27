@@ -32,6 +32,52 @@ public class ProofValidationTest
         Assert.False(probe.Validate(ValidationOption.IgnoreSignatureBeforeSigning | ValidationOption.IgnoreExpiration));
     }
 
+    [Theory]
+    [InlineData(-30, true)]
+    [InlineData(-120, false)] // Expired a minute ago.
+    [InlineData(60, false)] // Signed in the future.
+    public void AProofIsValidOnlyDuringItsPeriod(int signedSeconds, bool expected)
+    {// The margin for different clocks is 5 seconds.
+        var proof = new ProofProbe(60, 1, Mics.GetCorrected() + Mics.FromSeconds(signedSeconds));
+        Assert.Equal(expected, proof.Validate(default));
+        Assert.True(proof.Validate(ValidationOption.IgnoreExpiration));
+    }
+
+    [Fact]
+    public void AProofNeedsASigningTimeAndAPermittedValidity()
+    {
+        var now = Mics.GetCorrected();
+        Assert.True(new ProofProbe(LpConstants.DefaultProofMaxValiditySeconds, 1, now).Validate(default));
+        Assert.False(new ProofProbe(LpConstants.DefaultProofMaxValiditySeconds + 1, 1, now).Validate(ValidationOption.IgnoreExpiration));
+
+        Assert.False(new ProofProbe(60).Validate(ValidationOption.IgnoreExpiration));
+        Assert.True(new ProofProbe(60).Validate(ValidationOption.IgnoreSignatureBeforeSigning));
+    }
+
+    [Fact]
+    public void TheProofsOfTheNodesAreValidForADayAtMost()
+    {
+        var key = SeedKey.NewSignature();
+        var publicKey = key.GetSignaturePublicKey();
+        foreach (var x in new Proof[] { new MergerProof(publicKey), new PeerProof(publicKey), new CredentialProof(publicKey, CredentialKind.Merger, CredentialProofTest.CreateState("Name")), })
+        {
+            Assert.False(key.TrySign(x, Seconds.FromDays(1) + 1));
+            Assert.True(key.TrySignAndValidate(x, Seconds.FromDays(1)));
+        }
+    }
+
+    [Fact]
+    public void AProofAcceptsOnlyItsOwnSignature()
+    {
+        var key = SeedKey.NewSignature();
+        var proof = new PeerProof(key.GetSignaturePublicKey());
+        Assert.True(key.TrySign(proof, 60));
+        Assert.False(proof.SetSignature(new(1, new byte[64]))); // For an evidence with several signatures.
+        Assert.False(proof.SetSignature(new(0, null)));
+        Assert.False(proof.SetSignature(default));
+        Assert.True(proof.ValidateAndVerify());
+    }
+
     [Fact]
     public void SigningAssignsAUniqueIdOnlyIfThereIsNone()
     {
@@ -121,6 +167,40 @@ public class ProofValidationTest
     }
 
     [Theory]
+    [InlineData(PermittedSigner.Owner)]
+    [InlineData(PermittedSigner.Merger)]
+    [InlineData(PermittedSigner.LpKey)]
+    public void OnlyAPermittedSignerIsAccepted(PermittedSigner permittedSigner)
+    {
+        var owner = SeedKey.NewSignature().GetSignaturePublicKey();
+        var merger = SeedKey.NewSignature().GetSignaturePublicKey();
+        var value = new Value(owner, 1, new Credit(default, [merger]));
+        Check(PermittedSigner.Owner, 0, owner);
+        Check(PermittedSigner.Merger, 1, merger);
+        Check(PermittedSigner.LpKey, -1, LpConstants.LpPublicKey);
+
+        void Check(PermittedSigner kind, int signer, SignaturePublicKey publicKey)
+        {
+            var expected = kind == permittedSigner;
+            var proof = new SignerProbe(value, 0, permittedSigner);
+            Assert.Equal(expected, proof.PrepareForSigning(ref publicKey, 60));
+            var contractableProof = new ContractSignerProbe(value, 0, permittedSigner);
+            Assert.Equal(expected, contractableProof.PrepareForSigning(ref publicKey, 60));
+            if (expected)
+            {
+                Assert.Equal((signer, publicKey), (proof.Signer, proof.GetSignatureKey()));
+                Assert.Equal((signer, publicKey), (contractableProof.Signer, contractableProof.GetSignatureKey()));
+            }
+
+            // A received proof names its signer itself.
+            proof = new(value, signer, permittedSigner);
+            Assert.Equal(expected, proof.Validate(ValidationOption.IgnoreSignatureBeforeSigning));
+            contractableProof = new(value, signer, permittedSigner);
+            Assert.Equal(expected, contractableProof.Validate(ValidationOption.IgnoreSignatureBeforeSigning));
+        }
+    }
+
+    [Theory]
     [InlineData(2)]
     [InlineData(3)]
     [InlineData(4)]
@@ -179,6 +259,24 @@ public class ProofValidationTest
         Assert.Equal(expected, owner.TrySignAndValidate(new ValueProof(value), 60));
         Assert.Equal(expected, owner.TrySignAndValidate(new TransferProof(value), 60));
         Assert.Equal(expected, new ContractValueProbe(value).Validate(ValidationOption.IgnoreSignatureBeforeSigning));
+    }
+
+    [Fact]
+    public void AValueNeedsAnOwner()
+    {
+        var credit = new Credit(default, [SeedKey.NewSignature().GetSignaturePublicKey()]);
+        Assert.False(new Value(default, 1, credit).Validate());
+    }
+
+    [Fact]
+    public void OnlyTheOwnerSignsAContractableProofWithAValue()
+    {
+        var publicKey = SeedKey.NewSignature().GetSignaturePublicKey();
+        var otherKey = SeedKey.NewSignature().GetSignaturePublicKey();
+        var proof = new ContractValueProbe(new Value(publicKey, 1, new Credit(default, [otherKey])));
+        Assert.False(proof.PrepareForSigning(ref otherKey, 60));
+        Assert.True(proof.PrepareForSigning(ref publicKey, 60));
+        Assert.Equal(publicKey, proof.GetSignatureKey());
     }
 
     [Theory]
@@ -357,10 +455,11 @@ public class ProofValidationTest
 
     private sealed class ProofProbe : Proof
     {
-        public ProofProbe(int validity, int signId = 0)
+        public ProofProbe(int validity, int signId = 0, long signedMics = 0)
         {
             this.ValiditySeconds = validity;
             this.SignId = signId;
+            this.SignedMics = signedMics;
         }
 
         public override SignaturePublicKey GetSignatureKey() => default;
@@ -368,26 +467,28 @@ public class ProofValidationTest
 
     private sealed class SignerProbe : ProofWithSigner
     {
-        public SignerProbe(Value value, int signer)
+        public SignerProbe(Value value, int signer, PermittedSigner permittedSigner = PermittedSigner.Merger | PermittedSigner.LpKey)
             : base(value)
         {
             this.Signer = signer;
             this.ValiditySeconds = 60;
+            this.PermittedSigner = permittedSigner;
         }
 
-        public override PermittedSigner PermittedSigner => PermittedSigner.Merger | PermittedSigner.LpKey;
+        public override PermittedSigner PermittedSigner { get; }
     }
 
     private sealed class ContractSignerProbe : ContractableProofWithSigner
     {
-        public ContractSignerProbe(Value value, int signer)
+        public ContractSignerProbe(Value value, int signer, PermittedSigner permittedSigner = PermittedSigner.Merger | PermittedSigner.LpKey)
             : base(default, value)
         {
             this.Signer = signer;
             this.ValiditySeconds = 60;
+            this.PermittedSigner = permittedSigner;
         }
 
-        public override PermittedSigner PermittedSigner => PermittedSigner.Merger | PermittedSigner.LpKey;
+        public override PermittedSigner PermittedSigner { get; }
     }
 
     private sealed class ContractValueProbe : ContractableProofWithValue

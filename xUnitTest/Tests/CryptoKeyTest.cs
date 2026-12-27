@@ -131,6 +131,37 @@ public class CryptoKeyTest
         Assert.True(key.TryDecrypt(merger));
     }
 
+    [Fact]
+    public void AnEncryptedKeyIsNotEqualToTheRawKeyWithTheSameBytes()
+    {
+        var mergerPublicKey = SeedKey.NewEncryption().GetEncryptionPublicKey();
+        var key = new CryptoKey(SeedKey.NewSignature(), ref mergerPublicKey);
+        var raw = key with { };
+        Assert.Equal(key, raw);
+
+        Encrypted(raw) = null;
+        Assert.False(key.Equals(raw));
+        Assert.False(raw.Equals(key));
+    }
+
+    [Fact]
+    public void DecryptingAKeyWithAKnownPublicKeyKeepsIt()
+    {
+        var original = SeedKey.NewSignature();
+        var publicKey = original.GetSignaturePublicKey();
+        var merger = SeedKey.NewEncryption();
+        var mergerPublicKey = merger.GetEncryptionPublicKey();
+        var decrypted = new CryptoKey(original, ref mergerPublicKey);
+        Assert.True(decrypted.TryDecrypt(merger));
+        foreach (var key in new[] { new CryptoKey(ref publicKey), decrypted, })
+        {
+            Assert.True(key.TryDecrypt(SeedKey.NewEncryption()));
+            Assert.True(key.TryDecrypt(SeedKey.NewSignature(), ref mergerPublicKey));
+            Assert.True(key.TryGetPublicKey(out var actual));
+            Assert.Equal(publicKey, actual);
+        }
+    }
+
     [Theory]
     [InlineData(false, false)]
     [InlineData(false, true)]
@@ -260,6 +291,7 @@ public class CryptoKeyTest
         var key = encrypted ? new CryptoKey(original, ref mergerPublicKey, subKey) : new CryptoKey(ref publicKey, subKey);
         Assert.True(key.Validate());
         Assert.True(CryptoOwnership.TryCreate(key, credit, out _));
+        Assert.False(CryptoOwnership.TryCreate(key, Credit.UnsafeConstructor(), out _));
 
         SubKey(key) = 316; // The lower 10 bits are not the hash of the upper bits.
         Assert.False(key.ValidateSubKey());

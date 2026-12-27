@@ -44,6 +44,44 @@ public class SeedKeySigningTest
     }
 
     [Fact]
+    public void OnlyTheResponsibleKeyCanSignAProofOfAValue()
+    {// Each role has its own key, so that a mistaken role is noticed.
+        var owner = SeedKey.NewSignature();
+        var recipient = SeedKey.NewSignature();
+        SeedKey[] mergers = [SeedKey.NewSignature(), SeedKey.NewSignature()];
+        var ownerKey = owner.GetSignaturePublicKey();
+        var recipientKey = recipient.GetSignaturePublicKey();
+        var credit = new Credit(default, [.. mergers.Select(x => x.GetSignaturePublicKey())]);
+        var value = new Value(ownerKey, 1, credit);
+
+        Check(new ValueProof(value), owner);
+        Check(new TransferProof(value), owner);
+        Check(new TransferProof2(credit, new CryptoKey(ref ownerKey), new CryptoKey(ref recipientKey)), owner);
+        Check(new EvolProof(default, value, new Value(recipientKey, 1, credit), default), owner);
+        Check(TestDomain.Create("n", owner, mergers, string.Empty).CertificateProof, owner);
+        Check(new MergedProof(value), mergers);
+        Check(new LinkProof(default, value), mergers);
+
+        void Check(Proof proof, params SeedKey[] signers)
+        {
+            foreach (var x in new[] { owner, recipient, mergers[0], mergers[1], })
+            {
+                if (signers.Contains(x))
+                {
+                    Assert.True(x.TrySignAndValidate(proof, 60));
+                    Assert.Equal(x.GetSignaturePublicKey(), proof.GetSignatureKey());
+                }
+                else
+                {
+                    var signature = proof.Signature;
+                    Assert.False(x.TrySign(proof, 60));
+                    Assert.Same(signature, proof.Signature);
+                }
+            }
+        }
+    }
+
+    [Fact]
     public void SigningACertificateRequiresTheOwner()
     {
         var owner = SeedKey.NewSignature();
@@ -116,6 +154,68 @@ public class SeedKeySigningTest
         Assert.True(merger0.TrySign(evidence));
         Assert.True(merger1.TrySign(evidence));
         Assert.True(evidence.ValidateAndVerify());
+    }
+
+    [Fact]
+    public void AnEvidenceNeedsTheSignatureOfEveryMerger()
+    {
+        var owner = SeedKey.NewSignature();
+        var mergers = Enumerable.Range(0, LpConstants.MaxMergers).Select(_ => SeedKey.NewSignature()).ToArray();
+        var evidence = CreateEvidence(owner, mergers);
+        for (var i = 0; i < mergers.Length; i++)
+        {
+            Assert.False(evidence.ValidateAndVerify());
+            Assert.True(evidence.ValidateAndVerify(mergerIndex: i)); // Only the mergers before this one.
+            Assert.False(evidence.ValidateAndVerify(mergerIndex: i + 1));
+
+            Assert.True(mergers[i].TrySign(evidence));
+            Assert.True(evidence.ValidateAndVerify(mergerIndex: i + 1));
+
+            evidence.GetSignature(i)![0] ^= 1;
+            Assert.False(evidence.ValidateAndVerify(mergerIndex: i + 1));
+            evidence.GetSignature(i)![0] ^= 1;
+        }
+
+        Assert.True(evidence.ValidateAndVerify());
+    }
+
+    [Fact]
+    public void AnEvidenceNeedsASignedProof()
+    {// The signatures of the mergers do not replace the signature of the owner.
+        var owner = SeedKey.NewSignature();
+        var merger = SeedKey.NewSignature();
+        var proof = new RequestMergeProof(new Credit(default, [merger.GetSignaturePublicKey()]), owner.GetSignaturePublicKey());
+        Assert.True(owner.TrySign(proof, 60));
+        proof.Signature[0] ^= 1;
+        var evidence = new MergedEvidence(proof, 100);
+        Assert.True(merger.TrySign(evidence));
+        Assert.True(evidence.ValidateAndVerifyExceptProof(default));
+        Assert.False(evidence.ValidateAndVerify());
+    }
+
+    [Fact]
+    public void TheSignatureOfAMergerCoversTheContentOfTheEvidence()
+    {
+        var owner = SeedKey.NewSignature();
+        var merger = SeedKey.NewSignature();
+        var requestMergeProof = new RequestMergeProof(new Credit(default, [merger.GetSignaturePublicKey()]), owner.GetSignaturePublicKey());
+        Assert.True(owner.TrySign(requestMergeProof, 60));
+        Check(new MergedEvidence(requestMergeProof, 100), nameof(MergedEvidence.Point));
+
+        var evidence = CreateEvidence(owner, [merger]);
+        Check(evidence, nameof(ContractableEvidence.LinkedMicsId));
+        Check(evidence, nameof(ContractableEvidence.ExpirationMics));
+
+        void Check(Evidence evidence, string name)
+        {
+            Assert.True(merger.TrySign(evidence));
+            Assert.True(evidence.ValidateAndVerify());
+            var property = evidence.GetType().GetProperty(name)!;
+            var value = (long)property.GetValue(evidence)!;
+            property.SetValue(evidence, value + 1);
+            Assert.False(evidence.ValidateAndVerify(), name);
+            property.SetValue(evidence, value);
+        }
     }
 
     [Fact]
