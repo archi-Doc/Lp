@@ -48,6 +48,19 @@ public partial class TransferProof2 : Proof
         return true;
     }
 
+    public override bool Validate(ValidationOption validationOptions)
+    {
+        if (!base.Validate(validationOptions))
+        {
+            return false;
+        }
+
+        return this.Credit is not null &&
+            this.Credit.Validate() &&
+            this.Sender is not null &&
+            this.Recipient is not null;
+    }
+
     public override bool PrepareForSigning(ref SignaturePublicKey publicKey, int validitySeconds)
     {
         if (!this.GetSignatureKey().Equals(ref publicKey))

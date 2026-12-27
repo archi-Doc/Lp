@@ -106,6 +106,47 @@ public class ProofValidationTest
         Assert.False(new MergedProbe(new Value(key, 1, Credit.Default), 0).Validate(ValidationOption.IgnoreSignatureBeforeSigning));
     }
 
+    [Theory]
+    [InlineData(0, 1, true)]
+    [InlineData(LpConstants.MaxPoint, 1, true)]
+    [InlineData(-5, 1, false)]
+    [InlineData(LpConstants.MaxPoint + 1, 1, false)]
+    [InlineData(1, 0, false)]
+    public void AProofWithAValueFollowsItsValue(long point, int mergerCount, bool expected)
+    {
+        var owner = SeedKey.NewSignature();
+        var publicKey = owner.GetSignaturePublicKey();
+        var value = new Value(publicKey, point, mergerCount == 0 ? Credit.UnsafeConstructor() : new Credit(default, [publicKey]));
+        Assert.Equal(expected, value.Validate());
+
+        Assert.Equal(expected, owner.TrySignAndValidate(new ValueProof(value), 60));
+        Assert.Equal(expected, owner.TrySignAndValidate(new TransferProof(value), 60));
+        Assert.Equal(expected, new ContractValueProbe(value).Validate(ValidationOption.IgnoreSignatureBeforeSigning));
+    }
+
+    [Theory]
+    [InlineData(0, false)]
+    [InlineData(1, true)]
+    public void AProofWithACreditFollowsItsCredit(int mergerCount, bool expected)
+    {
+        var owner = SeedKey.NewSignature();
+        var publicKey = owner.GetSignaturePublicKey();
+        var credit = mergerCount == 0 ? Credit.UnsafeConstructor() : new Credit(default, [publicKey]);
+        Assert.Equal(expected, credit.Validate());
+
+        Assert.Equal(expected, owner.TrySignAndValidate(new RequestMergeProof(credit, publicKey), 60));
+        Assert.Equal(expected, owner.TrySignAndValidate(new TransferProof2(credit, new CryptoKey(ref publicKey), new CryptoKey(ref publicKey)), 60));
+    }
+
+    [Fact]
+    public void ANodeProofFollowsItsNode()
+    {
+        var key = SeedKey.NewSignature();
+        var publicKey = key.GetSignaturePublicKey();
+        Assert.False(key.TrySignAndValidate(new NodeProof(publicKey, new NetNode()), 60));
+        Assert.True(key.TrySignAndValidate(new NodeProof(publicKey, TestDomain.Create("n", key, string.Empty).CertificateProof.NetNode), 60));
+    }
+
     [Fact]
     public void EvidenceRejectsNegativeMergerIndices()
     {
@@ -178,6 +219,15 @@ public class ProofValidationTest
         }
 
         public override PermittedSigner PermittedSigner => PermittedSigner.Merger | PermittedSigner.LpKey;
+    }
+
+    private sealed class ContractValueProbe : ContractableProofWithValue
+    {
+        public ContractValueProbe(Value value)
+            : base(default, value)
+        {
+            this.ValiditySeconds = 60;
+        }
     }
 
     private sealed class MergedProbe : MergedProof

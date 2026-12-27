@@ -28,4 +28,14 @@ public partial class RequestMergeProof : ProofWithPublicKey
         credit = this.Credit;
         return true;
     }
+
+    public override bool Validate(ValidationOption validationOptions)
+    {
+        if (!base.Validate(validationOptions))
+        {
+            return false;
+        }
+
+        return this.Credit is not null && this.Credit.Validate();
+    }
 }

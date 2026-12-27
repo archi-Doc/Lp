@@ -35,6 +35,16 @@ public abstract partial class ContractableProofWithValue : ContractableProof
         return true;
     }*/
 
+    public override bool Validate(ValidationOption validationOptions)
+    {
+        if (!base.Validate(validationOptions))
+        {
+            return false;
+        }
+
+        return this.Value is not null && this.Value.Validate();
+    }
+
     public override bool PrepareForSigning(ref SignaturePublicKey publicKey, int validitySeconds)
     {
         if (!this.Value.Owner.Equals(ref publicKey))
