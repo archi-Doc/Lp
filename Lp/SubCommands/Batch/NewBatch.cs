@@ -10,7 +10,7 @@ public partial class Batch
     [SimpleCommand("new-batch")]
     public class NewBatch : ISimpleCommand<Options>
     {
-        public NewBatch(ILogger<Options> logger, IUserInterfaceService userInterfaceService, VaultControl vaultControl)
+        public NewBatch(ILogger<NewBatch> logger, IUserInterfaceService userInterfaceService, VaultControl vaultControl)
         {
             this.logger = logger;
             this.userInterfaceService = userInterfaceService;

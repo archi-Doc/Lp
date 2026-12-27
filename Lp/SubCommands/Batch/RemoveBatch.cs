@@ -10,7 +10,7 @@ public partial class Batch
     [SimpleCommand("remove-batch")]
     public class RemoveBatch : ISimpleCommand<ExecuteOptions>
     {
-        public RemoveBatch(ILogger<ExecuteOptions> logger, VaultControl vaultControl)
+        public RemoveBatch(ILogger<RemoveBatch> logger, VaultControl vaultControl)
         {
             this.vaultControl = vaultControl;
             this.logger = logger;

@@ -5,6 +5,7 @@ using Lp.Services;
 using Lp.Subcommands;
 using Microsoft.Extensions.DependencyInjection;
 using Netsphere.Crypto;
+using Tinyhand;
 using Xunit;
 using xUnitTest.Lp;
 
@@ -71,6 +72,18 @@ public class BatchSubcommandTest : IClassFixture<LpFixture>
         await ActivatorUtilities.CreateInstance<Batch.ChangeBatch>(this.fixture.ServiceProvider, ui).Execute(options, [], token);
         await ActivatorUtilities.CreateInstance<Batch.ShowBatch>(this.fixture.ServiceProvider, ui).Execute(new() { Name = options.Name, }, [], token);
         Assert.Equal(["mics", "list-vault", "mics", "list-vault", "mics", "list-vault",], ui.Lines);
+    }
+
+    [Fact]
+    public async Task TheLogShowsTheNameOfTheCommand()
+    {
+        var name = Guid.NewGuid().ToString("N");
+        await this.Subcommand($"new-batch {name} mics");
+        await this.Subcommand($"remove-batch {name}");
+
+        var log = await this.fixture.ReadLog();
+        Assert.Contains($"[INF NewBatch] {HashedString.Get(Hashed.CommandGroup.Created, name)}", log);
+        Assert.Contains($"[INF RemoveBatch] {HashedString.Get(Hashed.CommandGroup.Removed, name)}", log);
     }
 
     private Task Subcommand(string subcommand)
