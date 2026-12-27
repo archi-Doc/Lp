@@ -6,7 +6,8 @@ using Netsphere.Crypto;
 namespace Lp.T3cs;
 
 /// <summary>
-/// Represents an ownership with CryptoKey (CryptoKey@Ideitifier/Mergers).
+/// An owner in a credit (<c>CryptoKey@Identifier/Mergers</c>). Not used yet.<br/>
+/// Unlike a <see cref="Value"/>, it contains no points, and the key of the owner can be encrypted.
 /// </summary>
 [TinyhandObject]
 public sealed partial record class CryptoOwnership : IValidatable, IEquatable<CryptoOwnership>, IStringConvertible<CryptoOwnership>

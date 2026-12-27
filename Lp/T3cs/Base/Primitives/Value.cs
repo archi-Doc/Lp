@@ -6,7 +6,8 @@ using Netsphere.Crypto;
 namespace Lp.T3cs;
 
 /// <summary>
-/// Represents a value (Owner#Point@Originator/Mergers).
+/// The points of an owner in a credit (<c>Owner#Point@Identifier/Mergers</c>), from <see cref="LpConstants.MinPoint"/> to <see cref="LpConstants.MaxPoint"/>.<br/>
+/// The constructor does not check its arguments; <see cref="TryCreate"/> and <see cref="Validate"/> do.
 /// </summary>
 [TinyhandObject]
 public sealed partial class Value : IValidatable, IEquatable<Value>, IStringConvertible<Value>

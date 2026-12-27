@@ -4,6 +4,9 @@ using Netsphere.Crypto;
 
 namespace Lp.T3cs;
 
+/// <summary>
+/// A template for new proofs. Copy it, and register the new class as described in <see cref="Proof"/>.
+/// </summary>
 [TinyhandObject]
 public partial class TemplateProof : ProofWithPublicKey
 {// Don't forget to add the TinyhandUnion attribute to the Proof class.

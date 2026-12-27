@@ -3,7 +3,7 @@
 namespace Lp.T3cs;
 
 /// <summary>
-/// Linkage x Point.
+/// A placeholder for the relation between linkages and points. It has no members yet.
 /// </summary>
 public static class LinkagePoint
 {

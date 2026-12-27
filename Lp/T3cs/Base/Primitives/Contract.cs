@@ -10,9 +10,8 @@ namespace Lp.T3cs;
 #pragma warning disable SA1202 // Elements should be ordered by access
 
 /// <summary>
-/// This class stores contracts between Mergers.<br/>
-/// One purpose is to retain information associated with a Proof,<br/>
-/// and the other is to remove the Proof itself while retaining only the identifier of the authentication information.
+/// One side of a <see cref="Linkage"/>: a proof with its partial and total points.<br/>
+/// The proof can be replaced by its hash (<see cref="StripProof"/>) to hide it from the other side. The default value contains neither.
 /// </summary>
 [TinyhandObject]
 public readonly partial struct Contract : IEquatable<Contract>, ITinyhandSerializable<Contract>
@@ -28,6 +27,9 @@ public readonly partial struct Contract : IEquatable<Contract>, ITinyhandSeriali
     [Key(2)]
     public readonly Point Total;
 
+    /// <summary>
+    /// Gets the proof, or <see cref="EmptyProof.Instance"/> if the contract is empty or the proof is hidden.
+    /// </summary>
     public ContractableProof Proof => this.proofOrIdentifier is ContractableProof proof ? proof : EmptyProof.Instance;
 
     public bool IsEmpty => this.proofOrIdentifier is null;
@@ -195,6 +197,10 @@ public readonly partial struct Contract : IEquatable<Contract>, ITinyhandSeriali
         return false;
     }
 
+    /// <summary>
+    /// Gets a copy of the contract in which the proof is replaced by its hash.
+    /// </summary>
+    /// <returns>The copy, or the same contract if it contains no proof.</returns>
     public Contract StripProof()
     {
         if (!this.IsProof)
@@ -207,6 +213,10 @@ public readonly partial struct Contract : IEquatable<Contract>, ITinyhandSeriali
         return new(identifier, this.Partial, this.Total);
     }
 
+    /// <summary>
+    /// Gets the hash that identifies the contract. It covers the proof with its signature, and both amounts, and does not change if the proof is hidden.
+    /// </summary>
+    /// <param name="span32">The destination of 32 bytes. It is set to zero if the contract is empty.</param>
     public void GetHash(Span<byte> span32)
     {
         if (this.proofOrIdentifier is byte[] identifier)

@@ -4,12 +4,19 @@ using ValueLink.Integrality;
 
 namespace Lp.T3cs;
 
+/// <summary>
+/// The answer to a <see cref="RequestMergeProof"/>: the mergers of the credit sign the request together with <see cref="Point"/>.<br/>
+/// So far, only the command <c>test</c> creates it; the service <see cref="IDomainRoot"/>, which returns it, is not implemented.
+/// </summary>
 [TinyhandObject]
 // [ValueLinkObject(Integrality = true)]
 public partial class MergedEvidence : Evidence
 {
     #region GoshujinClass
 
+    /// <summary>
+    /// A placeholder for a collection of <see cref="MergedEvidence"/>. It has no members while the ValueLinkObject attribute of that class is disabled.
+    /// </summary>
     [TinyhandObject(External = true)]
     public partial class GoshujinClass
     {

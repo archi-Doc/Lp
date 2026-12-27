@@ -5,6 +5,10 @@ using Netsphere.Crypto;
 
 namespace Lp.T3cs;
 
+/// <summary>
+/// A value that is confirmed by one of the mergers of its credit.<br/>
+/// Signing sets <see cref="MergerIndex"/>, and fails if the key does not belong to a merger.
+/// </summary>
 [TinyhandObject(AddAlternateKey = true)]
 public partial class MergedProof : Proof
 {

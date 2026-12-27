@@ -8,6 +8,10 @@ namespace Lp.T3cs;
 
 #pragma warning disable SA1401 // Fields should be private
 
+/// <summary>
+/// Two contracts joined into one: signed by the mergers of both sides, then by the linker that the proofs name.<br/>
+/// <c>TryCreate()</c> joins the evidence for both sides. The linkage is valid after the linker has signed it (<see cref="SeedKeyExtensions.TrySign(SeedKey, Linkage)"/>).
+/// </summary>
 [TinyhandObject(ReservedKeyCount = Linkage.ReservedKeyCount)]
 public partial class Linkage
 {
@@ -68,6 +72,10 @@ public partial class Linkage
         this.Contract2 = default!;
     }
 
+    /// <summary>
+    /// Hides the proofs that were signed by another key: replaces them with their hashes. This cannot be undone.
+    /// </summary>
+    /// <param name="owner">The key whose proofs remain visible.</param>
     public void StripProof(ref SignaturePublicKey owner)
     {
         if (!this.Proof1.GetSignatureKey().Equals(owner))
@@ -81,9 +89,20 @@ public partial class Linkage
         }
     }
 
+    /// <summary>
+    /// Validates the visible proofs, and checks that they name exactly one linker. Does not verify any signature.
+    /// </summary>
+    /// <param name="validationOptions">The options for the validation of the proofs.</param>
+    /// <returns><c>true</c> if the linkage is valid; otherwise, <c>false</c>.</returns>
     public bool Validate(ValidationOption validationOptions = default)
         => this.Validate(validationOptions, out _);
 
+    /// <summary>
+    /// Validates the linkage, and verifies the signatures of the mergers and the linker.<br/>
+    /// Does not verify the signatures of the proofs, and does not check <see cref="ExpirationMics"/>.
+    /// </summary>
+    /// <param name="validationOptions">The options for the validation of the proofs.</param>
+    /// <returns><c>true</c> if the linkage and the signatures are valid; otherwise, <c>false</c>.</returns>
     public bool ValidateAndVerify(ValidationOption validationOptions = default)
     {
         if (!this.Validate(validationOptions, out var linkerPublicKey))

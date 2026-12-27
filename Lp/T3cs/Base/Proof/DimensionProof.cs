@@ -4,6 +4,9 @@ using Netsphere.Crypto;
 
 namespace Lp.T3cs;
 
+/// <summary>
+/// A number from -1 to 1 that is signed by any key. Not used yet.
+/// </summary>
 [TinyhandObject]
 public partial class DimensionProof : ProofWithPublicKey
 {

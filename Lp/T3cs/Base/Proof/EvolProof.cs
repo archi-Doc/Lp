@@ -6,6 +6,10 @@ using Tinyhand.IO;
 
 namespace Lp.T3cs;
 
+/// <summary>
+/// The statement of an owner that <see cref="SourceValue"/> is converted into <see cref="DestinationValue"/>, usually in another credit (evol).<br/>
+/// <see cref="DestinationIdentity"/> is optional. It must match the identifier of the destination credit, but the signature does not cover it.
+/// </summary>
 [TinyhandObject(AddAlternateKey = true)]
 public partial class EvolProof : ContractableProof
 {
@@ -74,6 +78,11 @@ public partial class EvolProof : ContractableProof
         return base.PrepareForSigning(ref publicKey, validitySeconds);
     }
 
+    /// <summary>
+    /// Determines whether the proofs have the same source and destination values. The linker, the identity and the signature are not compared.
+    /// </summary>
+    /// <param name="other">The proof to compare with the current proof.</param>
+    /// <returns><c>true</c> if the values are equal; otherwise, <c>false</c>.</returns>
     public bool ContentEquals(EvolProof? other)
     {
         if (other == null)

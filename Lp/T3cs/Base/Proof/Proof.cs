@@ -32,9 +32,8 @@ public enum ProofKey : int
 }
 
 /// <summary>
-/// Represents the base class of Proof.<br/>
-/// This class holds an authentication key and its proof content.<br/>
-/// To centralize serialization, add the derived Proof classes to ProofKey and apply the TinyhandUnion attribute to this class.
+/// The base class of the proofs, which are signed statements with a signing time and a validity period. The derived class determines the key that signs the proof.<br/>
+/// Register a derived class in <see cref="ProofKey"/>, and here with a TinyhandUnion attribute. Otherwise, its signature does not cover its content.
 /// </summary>
 // [TinyhandUnion((int)ProofKey.EvolProof2, typeof(EvolProof2))]
 [TinyhandUnion((int)ProofKey.EvolProof, typeof(EvolProof))]
@@ -62,8 +61,7 @@ public abstract partial class Proof : IEquatable<Proof>, ISignable
     public const int ReusableSignId = -1;
 
     /// <summary>
-    /// The number of microseconds by which the expiration time is truncated.<br/>
-    /// If the valid mics is less than or equal to this value, it will not be truncated.
+    /// One day in microseconds. Not used: the expiration time is not truncated.
     /// </summary>
     public const long TruncateExpirationMics = Mics.MicsPerDay;
 
@@ -90,15 +88,15 @@ public abstract partial class Proof : IEquatable<Proof>, ISignable
     public byte[] Signature { get; protected set; } = [];
 
     /// <summary>
-    /// Gets or sets the identifier of the signature used for this proof.<br/>
-    /// <see cref="ReusableSignId"/>: Reusable sign id.<br/>
-    /// Other: Unique (not reusable) sign id.
+    /// Gets or sets the identifier of the signature.<br/>
+    /// <see cref="ReusableSignId"/>: the identifier is reusable.<br/>
+    /// Other: the identifier is unique (not reusable). <see cref="PrepareForSigning"/> replaces <c>0</c> with a random number.
     /// </summary>
     [Key(1)]
     public int SignId { get; protected set; }
 
     /// <summary>
-    /// Gets or sets the signed time in microseconds.
+    /// Gets or sets the signing time in microseconds, or <c>0</c> if the proof is not signed.
     /// </summary>
     [Key(2)]
     public long SignedMics { get; protected set; }
@@ -112,16 +110,16 @@ public abstract partial class Proof : IEquatable<Proof>, ISignable
     public long ExpirationMics => this.SignedMics + ((long)this.ValiditySeconds * Mics.MicsPerSecond);
 
     /// <summary>
-    /// Gets the maximum valid microseconds.
+    /// Gets the maximum of <see cref="ValiditySeconds"/> for this type of proof. The default is 30 days.
     /// </summary>
     public virtual int MaxValiditySeconds => LpConstants.DefaultProofMaxValiditySeconds;
 
     #endregion
 
     /// <summary>
-    /// Gets the public signature key associated with the proof.
+    /// Gets the public key with which the signature of the proof is verified.
     /// </summary>
-    /// <returns>The public key, or the default key, which never verifies a signature, if a received proof lacks the member that contains the key.</returns>
+    /// <returns>The public key, or the default key, which never verifies a signature, if the key is not available (for example, a received proof lacks the member that contains it).</returns>
     public abstract SignaturePublicKey GetSignatureKey();
 
     /// <summary>
@@ -152,7 +150,7 @@ public abstract partial class Proof : IEquatable<Proof>, ISignable
     }
 
     /// <summary>
-    /// Validates the proof.
+    /// Validates the content and the validity period of the proof. Does not verify the signature; use <see cref="CryptoHelper.ValidateAndVerify"/>.
     /// </summary>
     /// <param name="validationOptions">The validation options to apply during validation.</param>
     /// <returns><c>true</c> if the proof is valid; otherwise, <c>false</c>.</returns>
@@ -186,7 +184,8 @@ public abstract partial class Proof : IEquatable<Proof>, ISignable
     }
 
     /// <summary>
-    /// Determines whether the specified <see cref="Proof"/> is equal to the current <see cref="Proof"/>.
+    /// Determines whether the proofs have the same signature, signing time, validity period and signature key.<br/>
+    /// The other content is not compared, so proofs that are not signed can be equal although they differ.
     /// </summary>
     /// <param name="other">The proof to compare with the current proof.</param>
     /// <returns><c>true</c> if the specified proof is equal to the current proof; otherwise, <c>false</c>.</returns>

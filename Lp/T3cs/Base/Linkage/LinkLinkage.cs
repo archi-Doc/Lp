@@ -6,6 +6,10 @@ using ValueLink.Integrality;
 
 namespace Lp.T3cs;
 
+/// <summary>
+/// A linkage that connects two credits through a linker, with a <see cref="LinkProof"/> for each credit.<br/>
+/// <see cref="Integrality"/> keeps one linkage for each linker in a collection, for example in <see cref="CredentialLinks"/>; <c>Add()</c> does not check this.
+/// </summary>
 [TinyhandObject]
 [ValueLinkObject(Isolation = IsolationLevel.Serializable, Integrality = true)]
 public partial class LinkLinkage : Linkage
@@ -15,6 +19,10 @@ public partial class LinkLinkage : Linkage
 
     #region Integrality
 
+    /// <summary>
+    /// Adds linkages, for example those received from another node, to a collection, if they pass the verification.<br/>
+    /// A linkage replaces that of the same linker only if its link time is later.
+    /// </summary>
     public class Integrality : Integrality<LinkLinkage.GoshujinClass, LinkLinkage>
     {
         public static readonly Integrality Default = new()
@@ -61,8 +69,16 @@ public partial class LinkLinkage : Linkage
     [Link(Primary = true, Unique = true, Type = ChainType.Unordered)]
     public SignaturePublicKey LinkerPublicKey => this.TryGetLinkerPublicKey(out var linkerPublicKey) ? linkerPublicKey : default;
 
+    /// <summary>
+    /// Gets the proof of the first contract. Use <see cref="Linkage.Proof1"/> of the base class if the proof can be hidden.
+    /// </summary>
+    /// <exception cref="InvalidCastException">The proof is hidden, or it is not a <see cref="LinkProof"/>.</exception>
     public new LinkProof Proof1 => (LinkProof)base.Proof1;
 
+    /// <summary>
+    /// Gets the proof of the second contract. Use <see cref="Linkage.Proof2"/> of the base class if the proof can be hidden.
+    /// </summary>
+    /// <exception cref="InvalidCastException">The proof is hidden, or it is not a <see cref="LinkProof"/>.</exception>
     public new LinkProof Proof2 => (LinkProof)base.Proof2;
 }
 

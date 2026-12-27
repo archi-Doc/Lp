@@ -11,7 +11,8 @@ public enum IdentityKey : int
 }
 
 /// <summary>
-/// Represents an abstract base class for identities, providing common properties and validation logic.
+/// The base class of the definitions from which an <see cref="Identifier"/> is derived: the identifier is the hash of the identity (<c>GetIdentifier()</c>).<br/>
+/// Register a derived class in <see cref="IdentityKey"/>, and here with a TinyhandUnion attribute.
 /// </summary>
 [TinyhandUnion((int)IdentityKey.CreditIdentity, typeof(CreditIdentity))]
 [TinyhandUnion((int)IdentityKey.MessageIdentity, typeof(MessageIdentity))]

@@ -6,7 +6,8 @@ using Tinyhand.IO;
 namespace Lp.T3cs;
 
 /// <summary>
-/// Order.
+/// An order (evol, ask or bid) for points of a credit, signed by <see cref="Authority"/>.<br/>
+/// Unfinished: no code creates or processes orders yet, and <see cref="Validate"/> checks only the credit and the key.
 /// </summary>
 [TinyhandObject]
 public sealed partial class Order : IValidatable, IEquatable<Order>
@@ -18,6 +19,9 @@ public sealed partial class Order : IValidatable, IEquatable<Order>
         Bid,
     }
 
+    /// <summary>
+    /// The condition of an <see cref="Order"/>: at the market, or with a limit (<see cref="Ratio"/>).
+    /// </summary>
     [TinyhandObject]
     public readonly partial record struct Condition
     {

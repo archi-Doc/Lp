@@ -5,6 +5,9 @@ using Netsphere.Crypto;
 
 namespace Lp.T3cs;
 
+/// <summary>
+/// A <see cref="ContractableProof"/> about a value, which only the owner of the value can sign. So far, only a test derives from it.
+/// </summary>
 public abstract partial class ContractableProofWithValue : ContractableProof
 {
     /// <summary>

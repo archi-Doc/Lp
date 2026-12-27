@@ -4,6 +4,9 @@ using Netsphere.Crypto;
 
 namespace Lp.T3cs;
 
+/// <summary>
+/// The request of a client to a merger to create a credit (<see cref="Merger.CreateCreditParams"/>). It contains only the key of the client.
+/// </summary>
 [TinyhandObject]
 public partial class CreateCreditProof : ProofWithPublicKey
 {

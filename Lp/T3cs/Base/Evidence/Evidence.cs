@@ -5,7 +5,8 @@ using Tinyhand.IO;
 namespace Lp.T3cs;
 
 /// <summary>
-/// Immutable evidence object (authentication within merger).
+/// A proof with the signatures of all mergers of its credit.<br/>
+/// The mergers sign in their order (<see cref="SeedKeyExtensions"/>), because each signature also covers the preceding ones.
 /// </summary>
 [TinyhandUnion(0, typeof(CredentialEvidence))]
 [TinyhandObject(ReservedKeyCount = Evidence.ReservedKeyCount)]
@@ -34,10 +35,22 @@ public abstract partial class Evidence
     public virtual bool Validate(ValidationOption validationOptions)
         => this.BaseProof?.Validate(validationOptions) == true; // A received evidence can lack its proof.
 
+    /// <summary>
+    /// Validates the proof, and verifies its signature and the signatures of the mergers.
+    /// </summary>
+    /// <param name="validationOptions">The options for the validation of the proof.</param>
+    /// <param name="mergerIndex">The number of merger signatures to verify, starting with the first merger. The default value covers all mergers of the credit.</param>
+    /// <returns><c>true</c> if everything is valid; <c>false</c> if not, or if the proof has no valid credit.</returns>
     public virtual bool ValidateAndVerify(ValidationOption validationOptions = default, int mergerIndex = LpConstants.MaxMergers)
         => this.ValidateAndVerifyExceptProof(validationOptions, mergerIndex) &&
         this.BaseProof.ValidateAndVerify(validationOptions);
 
+    /// <summary>
+    /// Validates the proof, and verifies the signatures of the mergers, but not the signature of the proof.
+    /// </summary>
+    /// <param name="validationOptions">The options for the validation of the proof.</param>
+    /// <param name="mergerIndex">The number of merger signatures to verify, starting with the first merger. The default value covers all mergers of the credit.</param>
+    /// <returns><c>true</c> if everything is valid; <c>false</c> if not, or if the proof has no valid credit.</returns>
     public bool ValidateAndVerifyExceptProof(ValidationOption validationOptions, int mergerIndex = LpConstants.MaxMergers)
     {
         if (mergerIndex < 0)

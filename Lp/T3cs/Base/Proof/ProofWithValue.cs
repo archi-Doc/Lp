@@ -5,6 +5,9 @@ using Netsphere.Crypto;
 
 namespace Lp.T3cs;
 
+/// <summary>
+/// A proof about a value, which only the owner of the value can sign.
+/// </summary>
 public abstract partial class ProofWithValue : Proof
 {
     /// <summary>
