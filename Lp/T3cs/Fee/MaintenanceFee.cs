@@ -2,6 +2,9 @@
 
 namespace Lp.T3cs;
 
+/// <summary>
+/// A recurring <see cref="TransferFee"/>, which is due after each interval of <see cref="IntervalMics"/> microseconds. No fee is charged yet.
+/// </summary>
 [TinyhandObject]
 public partial record MaintenanceFee : TransferFee
 {

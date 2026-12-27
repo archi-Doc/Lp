@@ -4,6 +4,9 @@ namespace Lp.T3cs;
 
 #pragma warning disable SA1401
 
+/// <summary>
+/// A credit with its information. No type implements it yet.
+/// </summary>
 public interface ICredit
 {
     Credit Credit { get; }

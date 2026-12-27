@@ -2,6 +2,9 @@
 
 namespace Lp.T3cs;
 
+/// <summary>
+/// A fee that consists of a fixed amount and a ratio of the points, but is not less than a minimum. No fee is charged yet.
+/// </summary>
 [TinyhandObject]
 public partial record TransferFee
 {

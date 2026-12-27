@@ -4,6 +4,9 @@ using Netsphere.Crypto;
 
 namespace Lp.T3cs;
 
+/// <summary>
+/// The storage point of an owner in an <see cref="EquityCredit"/>: the <see cref="OwnerData"/> is loaded on demand and saved separately.
+/// </summary>
 [TinyhandObject]
 [ValueLinkObject(Isolation = IsolationLevel.ReadCommitted)]
 public partial class OwnerDataPoint : StoragePoint<OwnerData>
@@ -18,10 +21,9 @@ public partial class OwnerDataPoint : StoragePoint<OwnerData>
 }
 
 /// <summary>
-/// The isolation level of the OwnerData class is RepeatableRead.<br/>
-/// Call TryLock() when making changes.
-/// For changes to Evidences, TryLock() is unnecessary since the instance remains the same.<br/>
-/// Instead, acquire a lock with lock (this.Evidence.SyncObject).
+/// The state of one owner in a credit: its points, its evidence and its linkages.<br/>
+/// In a collection, a record never changes: <c>TryLock()</c> creates a copy, and <c>Commit()</c> replaces the record.<br/>
+/// The copies share <see cref="Evidences"/> and <see cref="Linkages"/>, which have no lock of their own.
 /// </summary>
 [TinyhandObject(Structural = true)]
 [ValueLinkObject(Isolation = IsolationLevel.RepeatableRead, Restricted = true)]

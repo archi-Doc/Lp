@@ -6,6 +6,9 @@ namespace Lp.T3cs;
 
 #pragma warning disable SA1401
 
+/// <summary>
+/// The storage point of a credit that a <see cref="Merger"/> manages: the <see cref="EquityCredit"/> is loaded on demand and saved separately.
+/// </summary>
 [TinyhandObject]
 [ValueLinkObject(Isolation = IsolationLevel.ReadCommitted)]
 public partial class EquityCreditPoint : StoragePoint<EquityCredit>
@@ -22,8 +25,8 @@ public partial class EquityCreditPoint : StoragePoint<EquityCredit>
 }
 
 /// <summary>
-/// Represents a full credit entity, including its credit, information, and associated owners.<br/>
-/// This class needs to be thread-safe.
+/// The state of a credit: its identity, its information, and its owners. Each owner is loaded on demand and saved separately.<br/>
+/// It is read without a lock, so it must be thread-safe, and <see cref="Initialize"/> must be called before other threads can get it.
 /// </summary>
 [TinyhandObject(Structural = true)]
 public partial record EquityCredit : CreditBase
@@ -38,14 +41,14 @@ public partial record EquityCredit : CreditBase
     public Credit Credit { get; private set; } = Credit.UnsafeConstructor();
 
     /// <summary>
-    /// Gets the credit identity.
+    /// Gets the credit identity.<br/>
     /// Thread-safety: Immutable.
     /// </summary>
     [Key(1)]
     public CreditIdentity CreditIdentity { get; private set; } = CreditIdentity.UnsafeConstructor();
 
     /// <summary>
-    /// Gets the credit information.
+    /// Gets the credit information.<br/>
     /// Thread-safety: Immutable instance.
     /// </summary>
     [Key(2)]

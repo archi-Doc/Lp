@@ -10,7 +10,7 @@ public enum OrderFeeType
 }
 
 /// <summary>
-/// Represents an owner fee.
+/// The fee for an order in a credit, as a constant amount or a ratio. A part of <see cref="CreditColor"/>; no fee is charged yet.
 /// </summary>
 [TinyhandObject]
 public sealed partial class OrderFee : IEquatable<OrderFee>

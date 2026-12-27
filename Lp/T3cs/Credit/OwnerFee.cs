@@ -10,7 +10,7 @@ public enum OwnerFeeType
 }
 
 /// <summary>
-/// Represents an owner fee.
+/// The monthly fee for an owner in a credit, as a constant amount or a ratio. A part of <see cref="CreditColor"/>; no fee is charged yet.
 /// </summary>
 [TinyhandObject]
 public sealed partial class OwnerFee : IEquatable<OwnerFee>
