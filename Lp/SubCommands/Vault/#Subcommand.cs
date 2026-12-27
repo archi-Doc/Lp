@@ -4,6 +4,9 @@ using SimpleCommandLine;
 
 namespace Lp.Subcommands.VaultCommand;
 
+/// <summary>
+/// Registers the commands that manage the vault.
+/// </summary>
 public static class Subcommand
 {
     public static void Configure(IUnitConfigurationContext context)

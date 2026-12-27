@@ -5,6 +5,9 @@ using SimpleCommandLine;
 
 namespace Lp.Subcommands.T3cs;
 
+/// <summary>
+/// Shows the <see cref="Credit"/> of the <see cref="CreditIdentity"/> in the first argument.
+/// </summary>
 [SimpleCommand("identify-credit", Description = "Create a Credit from CreditIdentity")]
 public class IdentifyCreditSubcommand : ISimpleCommand
 {

@@ -5,6 +5,9 @@ using SimpleCommandLine;
 
 namespace Lp.Subcommands.AuthorityCommand;
 
+/// <summary>
+/// The options of <see cref="ChangeAuthorityPasswordSubcommand"/>, <see cref="RemoveAuthoritySubcommand"/> and <see cref="ShowAuthoritySubcommand"/>.
+/// </summary>
 public record AuthoritySubcommandNameOptions
 {
     [SimpleOption("Name", Description = "Authority name", IsRequired = true)]

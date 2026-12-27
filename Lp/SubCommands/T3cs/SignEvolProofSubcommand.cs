@@ -6,6 +6,9 @@ using SimpleCommandLine;
 
 namespace Lp.Subcommands.T3cs;
 
+/// <summary>
+/// Signs an <see cref="EvolProof"/> with a validity of one day, and shows the signed proof.
+/// </summary>
 [SimpleCommand("sign-evolproof")]
 public class SignEvolProofSubcommand : ISimpleCommand<SignOptions>
 {
@@ -49,6 +52,9 @@ public class SignEvolProofSubcommand : ISimpleCommand<SignOptions>
     }
 }
 
+/// <summary>
+/// The options of <see cref="SignEvolProofSubcommand"/>.
+/// </summary>
 public record SignOptions
 {
     [SimpleOption("KeyCode", Description = "Key code (secret key, vault, authority)", IsRequired = true)]

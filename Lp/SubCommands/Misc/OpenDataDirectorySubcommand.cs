@@ -5,6 +5,9 @@ using SimpleCommandLine;
 
 namespace Lp.Subcommands;
 
+/// <summary>
+/// Opens the data directory in the file manager of the operating system.
+/// </summary>
 [SimpleCommand("open-data-directory")]
 public class OpenDataDirectorySubcommand : ISimpleCommand
 {

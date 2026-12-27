@@ -5,6 +5,9 @@ using SimpleCommandLine;
 
 namespace Lp.Subcommands.VaultCommand;
 
+/// <summary>
+/// Shows the names of all items in the vault, including authorities and batches, whose names start with a prefix.
+/// </summary>
 [SimpleCommand("list-vault")]
 public class ListVaultSubcommand : ISimpleCommand
 {

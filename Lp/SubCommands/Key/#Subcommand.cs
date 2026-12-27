@@ -4,6 +4,9 @@ using SimpleCommandLine;
 
 namespace Lp.Subcommands.KeyCommand;
 
+/// <summary>
+/// Registers the commands that create keys, and contains what they share.
+/// </summary>
 public static class Subcommand
 {
     public static void Configure(IUnitConfigurationContext context)
@@ -13,6 +16,9 @@ public static class Subcommand
         context.AddSubcommand(typeof(NewSignatureKeySubcommand));
     }
 
+    /// <summary>
+    /// The options of <see cref="NewEncryptionKeySubcommand"/> and <see cref="NewSignatureKeySubcommand"/>.
+    /// </summary>
     public record NewKeyOptions
     {
         [SimpleOption("Seedphrase", Description = "Seedphrase")]

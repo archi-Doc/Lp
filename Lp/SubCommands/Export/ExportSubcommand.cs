@@ -4,6 +4,9 @@ using SimpleCommandLine;
 
 namespace Lp.Subcommands;
 
+/// <summary>
+/// The command group <c>export</c>, which writes data of the program to files.
+/// </summary>
 [SimpleCommand("export", IsCommandGroup = true)]
 public class ExportSubcommand : SimpleCommandGroup<ExportSubcommand>
 {

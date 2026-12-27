@@ -5,6 +5,11 @@ using SimpleCommandLine;
 
 namespace Lp.Subcommands;
 
+/// <summary>
+/// The base class of a console that a command opens inside the console, for example <c>merger-client</c>.<br/>
+/// Its commands are those of the command group of <typeparamref name="TCommand"/>, to which the derived class adds them while the unit is configured.
+/// </summary>
+/// <typeparam name="TCommand">The derived class.</typeparam>
 public class NestedCommand<TCommand>
     where TCommand : NestedCommand<TCommand>
 {
@@ -32,6 +37,11 @@ public class NestedCommand<TCommand>
         this.userInterfaceService = this.serviceProvider.GetRequiredService<IUserInterfaceService>();
     }
 
+    /// <summary>
+    /// Reads and executes command lines until the user enters <c>exit</c>, the input ends or is canceled, or a command throws an exception.
+    /// </summary>
+    /// <param name="cancellationToken">The token that the calling command received. It must belong to an <see cref="ExecutionGroup"/>; otherwise, the method returns immediately.</param>
+    /// <returns>A task that is completed when the console is closed.</returns>
     public async Task MainAsync(CancellationToken cancellationToken)
     {
         var parent = cancellationToken.AsExecution<ExecutionGroup>();

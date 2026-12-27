@@ -4,6 +4,9 @@ using SimpleCommandLine;
 
 namespace Lp.Subcommands.Relay;
 
+/// <summary>
+/// Asks the relays of the incoming circuit for their state, and shows it.
+/// </summary>
 [SimpleCommand("show-incoming-relay", Description = "Check the incoming relay circuit and display detailed status.")]
 public class ShowIncomingRelaySubcommand : ISimpleCommand
 {

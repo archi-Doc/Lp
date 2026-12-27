@@ -5,6 +5,9 @@ using SimpleCommandLine;
 
 namespace Lp.Subcommands.AuthorityCommand;
 
+/// <summary>
+/// Shows the public key and the lifetime of an authority. The user is asked for the password if it is required.
+/// </summary>
 [SimpleCommand("show-authority")]
 public class ShowAuthoritySubcommand : ISimpleCommand<AuthoritySubcommandNameOptions>
 {

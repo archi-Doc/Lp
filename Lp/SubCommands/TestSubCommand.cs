@@ -8,6 +8,10 @@ using SimpleCommandLine;
 
 namespace Lp.Subcommands;
 
+/// <summary>
+/// Runs the current experiments of the developer.<br/>
+/// It creates the Lp credit in the data of this node if the credit does not exist.
+/// </summary>
 [SimpleCommand("test")]
 public class TestSubcommand : ISimpleCommand<TestOptions>
 {
@@ -146,6 +150,9 @@ public class TestSubcommand : ISimpleCommand<TestOptions>
     }
 }
 
+/// <summary>
+/// The options of <see cref="TestSubcommand"/>.
+/// </summary>
 public record TestOptions
 {
     [SimpleOption("Node", Description = "Node address")]

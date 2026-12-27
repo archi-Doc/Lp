@@ -5,6 +5,9 @@ using SimpleCommandLine;
 
 namespace Lp.Subcommands;
 
+/// <summary>
+/// Tests the user interface, also of a remote console: shows texts, and reads a line and the answer to a yes/no question.
+/// </summary>
 [SimpleCommand(Name)]
 public class InteractiveTestSubcommand : ISimpleCommand
 {

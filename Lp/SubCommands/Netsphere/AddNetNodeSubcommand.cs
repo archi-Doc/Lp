@@ -5,6 +5,10 @@ using SimpleCommandLine;
 
 namespace Lp.Subcommands;
 
+/// <summary>
+/// Adds the nodes in the arguments to the active nodes, and immediately starts to look for more nodes.<br/>
+/// A node is refused if it has no public IPv4 and IPv6 addresses, if it is already known, or if there are enough active nodes.
+/// </summary>
 [SimpleCommand("add-netnode")]
 public class AddNetNodeSubcommand : ISimpleCommand
 {

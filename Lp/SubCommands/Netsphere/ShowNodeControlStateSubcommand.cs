@@ -5,6 +5,10 @@ using SimpleCommandLine;
 
 namespace Lp.Subcommands;
 
+/// <summary>
+/// Shows the address and reachability of this node, and the number of nodes that it knows.<br/>
+/// The list of these nodes appears only on the console of this node, even if the user is remote.
+/// </summary>
 [SimpleCommand("show-nodecontrol-state")]
 public class ShowNodeControlStateSubcommand : ISimpleCommand
 {

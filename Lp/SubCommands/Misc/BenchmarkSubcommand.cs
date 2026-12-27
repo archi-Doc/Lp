@@ -6,6 +6,9 @@ using SimpleCommandLine;
 
 namespace Lp.Subcommands;
 
+/// <summary>
+/// Measures how fast this node signs and verifies, and how fast it serializes and deserializes.
+/// </summary>
 [SimpleCommand("benchmark", Description = "Executes a simple benchmark")]
 public class BenchmarkSubcommand : ISimpleCommand<BenchmarkOptions>
 {
@@ -97,6 +100,9 @@ public class BenchmarkSubcommand : ISimpleCommand<BenchmarkOptions>
     private SeedKey seedKey;
 }
 
+/// <summary>
+/// The options of <see cref="BenchmarkSubcommand"/>.
+/// </summary>
 public record BenchmarkOptions
 {
     [SimpleOption("Repetition", ShortName = "r", Description = "Number of repetitions")]

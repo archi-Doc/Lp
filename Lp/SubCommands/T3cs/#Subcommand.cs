@@ -2,6 +2,9 @@
 
 namespace Lp.Subcommands.T3cs;
 
+/// <summary>
+/// Registers the commands for credits and proofs.
+/// </summary>
 public static class Subcommand
 {
     public static void Configure(IUnitConfigurationContext context)

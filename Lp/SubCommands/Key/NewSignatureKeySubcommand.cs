@@ -5,6 +5,9 @@ using SimpleCommandLine;
 
 namespace Lp.Subcommands.KeyCommand;
 
+/// <summary>
+/// Creates a signature key from a seed phrase, or from a new one if none is specified, and shows it. The key is not stored.
+/// </summary>
 [SimpleCommand("new-signature-key")]
 public class NewSignatureKeySubcommand : ISimpleCommand<Subcommand.NewKeyOptions>
 {

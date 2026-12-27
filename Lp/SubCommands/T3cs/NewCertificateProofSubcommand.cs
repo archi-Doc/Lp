@@ -7,9 +7,16 @@ using SimpleCommandLine;
 
 namespace Lp.Subcommands.T3cs;
 
+/// <summary>
+/// Creates a <see cref="CertificateProof"/>, in which a merger of a credit certifies the address of this node, and logs it.<br/>
+/// The code must be the key of a merger of the credit.
+/// </summary>
 [SimpleCommand("new-certificate-proof")]
 public partial class NewCertificateProofSubcommand : ISimpleCommand<NewCertificateProofSubcommand.Options>
 {
+    /// <summary>
+    /// The options of <see cref="NewCertificateProofSubcommand"/>.
+    /// </summary>
     public record Options
     {
         [SimpleOption("Code", Description = "Code", IsRequired = false)]

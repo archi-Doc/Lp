@@ -4,6 +4,9 @@ using SimpleCommandLine;
 
 namespace Lp.Subcommands.Relay;
 
+/// <summary>
+/// Shows the relay exchanges that this node provides for other nodes.
+/// </summary>
 [SimpleCommand("show-relay-exchange", Description = "Display relay exchange.")]
 public class ShowRelayExchangeSubcommand : ISimpleCommand
 {

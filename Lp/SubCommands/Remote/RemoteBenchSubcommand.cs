@@ -32,6 +32,9 @@ internal class RemoteBenchSubcommand : ISimpleCommand<RemoteBenchOptions>
     private readonly NtpCorrection ntpCorrection;
 }
 
+/// <summary>
+/// The options of <see cref="RemoteBenchSubcommand"/>.
+/// </summary>
 public record RemoteBenchOptions
 {
     [SimpleOption("Total", Description = "Total")]

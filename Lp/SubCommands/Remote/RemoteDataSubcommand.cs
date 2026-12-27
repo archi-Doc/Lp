@@ -91,6 +91,9 @@ internal class RemoteDataSubcommand : ISimpleCommand<RemoteDataOptions>
     private readonly NetTerminal netTerminal;
 }
 
+/// <summary>
+/// The options of <see cref="RemoteDataSubcommand"/>.
+/// </summary>
 public record RemoteDataOptions
 {
     [SimpleOption("Node", Description = "Node address", IsRequired = false)]

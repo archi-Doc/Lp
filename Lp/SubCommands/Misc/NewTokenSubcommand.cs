@@ -6,6 +6,9 @@ using SimpleCommandLine;
 
 namespace Lp.Subcommands;
 
+/// <summary>
+/// Shows a certificate token that contains the default <see cref="ConnectionAgreement"/> and is signed with the key of an authority.
+/// </summary>
 [SimpleCommand("new-token")]
 public class NewTokenSubcommand : ISimpleCommand<NewTokenOptions>
 {
@@ -43,6 +46,9 @@ public class NewTokenSubcommand : ISimpleCommand<NewTokenOptions>
     private readonly AuthorityControl authorityControl;
 }
 
+/// <summary>
+/// The options of <see cref="NewTokenSubcommand"/>.
+/// </summary>
 public record NewTokenOptions
 {
     [SimpleOption("Authority", Description = "Authority name", IsRequired = true)]

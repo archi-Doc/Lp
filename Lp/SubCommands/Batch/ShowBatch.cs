@@ -7,6 +7,9 @@ namespace Lp.Subcommands;
 
 public partial class Batch
 {
+    /// <summary>
+    /// Shows the command lines of a batch.
+    /// </summary>
     [SimpleCommand("show-batch")]
     public class ShowBatch : ISimpleCommand<ExecuteOptions>
     {

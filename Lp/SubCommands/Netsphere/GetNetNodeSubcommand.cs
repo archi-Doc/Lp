@@ -5,6 +5,10 @@ using SimpleCommandLine;
 
 namespace Lp.Subcommands;
 
+/// <summary>
+/// Asks the node at an address for its public key, and shows the resulting <see cref="NetNode"/>.<br/>
+/// The key is not verified: an attacker on the network can answer with another one.
+/// </summary>
 [SimpleCommand("get-netnode")]
 public class GetNetNodeSubcommand : ISimpleCommand<GetNetNodeOptions>
 {
@@ -36,6 +40,9 @@ public class GetNetNodeSubcommand : ISimpleCommand<GetNetNodeOptions>
     private readonly NetTerminal netTerminal;
 }
 
+/// <summary>
+/// The options of <see cref="GetNetNodeSubcommand"/>.
+/// </summary>
 public record GetNetNodeOptions
 {
     [SimpleOption("Address", Description = "Node address", IsRequired = true)]

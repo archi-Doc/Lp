@@ -4,6 +4,9 @@ using SimpleCommandLine;
 
 namespace Lp.Subcommands;
 
+/// <summary>
+/// Shows the version, the address of this node, and the public keys of its merger, relay merger and linker.
+/// </summary>
 [SimpleCommand("inspect")]
 public class InspectSubcommand : ISimpleCommand
 {

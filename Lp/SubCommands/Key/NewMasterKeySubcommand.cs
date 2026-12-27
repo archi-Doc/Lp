@@ -5,9 +5,15 @@ using SimpleCommandLine;
 
 namespace Lp.Subcommands.KeyCommand;
 
+/// <summary>
+/// Shows the keys and seed phrases that are derived from a master key, which is created and shown if none is specified. Nothing is stored.
+/// </summary>
 [SimpleCommand("new-master-key")]
 public class NewMasterKeySubcommand : ISimpleCommand<NewMasterKeySubcommand.Options>
 {
+    /// <summary>
+    /// The options of <see cref="NewMasterKeySubcommand"/>.
+    /// </summary>
     public record Options
     {
         [SimpleOption("Seed", Description = "Base64Url encoded seed byte array")]

@@ -5,6 +5,9 @@ using SimpleCommandLine;
 
 namespace Lp.Subcommands;
 
+/// <summary>
+/// Logs the current values of the clocks in <see cref="Mics"/> and <see cref="Time"/>.
+/// </summary>
 [SimpleCommand("mics", Description = "Shows mics(microseconds) status")]
 public class MicsSubcommand : ISimpleCommand
 {
