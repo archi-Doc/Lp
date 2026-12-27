@@ -8,6 +8,7 @@ using Netsphere;
 using Netsphere.Crypto;
 using Tinyhand;
 using Tinyhand.IO;
+using ValueLink.Integrality;
 using Xunit;
 
 namespace xUnitTest;
@@ -126,6 +127,59 @@ public class LinkageSignatureTest
         Assert.False(SeedKey.NewSignature().TrySign(linkage));
         Assert.True(linker.TrySign(linkage));
         Assert.True(linkage.ValidateAndVerify());
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void ALinkLinkageWithAHiddenProofCanBeStored(bool hideProof1)
+    {
+        var linker = SeedKey.NewSignature();
+        var (evidence1, evidence2, signer1, signer2) = CreateLinkEvidences(linker, linker);
+        Assert.True(evidence1.Proof1.TryGetCredit(out var credit));
+        Assert.True(LinkLinkage.TryCreate(evidence1, evidence2, out var linkage));
+        Assert.True(linker.TrySign(linkage));
+        Assert.Equal(credit, linkage.Credit1);
+        Assert.Equal(credit, linkage.Credit2);
+
+        var owner = hideProof1 ? signer2 : signer1;
+        linkage.StripProof(ref owner);
+        Assert.True(linkage.ValidateAndVerify());
+        Assert.Equal(linker.GetSignaturePublicKey(), linkage.LinkerPublicKey);
+        Assert.Equal(hideProof1 ? Credit.Default : credit, linkage.Credit1);
+        Assert.Equal(hideProof1 ? credit : Credit.Default, linkage.Credit2);
+
+        var goshujin = new LinkLinkage.GoshujinClass();
+        Assert.Equal(IntegralityResult.Success, LinkLinkage.Integrality.Default.IntegrateObject(goshujin, linkage));
+
+        var restored = TinyhandSerializer.Deserialize<LinkLinkage.GoshujinClass>(TinyhandSerializer.Serialize(goshujin));
+        Assert.True(Assert.Single(restored!.GetArray()).ValidateAndVerify());
+    }
+
+    [Fact]
+    public void ALinkLinkageWithoutProofsIsRejectedWithoutThrowing()
+    {
+        var linker = SeedKey.NewSignature();
+        var (evidence1, evidence2, _, _) = CreateLinkEvidences(linker, linker);
+        Assert.True(LinkLinkage.TryCreate(evidence1, evidence2, out var linkage));
+        Assert.True(linker.TrySign(linkage));
+
+        var stranger = SeedKey.NewSignature().GetSignaturePublicKey();
+        linkage.StripProof(ref stranger);
+        Assert.Equal(default, linkage.LinkerPublicKey);
+        Assert.Equal(IntegralityResult.InvalidData, LinkLinkage.Integrality.Default.IntegrateObject(new(), linkage));
+    }
+
+    [Fact]
+    public void TheKeysOfALinkLinkageDoNotDependOnTheProofType()
+    {
+        var (evidence1, evidence2, linker) = CreateEvidences();
+        Assert.True(LinkLinkage.TryCreate(evidence1, evidence2, out var linkage));
+        Assert.True(linker.TrySign(linkage));
+
+        Assert.Equal(linker.GetSignaturePublicKey(), linkage.LinkerPublicKey);
+        Assert.Equal(((TestLinkageProof)evidence1.Proof1).Value.Credit, linkage.Credit1);
+        Assert.Equal(IntegralityResult.Success, LinkLinkage.Integrality.Default.IntegrateObject(new(), linkage));
     }
 
     internal static (ContractableEvidence Evidence1, ContractableEvidence Evidence2, SignaturePublicKey Signer1, SignaturePublicKey Signer2) CreateLinkEvidences(SeedKey linker1, SeedKey linker2)

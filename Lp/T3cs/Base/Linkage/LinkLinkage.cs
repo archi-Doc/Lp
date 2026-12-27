@@ -53,13 +53,13 @@ public partial class LinkLinkage : Linkage
     }
 
     [Link(Name = "CreditLink", Type = ChainType.Unordered)]
-    public Credit Credit1 => this.Proof1.Value.Credit;
+    public Credit Credit1 => base.Proof1.TryGetCredit(out var credit) ? credit : Credit.Default; // Credit.Default if the proof is hidden.
 
     // [Link(UnsafeTargetChain = "CreditLinkChain")]
-    public Credit Credit2 => this.Proof2.Value.Credit;
+    public Credit Credit2 => base.Proof2.TryGetCredit(out var credit) ? credit : Credit.Default;
 
     [Link(Primary = true, Unique = true, Type = ChainType.Unordered)]
-    public SignaturePublicKey LinkerPublicKey => this.Proof1.LinkerPublicKey;
+    public SignaturePublicKey LinkerPublicKey => this.TryGetLinkerPublicKey(out var linkerPublicKey) ? linkerPublicKey : default;
 
     public new LinkProof Proof1 => (LinkProof)base.Proof1;
 
