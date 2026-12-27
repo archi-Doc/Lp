@@ -20,6 +20,11 @@ namespace xUnitTest;
 [Collection(LpFixtureCollection.Name)]
 public sealed class AddCertificateRelayTest : IClassFixture<LpFixture>, IAsyncLifetime
 {
+    private sealed class FullRelayControl : CertificateRelayControl, IRelayControl
+    {
+        int IRelayControl.MaxRelayExchanges => 0;
+    }
+
     private readonly LpFixture fixture;
     private readonly IServiceProvider serviceProvider;
     private readonly ScriptedUserInterfaceService ui = new();
@@ -117,6 +122,9 @@ public sealed class AddCertificateRelayTest : IClassFixture<LpFixture>, IAsyncLi
         Assert.Equal(HashedString.Get(Hashed.Error.NoPrivateKey), this.ui.Lines.Last());
         Assert.Equal(0, relay.RelayAgent.NumberOfExchanges);
 
+        await this.AddRelay(terminal, await this.CreateNode<FullRelayControl>(), false);
+        Assert.Equal(nameof(RelayResult.RelayExchangeLimit), this.ui.Lines.Last());
+
         var log = await this.fixture.ReadLog(() => this.AddRelay(terminal, "typo", false, this.seedKey.UnsafeToString()));
         Assert.EndsWith($"[ERR {nameof(AddCertificateRelaySubcommand)}] Could not parse: typo", log);
 
@@ -137,12 +145,16 @@ public sealed class AddCertificateRelayTest : IClassFixture<LpFixture>, IAsyncLi
     private T Create<T>(params object[] parameters)
         => ActivatorUtilities.CreateInstance<T>(this.serviceProvider, [this.ui, .. parameters]);
 
-    private async Task<NetTerminal> CreateNode()
+    private Task<NetTerminal> CreateNode()
+        => this.CreateNode<CertificateRelayControl>();
+
+    private async Task<NetTerminal> CreateNode<TRelayControl>()
+        where TRelayControl : CertificateRelayControl
     {
         var product = new NetUnit.Builder().Configure(context =>
         {
             context.ClearLogOutputResolvers();
-            context.Services.AddSingleton<IRelayControl, CertificateRelayControl>();
+            context.Services.AddSingleton<IRelayControl, TRelayControl>();
         }).Build();
         this.products.Add(product);
 

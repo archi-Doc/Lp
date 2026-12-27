@@ -81,6 +81,24 @@ public sealed class NetSubcommandTest : IClassFixture<LpNetworkFixture>, IDispos
     }
 
     [Fact]
+    public async Task APunchCanBeSentThroughARelay()
+    {
+        var netUnit = this.fixture.ServiceProvider.GetRequiredService<LpUnit>().NetUnit;
+        netUnit.NetStats.ReportEndpoint(new(IPAddress.Parse("8.8.8.8"), netUnit.NetTerminal.Port));
+        using var relay = new UdpClient(new IPEndPoint(IPAddress.Loopback, 0));
+        using var source = new CancellationTokenSource();
+        await this.Execute<PunchSubcommand>(async x =>
+        {
+            var options = new PunchOptions() { DestinationNode = this.clientNode.ToString(), RelayNode = relay.Client.LocalEndPoint!.ToString()!, };
+            var task = x.Execute(options, [], source.Token);
+            await relay.ReceiveAsync(TestContext.Current.CancellationToken).AsTask().WaitAsync(TimeSpan.FromSeconds(20), TestContext.Current.CancellationToken); // Forwarded by the destination
+            source.Cancel();
+            await task;
+        });
+        netUnit.NetStats.Reset();
+    }
+
+    [Fact]
     public async Task TheNodeOfAnAddressIsRequested()
     {
         var clientBase = this.fixture.ClientContext.ServiceProvider.GetRequiredService<NetBase>();
