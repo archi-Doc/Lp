@@ -2,6 +2,9 @@
 
 namespace Lp.Machines;
 
+/// <summary>
+/// Writes a log every two seconds, to test the log outputs. Lp does not start it.
+/// </summary>
 [MachineObject(UseServiceProvider = true)]
 // [TinyhandObject(UseServiceProvider = true)]
 public partial class LogTesterMachine : Machine

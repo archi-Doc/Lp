@@ -5,6 +5,9 @@ using ValueLink;
 
 namespace Lp.Content;
 
+/// <summary>
+/// Stores a <see cref="Board"/> in the persistent storage, and loads it when it is used.
+/// </summary>
 [TinyhandObject]
 [ValueLinkObject]
 public partial class BoardPoint : StoragePoint<Board>
@@ -18,6 +21,10 @@ public partial class BoardPoint : StoragePoint<Board>
     }
 }
 
+/// <summary>
+/// A message board: a description and the messages posted to it.<br/>
+/// Nothing creates a board yet, and <see cref="MaxMessages"/> is not enforced.
+/// </summary>
 [TinyhandObject]
 [ValueLinkObject]
 public partial record Board

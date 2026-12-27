@@ -9,6 +9,10 @@ using Netsphere.Stats;
 
 namespace Lp;
 
+/// <summary>
+/// The role of a node that signs linkages between credits.<br/>
+/// The role is inactive, and <see cref="Initialized"/> is false, unless <see cref="Data.LpOptions.LinkerCode"/> specifies its key.
+/// </summary>
 public partial class Linker : MergerBase, IUnitPreparable, IUnitExecutable
 {
     private const string NameSuffix = "_L";

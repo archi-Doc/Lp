@@ -10,6 +10,10 @@ using Netsphere.Stats;
 
 namespace Lp.Machines;
 
+/// <summary>
+/// Checks the known nodes, exchanges active nodes and credentials with them, and determines the addresses of this node.<br/>
+/// Lp does not start it at startup, but when the command <c>add-netnode</c> is executed.
+/// </summary>
 [MachineObject(UseServiceProvider = true)]
 public partial class NodeControlMachine : Machine
 {

@@ -6,6 +6,9 @@ using Netsphere.Crypto;
 
 namespace Lp;
 
+/// <summary>
+/// The settings of the <see cref="Linker"/>, stored in the file <see cref="Filename"/>.
+/// </summary>
 [TinyhandObject(ImplicitMemberNameAsKey = true, EnumAsString = true)]
 public partial record LinkerConfiguration : MergerConfigurationBase
 {
