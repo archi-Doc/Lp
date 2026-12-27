@@ -115,6 +115,4 @@ public sealed partial class MergerProof : Proof
 
         return true;
     }
-
-    public override string ToString() => this.ToString(default);
 }
