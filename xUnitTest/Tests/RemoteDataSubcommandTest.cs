@@ -95,12 +95,13 @@ public sealed class RemoteDataSubcommandTest : IClassFixture<LpNetworkFixture>, 
         using var source = new CancellationTokenSource();
         RemoteDataStub.OnPut = x =>
         {
+            var result = this.CreateNetworkLog(x); // First, because the test deletes the log as soon as the canceled command returns.
             if (x == name)
             {// The server has not responded yet, so the command is still waiting.
                 source.Cancel();
             }
 
-            return this.CreateNetworkLog(x);
+            return result;
         };
 
         var log = await this.Execute(source.Token);
