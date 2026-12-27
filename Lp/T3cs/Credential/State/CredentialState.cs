@@ -7,7 +7,8 @@ using Netsphere.Crypto;
 namespace Lp.T3cs;
 
 /// <summary>
-/// Represents a proof object (authentication between merger and public key).<br/>
+/// The state that a merger or a linker publishes in its <see cref="CredentialProof"/>: the address of its node, and its name.<br/>
+/// <see cref="MergerBase.UpdateState"/> updates the state of each merger and linker of this node.
 /// </summary>
 [TinyhandUnion(0, typeof(MergerState))]
 [TinyhandUnion(1, typeof(LinkerState))]

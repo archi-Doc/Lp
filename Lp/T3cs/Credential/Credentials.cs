@@ -2,6 +2,10 @@
 
 namespace Lp.T3cs;
 
+/// <summary>
+/// The credentials that this node knows: the mergers and linkers, and the linkages between credits.<br/>
+/// There is one instance for each unit. It is saved, and entries that are no longer valid are removed when it is loaded.
+/// </summary>
 [TinyhandObject(UseServiceProvider = true)]
 public sealed partial class Credentials
 {

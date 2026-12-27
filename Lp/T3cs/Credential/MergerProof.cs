@@ -6,9 +6,9 @@ using ValueLink.Integrality;
 namespace Lp.T3cs;
 
 /// <summary>
-/// A class that proves the validity of a merger.
-/// The proof key must be either the merger itself or LpKey.
-/// LpKey can either enable or disable the merger, whereas a merger key can only disable it (purge).
+/// Proves that a merger is valid, or that it is no longer valid.<br/>
+/// It is signed with the Lp key or with the key of the merger.<br/>
+/// The Lp key can enable and disable the merger, whereas the merger can only disable itself (purge).
 /// </summary>
 [TinyhandObject]
 [ValueLinkObject(Integrality = true, Isolation = IsolationLevel.Serializable)]
@@ -16,6 +16,10 @@ public sealed partial class MergerProof : Proof
 {
     #region Integrality
 
+    /// <summary>
+    /// Defines how nodes synchronize merger proofs: a received one is accepted only if it is verified, and if it was signed later than the local one with the same key.<br/>
+    /// Local ones that the other node does not have are kept.
+    /// </summary>
     public class Integrality : Integrality<GoshujinClass, MergerProof>
     {
         public static readonly Integrality Default = new()
