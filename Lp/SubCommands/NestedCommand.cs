@@ -25,15 +25,7 @@ public class NestedCommand<TCommand>
         this.executionStack = this.serviceProvider.GetRequiredService<ExecutionStack>();
 
         this.commandTypes = context.GetCommandTypes(typeof(TCommand));
-        this.SimpleParserOptions = SimpleParserOptions.Standard with
-        {
-            ServiceProvider = this.serviceProvider,
-            RequireCommandName = true,
-            RejectUnknownOptionNames = true,
-            DisplayUsage = false,
-            DisplayCommandListAsHelp = true,
-            GenerateAliases = true,
-        };
+        this.SimpleParserOptions = LpUnit.CreateParserOptions(this.serviceProvider);
 
         // this.serviceProvider.GetRequiredService<UserInterfaceServiceContext>().InitializeLocal();
         this.SimpleParser = new SimpleParser(this.commandTypes, this.SimpleParserOptions);

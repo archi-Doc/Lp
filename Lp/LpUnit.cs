@@ -576,16 +576,7 @@ public class LpUnit
             this.NetUnit.Services.EnableNetService<IRemoteUserInterfaceSender>();
         }
 
-        SubcommandParserOptions = SimpleParserOptions.Standard with
-        {
-            ServiceProvider = context.ServiceProvider,
-            RequireCommandName = true,
-            RejectUnknownOptionNames = true,
-            DisplayUsage = false,
-            DisplayCommandListAsHelp = true,
-            GenerateAliases = true,
-        };
-
+        SubcommandParserOptions = CreateParserOptions(context.ServiceProvider);
         this.subcommandParser = new SimpleParser(context.SubcommandTypes, SubcommandParserOptions);
     }
 
@@ -882,6 +873,22 @@ public class LpUnit
         return this.subcommandParser.Execute(cancellationToken);
         // return Task.Run(() => this.subcommandParser.Execute(cancellationToken));
     }
+
+    /// <summary>
+    /// Creates the parser options of every console: the main loop, a nested command, and a remote user.
+    /// </summary>
+    /// <param name="serviceProvider">The service provider that creates the commands. The parser writes to its console.</param>
+    /// <returns>The parser options.</returns>
+    internal static SimpleParserOptions CreateParserOptions(IServiceProvider serviceProvider)
+        => SimpleParserOptions.Standard with
+        {
+            ServiceProvider = serviceProvider,
+            RequireCommandName = true,
+            RejectUnknownOptionNames = true,
+            DisplayUsage = false,
+            DisplayCommandListAsHelp = true,
+            GenerateAliases = true,
+        };
 
     private async Task Main(UnitContext unitContext)
     {

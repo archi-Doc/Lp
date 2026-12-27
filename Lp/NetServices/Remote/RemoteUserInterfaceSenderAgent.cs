@@ -157,17 +157,7 @@ public partial class RemoteUserInterfaceSenderAgent : IRemoteUserInterfaceSender
             return;
         }
 
-        var subcommandOptions = SimpleParserOptions.Standard with
-        {
-            ServiceProvider = this.serviceProvider,
-            RequireCommandName = true,
-            RejectUnknownOptionNames = true,
-            DisplayUsage = false,
-            DisplayCommandListAsHelp = true,
-            GenerateAliases = true,
-        };
-
         this.serviceProvider.GetRequiredService<UserInterfaceServiceContext>().InitializeRemote(receiver);
-        this.simpleParser = new SimpleParser(LpUnit.RemoteSubcommands, subcommandOptions);
+        this.simpleParser = new SimpleParser(LpUnit.RemoteSubcommands, LpUnit.CreateParserOptions(this.serviceProvider));
     }
 }
