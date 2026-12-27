@@ -4,6 +4,7 @@ Items moved from [BACKLOG.md](BACKLOG.md), newest first. Keep each entry to one 
 
 | ID | Date | Issue | Result |
 | --- | --- | --- | --- |
+| B30 | 2026-12-27 | `OwnerData` had no `[TinyhandObject]` since 51f787ca, so an owner could not be added to an `EquityCredit` or saved. | The attribute is restored as it was before (`Structural = true`). |
 | B29 | 2026-12-27 | If the password of the authority in `MergerCode` was not entered at startup, a new key was created and used. | The application ends without creating a key for this code. The same applies to `RelayMergerCode`, `LinkerCode` and the domains. `RelayMergerCode` now accepts the name of an authority, as documented, and `Merger` for the key of the merger, as `LinkerCode` does. A key that was created before for another, unknown code is still saved. |
 | B27 | 2026-12-27 | `CodeAndCredit`, `CryptoOwnership` and `CryptoKey` could reject a sufficient buffer in `TryFormat`. | They no longer compare the buffer with `GetStringLength()`. By its contract that is a sufficient length, not the required one, so the library is correct. |
 | B26 | 2026-12-27 | `export options` hid every exception. | The failure is reported. The same applies to the other commands that ended without a message, and to a command that fails or times out on the remote console. |
