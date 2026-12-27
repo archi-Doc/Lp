@@ -8,19 +8,19 @@ namespace Playground;
 [NetService]
 public interface ITestService : INetService, INetServiceWithUpdateAgreement
 {
-    Task<string?> DoubleString(string input);
+    Task<string?> DoubleString(string input, CancellationToken cancellationToken = default);
 
-    Task<byte[]?> Pingpong(byte[] data);
+    Task<byte[]?> Pingpong(byte[] data, CancellationToken cancellationToken = default);
 }
 
 [NetObject]
 internal class TestServiceImpl : ITestService
 {
-    async Task<string?> ITestService.DoubleString(string input)
+    async Task<string?> ITestService.DoubleString(string input, CancellationToken cancellationToken)
         => input + input;
 
     // [NetServiceFilter<NullFilter>]
-    public async Task<byte[]?> Pingpong(byte[] data)
+    public async Task<byte[]?> Pingpong(byte[] data, CancellationToken cancellationToken)
     {
         return data;
     }

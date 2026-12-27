@@ -107,7 +107,13 @@ public class Program
             RejectUnknownOptionNames = false,
         };
 
-        await SimpleParser.ParseAndExecute(unit.Context.CommandTypes, SimpleParserHelper.GetCommandLineArguments(), parserOptions); // Main process
+        try
+        {
+            await SimpleParser.ParseAndExecute(unit.Context.CommandTypes, SimpleParserHelper.GetCommandLineArguments(), parserOptions, root.CancellationToken); // Main process
+        }
+        catch (OperationCanceledException) when (root.IsTerminated)
+        {// Ctrl+C
+        }
 
         await unit.Terminate();
 

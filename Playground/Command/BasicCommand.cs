@@ -71,19 +71,19 @@ public class BasicCommand : ISimpleCommand
             var seedKey = SeedKey.NewSignature();
             clientConnection.SignWithSalt(token, seedKey);
             var rr = await service.UpdateAgreement(token);
-            var result3 = await service.DoubleString("Test1");
+            var result3 = await service.DoubleString("Test1", cancellationToken);
             Console.WriteLine(result3);
 
             this.logger.GetWriter()?.Write("Pingpong");
             var bin = new byte[1000];
             bin.AsSpan().Fill(0x12);
-            var result = await service.Pingpong(bin);
+            var result = await service.Pingpong(bin, cancellationToken);
             this.logger.GetWriter()?.Write((result is not null).ToString());
 
             this.logger.GetWriter()?.Write("Pingpong");
             var bin2 = new byte[2000];
             bin.AsSpan().Fill(0x12);
-            var result2 = await service.Pingpong(bin2);
+            var result2 = await service.Pingpong(bin2, cancellationToken);
             this.logger.GetWriter()?.Write((result2 is not null).ToString());
         }
     }

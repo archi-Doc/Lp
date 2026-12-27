@@ -105,7 +105,7 @@ public class RelayCommand : ISimpleCommand
             Console.WriteLine();
 
             var service2 = relayConnection.GetService<ITestService>();
-            var rr2 = await service2.DoubleString("Hello2");
+            var rr2 = await service2.DoubleString("Hello2", cancellationToken);
             Console.WriteLine($"{rr2}");
         }
 
@@ -127,7 +127,7 @@ public class RelayCommand : ISimpleCommand
                 this.logger.GetWriter()?.Write("Pingpong");
                 var bin = new byte[5000];
                 bin.AsSpan().Fill(0x12);
-                var result = await service.Pingpong(bin);
+                var result = await service.Pingpong(bin, cancellationToken);
                 // await Task.Delay(100);
                 this.logger.GetWriter()?.Write((result is not null).ToString());
                 if (result is not null &&
