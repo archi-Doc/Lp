@@ -115,6 +115,36 @@ public class ProofEqualityTest
     }
 
     [Fact]
+    public void OwnerTokenEqualityIncludesTheCredit()
+    {
+        var publicKey = SeedKey.NewSignature().GetSignaturePublicKey();
+        var token = Create(1);
+        Assert.False(token.Equals(Create(2)));
+        Assert.False(token.Equals(Create(0)));
+        Assert.False(Create(0).Equals(token));
+        Assert.True(Create(0).Equals(Create(0)));
+
+        var copy = TinyhandSerializer.Deserialize<OwnerToken>(TinyhandSerializer.Serialize(token))!;
+        Assert.NotSame(token.Credit, copy.Credit);
+        Assert.True(token.Equals(copy));
+
+        OwnerToken Create(int mergerCount)
+        {
+            var token = OwnerToken.UnsafeConstructor();
+            token.PublicKey = publicKey;
+            token.Signature = [1, 2, 3];
+            token.SignedMics = 123;
+            token.Salt = 456;
+            if (mergerCount > 0)
+            {
+                typeof(OwnerToken).GetProperty(nameof(OwnerToken.Credit))!.SetValue(token, new Credit(default, Enumerable.Repeat(publicKey, mergerCount).ToArray()));
+            }
+
+            return token;
+        }
+    }
+
+    [Fact]
     public void OwnerTokenRequiresASignedTimestamp()
     {
         var token = OwnerToken.UnsafeConstructor();

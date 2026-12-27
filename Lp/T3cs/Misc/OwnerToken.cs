@@ -88,7 +88,8 @@ public sealed partial class OwnerToken : ISignAndVerify, IEquatable<OwnerToken>,
         return this.PublicKey.Equals(other.PublicKey) &&
             this.Signature.AsSpan().SequenceEqual(other.Signature) &&
             this.SignedMics == other.SignedMics &&
-            this.Salt == other.Salt;
+            this.Salt == other.Salt &&
+            EqualityComparer<Credit?>.Default.Equals(this.Credit, other.Credit);
     }
 
     public override string ToString()
