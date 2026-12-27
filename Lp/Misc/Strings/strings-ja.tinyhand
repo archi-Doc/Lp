@@ -57,6 +57,7 @@ Vault=
   RemoveConfirm="Are you sure you want to remove vault '{0}' ?"
   Removed="Vault '{0}' is successfully removed"
   Preserved="The vault could not be loaded, so it was moved to '{0}'"
+  NoPassword="Vaultにパスワードが設定されていないため、VaultPassは使用されませんでした。change-vault-passwordでパスワードを設定してください"
 
 Authority=
   AlreadyExists="Authority '{0}' already exists"

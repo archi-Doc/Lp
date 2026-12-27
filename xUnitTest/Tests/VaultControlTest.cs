@@ -58,6 +58,22 @@ public sealed class VaultControlTest : IClassFixture<LpFixture>, IDisposable
         Assert.Equal(new byte[] { 1, 2, 3, }, value);
     }
 
+    [Theory]
+    [InlineData("", false)]
+    [InlineData("secret", true)]
+    public async Task AVaultPassThatIsNotUsedIsReported(string vaultPass, bool reported)
+    {
+        Directory.CreateDirectory(this.directory);
+        var vaultPath = Path.Combine(this.directory, "Vault.th");
+        await File.WriteAllBytesAsync(vaultPath, new Vault(null!).SerializeVault(), TestContext.Current.CancellationToken); // No password
+
+        var ui = new ScriptedUserInterfaceService();
+        var control = this.CreateVaultControl(ui, vaultPath, "Data", vaultPass);
+        await control.LoadAsync();
+        Assert.False(control.NewlyCreated);
+        Assert.Equal(reported ? [HashedString.Get(Hashed.Vault.NoPassword)] : [], ui.Lines);
+    }
+
     [Fact]
     public async Task AnUnreadableVaultIsPreservedInsteadOfBeingOverwritten()
     {

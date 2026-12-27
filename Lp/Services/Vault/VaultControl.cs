@@ -173,6 +173,11 @@ public partial class VaultControl
             {// Success
                 this.Root = vault;
                 this.Root.SetPassword(string.Empty);
+                if (!string.IsNullOrEmpty(lppass))
+                {// The user may believe that the vault is protected.
+                    this.userInterfaceService.WriteLineWarning(Hashed.Vault.NoPassword);
+                }
+
                 return true;
             }
             else
