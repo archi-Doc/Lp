@@ -274,7 +274,7 @@ Failure:
         this.encryptionSalt = salt;
         this.originalHash = (uint)XxHash3Slim.Hash64(originalPublicKeySpan);
 
-        var temporalKey = SeedKey.New(originalSeedKey, new ReadOnlySpan<byte>(&salt, sizeof(uint)));
+        using var temporalKey = SeedKey.New(originalSeedKey, new ReadOnlySpan<byte>(&salt, sizeof(uint)));
         Span<byte> material = stackalloc byte[CryptoBox.SharedSecretSize + sizeof(uint)]; // KeyMaterial + Salt
         temporalKey.DeriveKeyMaterial(mergerPublicKey, material.Slice(0, CryptoBox.SharedSecretSize));
         MemoryMarshal.Write(material.Slice(CryptoBox.SharedSecretSize), salt); // Salt
@@ -361,7 +361,7 @@ Failure:
         }
 
         var salt = this.encryptionSalt;
-        var temporalKey = SeedKey.New(originalSeedKey, new ReadOnlySpan<byte>(&salt, sizeof(uint)));
+        using var temporalKey = SeedKey.New(originalSeedKey, new ReadOnlySpan<byte>(&salt, sizeof(uint)));
         return this.TryDecryptCore(temporalKey, mergerPublicKey);
     }
 
