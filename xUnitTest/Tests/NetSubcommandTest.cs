@@ -200,6 +200,28 @@ public sealed class NetSubcommandTest : IClassFixture<LpNetworkFixture>, IDispos
     }
 
     [Fact]
+    public async Task ARequestThatIsCanceledWhileTheNodeAnswersIsNotAFailure()
+    {
+        using var source = new CancellationTokenSource();
+        using var proxy = new UdpProxy(this.fixture.ServerNode.Address.Port);
+        var node = new NetNode(new NetAddress(IPAddress.Loopback, (ushort)proxy.Port), this.fixture.ServerNode.PublicKey);
+        var services = this.fixture.ServiceProvider.GetRequiredService<LpUnit>().NetUnit.Services;
+        Assert.True(services.DisableService<IBasalService>()); // The request fails.
+        try
+        {
+            using var connection = await this.fixture.Client.Connect(node, Connection.ConnectMode.NoReuse);
+            Assert.NotNull(connection);
+            proxy.OnForward = source.Cancel; // The command uses the open connection, so the first packet is its request.
+            Assert.Empty(await this.Execute<GetNodeInformationSubcommand>(x => x.Execute([node.ToString()], source.Token), this.fixture.Client));
+            Assert.True(source.IsCancellationRequested);
+        }
+        finally
+        {
+            services.EnableNetService<IBasalService>();
+        }
+    }
+
+    [Fact]
     public async Task ACanceledRequestForTheNodeOfAnAddressIsNotAFailure()
     {
         using var source = new CancellationTokenSource();

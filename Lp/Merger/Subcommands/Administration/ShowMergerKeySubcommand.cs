@@ -29,6 +29,11 @@ public class ShowMergerKeySubcommand : ISimpleCommand
 
         var service = connection.GetService<IMergerAdministration>();
         var r = await service.GetMergerKey();
+        if (cancellationToken.IsCancellationRequested)
+        {// Canceled while waiting for the response
+            return;
+        }
+
         if (!r.IsValid)
         {// The call failed, or the connection is not authenticated.
             this.logger.GetWriter(LogLevel.Error)?.Write(Hashed.Error.Connect, connection.DestinationNode.ToString());

@@ -115,6 +115,11 @@ public class RemoteSubcommand : ISimpleCommand<RemoteSubcommand.Options>
             // // Customized ConnectBidirectionally()
             var serverConnection = connection.PrepareBidirectionalConnection();
             var resultAndValue = await senderService.ConnectBidirectionally(token);
+            if (cancellationToken.IsCancellationRequested)
+            {// Canceled while waiting for the response
+                return;
+            }
+
             if (resultAndValue.IsSuccessAndValid)
             {
                 connection.Agreement.EnableBidirectionalConnection = true;

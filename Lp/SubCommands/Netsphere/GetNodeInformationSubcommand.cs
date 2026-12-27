@@ -46,6 +46,11 @@ public class GetNodeInformationSubcommand : ISimpleCommand
 
             var service = connection.GetService<IBasalService>();
             var result = await service.GetNodeInformation();
+            if (cancellationToken.IsCancellationRequested)
+            {// Canceled while waiting for the response
+                return;
+            }
+
             if (result is null)
             {// The request failed, or the node does not provide the service.
                 this.logger.GetWriter(LogLevel.Error)?.Write(Hashed.Error.Connect, node.ToString());

@@ -103,7 +103,7 @@ public sealed class MergerSubcommandTest : IClassFixture<LpNetworkFixture>, IDis
         var services = this.fixture.ServiceProvider.GetRequiredService<NetUnit>().Services;
         var logger = this.fixture.ServiceProvider.GetRequiredService<ILogger<Command>>();
 
-        using (var robustConnection = this.fixture.CreateRobustConnection(x => Command.Authenticate(x, this.fixture.RemoteSeedKey, logger)))
+        using (var robustConnection = this.fixture.CreateRobustConnection(x => Command.Authenticate(x, this.fixture.RemoteSeedKey, logger, TestContext.Current.CancellationToken)))
         {
             Assert.NotNull(await robustConnection.Get());
         }
@@ -116,7 +116,7 @@ public sealed class MergerSubcommandTest : IClassFixture<LpNetworkFixture>, IDis
 
         async Task Fail(SeedKey seedKey, NetResult result)
         {
-            using var robustConnection = this.fixture.CreateRobustConnection(x => Command.Authenticate(x, seedKey, logger));
+            using var robustConnection = this.fixture.CreateRobustConnection(x => Command.Authenticate(x, seedKey, logger, TestContext.Current.CancellationToken));
             var log = await this.fixture.ReadLog(async () => Assert.Null(await robustConnection.Get()));
             Assert.Contains($"[ERR {nameof(Command)}] {HashedString.FromEnum(result)}", log);
         }
@@ -202,13 +202,57 @@ public sealed class MergerSubcommandTest : IClassFixture<LpNetworkFixture>, IDis
         packetTerminal.RetransmissionTimeoutMics = cut ? Mics.FromMilliseconds(10) : retransmissionTimeout;
         try
         {// The server would refuse the key, which is logged as an error.
-            var options = new CommandOptions() { Node = new NetNode(new NetAddress(IPAddress.Loopback, (ushort)proxy.Port), this.fixture.ServerNode.PublicKey).ToString(), Code = SeedKey.NewSignature().UnsafeToString(), };
+            var options = new CommandOptions() { Node = this.GetNode(proxy).ToString(), Code = SeedKey.NewSignature().UnsafeToString(), };
             Assert.Empty(await this.Run<Command>((x, _) => x.Execute(options, [], source.Token)));
             Assert.True(source.IsCancellationRequested);
         }
         finally
         {
             packetTerminal.RetransmissionTimeoutMics = retransmissionTimeout;
+        }
+    }
+
+    [Fact]
+    public async Task AnAuthenticationThatIsCanceledIsNotAFailure()
+    {
+        using var source = new CancellationTokenSource();
+        using var proxy = new UdpProxy(this.fixture.ServerNode.Address.Port);
+        var count = 0;
+        proxy.OnForward = () =>
+        {
+            if (Interlocked.Increment(ref count) == 3)
+            {// The first two packets establish the connection, and the third one contains the token. The server refuses its key.
+                source.Cancel();
+            }
+        };
+
+        var options = new CommandOptions() { Node = this.GetNode(proxy).ToString(), Code = SeedKey.NewSignature().UnsafeToString(), };
+        Assert.Empty(await this.Run<Command>((x, _) => x.Execute(options, [], source.Token)));
+        Assert.True(source.IsCancellationRequested);
+    }
+
+    [Fact]
+    public async Task ARequestThatIsCanceledIsNotAFailure()
+    {
+        this.fixture.ServiceProvider.GetRequiredService<NetUnit>().Services.DisableService<IMergerService>();
+        await using var scope = this.fixture.ServiceProvider.CreateAsyncScope();
+        var services = scope.ServiceProvider;
+        await Cancel(x => services.GetRequiredService<NestedCommand>().RobustConnection = x, x => services.GetRequiredService<ShowMergerKeySubcommand>().Execute([], x)); // Not authenticated
+        await Cancel(x => services.GetRequiredService<MergerClient.NestedCommand>().RobustConnection = x, x => services.GetRequiredService<MergerClient.InfoCommand>().Execute([], x)); // No service
+
+        async Task Cancel(Action<RobustConnection> setConnection, Func<CancellationToken, Task> execute)
+        {// The server cannot fulfill the request, and the user cancels before the response.
+            using var source = new CancellationTokenSource();
+            using var proxy = new UdpProxy(this.fixture.ServerNode.Address.Port);
+            using var robustConnection = new RobustConnection.Factory(this.fixture.Client).Create(this.GetNode(proxy), async _ =>
+            {// The connection exists, so the next packet is the request.
+                proxy.OnForward = source.Cancel;
+                return true;
+            });
+
+            setConnection(robustConnection);
+            Assert.DoesNotContain("[ERR", await this.fixture.ReadLog(() => execute(source.Token)));
+            Assert.True(source.IsCancellationRequested);
         }
     }
 
@@ -283,6 +327,9 @@ public sealed class MergerSubcommandTest : IClassFixture<LpNetworkFixture>, IDis
         Assert.NotEqual(true, scope.ServiceProvider.GetRequiredService<MergerClient.NestedCommand>().RobustConnection?.IsConnected);
         return log;
     }
+
+    private NetNode GetNode(UdpProxy proxy)
+        => new(new NetAddress(IPAddress.Loopback, (ushort)proxy.Port), this.fixture.ServerNode.PublicKey);
 
     private CreditIdentity NewCreditIdentity()
         => new(default, SeedKey.NewSignature().GetSignaturePublicKey(), [this.merger.PublicKey]);

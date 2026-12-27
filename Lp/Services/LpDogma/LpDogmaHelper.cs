@@ -36,6 +36,12 @@ internal static class LpDogmaHelper
         var service = connection.GetService<LpDogmaNetService>();
         var auth = AuthenticationToken.CreateAndSign(lpSeedKey, connection);
         var r = await service.Authenticate(auth);
+        if (cancellationToken.IsCancellationRequested)
+        {// Canceled while authenticating
+            connection.Dispose();
+            return default;
+        }
+
         if (r.Result.IsError())
         {
             logger.GetWriter(LogLevel.Error)?.Write(HashedString.FromEnum(r.Result));

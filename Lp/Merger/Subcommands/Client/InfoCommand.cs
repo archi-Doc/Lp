@@ -41,6 +41,11 @@ public class InfoCommand : ISimpleCommand
         var service = connection.GetService<IMergerService>();
 
         var response = await service.GetInformation();
+        if (cancellationToken.IsCancellationRequested)
+        {// Canceled while waiting for the response
+            return;
+        }
+
         if (response is { } informationResult)
         {
             this.logger.GetWriter()?.Write(informationResult.MergerName.CleanupInput());

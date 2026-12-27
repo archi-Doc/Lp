@@ -81,7 +81,7 @@ public class Command : ISimpleCommand<CommandOptions>
 
         this.nestedcommand.RobustConnection = this.robustConnectionFactory.Create(node, async connection =>
         {// If the command is canceled while it connects, do not send a token of the remote key.
-            return !cancellationToken.IsCancellationRequested && await Authenticate(connection, seedKey, this.logger);
+            return !cancellationToken.IsCancellationRequested && await Authenticate(connection, seedKey, this.logger, cancellationToken);
         });
 
         try
@@ -108,8 +108,9 @@ public class Command : ISimpleCommand<CommandOptions>
     /// <param name="connection">The connection.</param>
     /// <param name="seedKey">The key whose public key the merger accepts.</param>
     /// <param name="logger">The logger.</param>
+    /// <param name="cancellationToken">The token of the command. A failure after the cancellation is not logged.</param>
     /// <returns><see langword="true"/> if the authentication succeeded.</returns>
-    internal static async Task<bool> Authenticate(ClientConnection connection, SeedKey seedKey, ILogger logger)
+    internal static async Task<bool> Authenticate(ClientConnection connection, SeedKey seedKey, ILogger logger, CancellationToken cancellationToken)
     {
         var token = AuthenticationToken.CreateAndSign(seedKey, connection);
         var r = await connection.GetService<IMergerAdministration>().Authenticate(token);
@@ -120,7 +121,11 @@ public class Command : ISimpleCommand<CommandOptions>
         }
         else
         {
-            logger.GetWriter(LogLevel.Error)?.Write(HashedString.FromEnum(r.Result));
+            if (!cancellationToken.IsCancellationRequested)
+            {// Otherwise, canceled while waiting for the response
+                logger.GetWriter(LogLevel.Error)?.Write(HashedString.FromEnum(r.Result));
+            }
+
             return false;
         }
     }

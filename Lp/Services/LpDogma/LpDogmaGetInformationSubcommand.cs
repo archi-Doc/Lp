@@ -28,6 +28,11 @@ public class LpDogmaGetInformationSubcommand : ISimpleCommand<ConnectNetNodeOpti
             }
 
             var info = await connectionAndService.Service.GetInformation();
+            if (cancellationToken.IsCancellationRequested)
+            {// Canceled while waiting for the response
+                return;
+            }
+
             if (info is null)
             {
                 this.logger.GetWriter(LogLevel.Error)?.Write(Hashed.Error.Connect, options.NetNode);

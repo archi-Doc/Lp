@@ -133,6 +133,26 @@ public sealed class RemoteSubcommandTest : IClassFixture<LpNetworkFixture>, IDis
         Assert.DoesNotContain(HashedString.Get(Hashed.Dialog.Exit), this.ui.Lines);
     }
 
+    [Fact]
+    public async Task ACommandThatIsCanceledWhileTheServerAnswersIsNotAFailure()
+    {
+        using var proxy = new UdpProxy(this.fixture.ServerNode.Address.Port);
+        using var group = new ExecutionGroup(this.fixture.ClientContext.ExecutionRoot);
+        var count = 0;
+        proxy.OnForward = () =>
+        {
+            if (Interlocked.Increment(ref count) == 3)
+            {// The first two packets establish the connection, and the third one contains the token. The server refuses its key.
+                group.RequestTermination();
+            }
+        };
+
+        var node = new NetNode(new NetAddress(IPAddress.Loopback, (ushort)proxy.Port), this.fixture.ServerNode.PublicKey);
+        Assert.DoesNotContain(nameof(RemoteSubcommand), await this.fixture.ReadLog(() => this.Execute(node, SeedKey.NewSignature(), group)));
+        Assert.True(group.IsTerminated);
+        Assert.DoesNotContain(HashedString.FromEnum(NetResult.NotAuthenticated), this.ui.Lines);
+    }
+
     [Theory]
     [InlineData(true)]
     [InlineData(false)]
