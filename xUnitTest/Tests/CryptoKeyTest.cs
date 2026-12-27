@@ -211,6 +211,38 @@ public class CryptoKeyTest
         Assert.Equal(original.GetSignaturePublicKey(), publicKey);
     }
 
+    [Theory]
+    [InlineData("", "")]
+    [InlineData("317", "")]
+    [InlineData("", "#junk")]
+    [InlineData("", "/junk")]
+    [InlineData("", "+junk")]
+    [InlineData("317", "/junk")]
+    [InlineData("317", "+junk")]
+    [InlineData(" 317", "")]
+    [InlineData("317 ", "")]
+    [InlineData("+317", "")]
+    [InlineData("0317", "")]
+    [InlineData("317\0", "")]
+    public void OnlyTheTextOfTheSubKeyAndTheKeyIsAccepted(string subKey, string trailing)
+    {// 317 is a valid sub key.
+        var original = SeedKey.NewSignature();
+        var publicKey = original.GetSignaturePublicKey();
+        var mergerKey = SeedKey.NewEncryption().GetEncryptionPublicKey();
+        var valid = subKey is "" or "317" && trailing.Length == 0;
+        foreach (var key in new CryptoKey[] { new(ref publicKey), new(original, ref mergerKey), CryptoKey.UnsafeConstructor(), })
+        {
+            var text = key.ToString();
+            text = $"({subKey}{text[1..^1]}{trailing})";
+            Assert.Equal(valid, CryptoKey.TryParse(text, out var parsed, out var read));
+            if (valid)
+            {
+                Assert.Equal(text.Length, read);
+                Assert.Equal(text, parsed!.ToString());
+            }
+        }
+    }
+
     [UnsafeAccessor(UnsafeAccessorKind.Field, Name = "encrypted")]
     private static extern ref byte[]? Encrypted(CryptoKey key);
 

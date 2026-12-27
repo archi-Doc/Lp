@@ -1,6 +1,7 @@
 // Copyright (c) All contributors. All rights reserved. Licensed under the MIT license.
 
 using System.Diagnostics.CodeAnalysis;
+using System.Globalization;
 using System.Runtime.CompilerServices;
 using System.Runtime.InteropServices;
 using Arc.Collections;
@@ -62,8 +63,7 @@ public sealed partial record class CryptoKey : IEquatable<CryptoKey>, IStringCon
         var encryptedIndex = source.IndexOf(SeedKeyHelper.PublicKeySeparator);
         if (encryptedIndex > 0)
         {// id:encrypted
-            if (!uint.TryParse(source.Slice(0, encryptedIndex), out subKey) ||
-                !ValidateSubKey(subKey))
+            if (!TryParseSubKey(source.Slice(0, encryptedIndex), out subKey))
             {
                 return false;
             }
@@ -75,8 +75,7 @@ public sealed partial record class CryptoKey : IEquatable<CryptoKey>, IStringCon
         var rawIndex = source.IndexOf(SeedKeyHelper.PublicKeySeparator2);
         if (rawIndex > 0)
         {// id:raw
-            if (!uint.TryParse(source.Slice(0, rawIndex), out subKey) ||
-                !ValidateSubKey(subKey))
+            if (!TryParseSubKey(source.Slice(0, rawIndex), out subKey))
             {
                 return false;
             }
@@ -88,6 +87,13 @@ public sealed partial record class CryptoKey : IEquatable<CryptoKey>, IStringCon
 Failure:
         charsRead = 0;
         return false;
+
+        bool TryParseSubKey(ReadOnlySpan<char> source, out uint subKey)
+        {// Accept only what TryFormat() writes: digits without a sign, a leading zero, or trailing characters.
+            return uint.TryParse(source, NumberStyles.None, CultureInfo.InvariantCulture, out subKey) &&
+                source.Length == BaseHelper.CountDecimalChars(subKey) &&
+                ValidateSubKey(subKey);
+        }
 
         bool TryParseEncrypted(uint subKey, ReadOnlySpan<char> source, [MaybeNullWhen(false)] out CryptoKey? result, IConversionOptions? conversionOptions)
         {
@@ -105,8 +111,9 @@ Failure:
 
         bool TryParseRaw(uint subKey, ReadOnlySpan<char> source, [MaybeNullWhen(false)] out CryptoKey? result, IConversionOptions? conversionOptions)
         {
-            if (!SignaturePublicKey.TryParse(source, out var publicKey, out _, conversionOptions))
-            {
+            if (!SignaturePublicKey.TryParse(source, out var publicKey, out var read, conversionOptions) ||
+                read != source.Length)
+            {// The key must be the whole text before the closing bracket.
                 result = null;
                 return false;
             }
