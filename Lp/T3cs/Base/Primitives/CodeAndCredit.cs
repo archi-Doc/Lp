@@ -6,7 +6,8 @@ using Netsphere.Crypto;
 namespace Lp.T3cs;
 
 /// <summary>
-/// Represents Code (Vault/Authority/Private key) and Credit.
+/// A credit, and the code of the key that is used for it (<c>Code@Credit</c>).<br/>
+/// The code is a private key, or the name of an authority or vault entry, so the text can contain a secret.
 /// </summary>
 [TinyhandObject]
 public sealed partial class CodeAndCredit : IValidatable, IEquatable<CodeAndCredit>, IStringConvertible<CodeAndCredit>

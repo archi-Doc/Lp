@@ -6,7 +6,8 @@ using Netsphere.Crypto;
 namespace Lp.T3cs;
 
 /// <summary>
-/// Represents a credit information (@Originator/Merger1+Merger2).
+/// A kind of value: an identifier, and the 1 to 3 mergers that manage it (<c>@Identifier/Merger1+Merger2</c>).<br/>
+/// The identifier is derived from a <see cref="CreditIdentity"/>. A credit without mergers, such as <see cref="Default"/>, is not valid.
 /// </summary>
 [TinyhandObject]
 public sealed partial class Credit : IValidatable, IEquatable<Credit>, IStringConvertible<Credit>
@@ -60,6 +61,8 @@ public sealed partial class Credit : IValidatable, IEquatable<Credit>, IStringCo
 
     #region IStringConvertible
 
+    /// <inheritdoc/>
+    /// <remarks>Only white space can follow the credit. This also applies to texts that end with a credit, such as that of a <see cref="Value"/>.</remarks>
     public static bool TryParse(ReadOnlySpan<char> source, [MaybeNullWhen(false)] out Credit result, out int charsRead, IConversionOptions? conversionOptions = default)
     {// @Originator/Merger1+Merger2
         result = default;
