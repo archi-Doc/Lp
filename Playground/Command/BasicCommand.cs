@@ -82,7 +82,7 @@ public class BasicCommand : ISimpleCommand
 
             this.logger.GetWriter()?.Write("Pingpong");
             var bin2 = new byte[2000];
-            bin.AsSpan().Fill(0x12);
+            bin2.AsSpan().Fill(0x12);
             var result2 = await service.Pingpong(bin2, cancellationToken);
             this.logger.GetWriter()?.Write((result2 is not null).ToString());
         }
