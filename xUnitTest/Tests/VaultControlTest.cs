@@ -86,12 +86,14 @@ public sealed class VaultControlTest : IClassFixture<LpFixture>, IDisposable
         var vaultPath = Path.Combine(this.directory, "Vault.th");
         await File.WriteAllBytesAsync(vaultPath, [1, 2, 3], TestContext.Current.CancellationToken);
 
-        var control = this.CreateVaultControl(new ScriptedUserInterfaceService(), vaultPath, "Data");
-        using (new FileStream(vaultPath, FileMode.Open, FileAccess.Read, FileShare.Delete))
+        var ui = new ScriptedUserInterfaceService();
+        var control = this.CreateVaultControl(ui, vaultPath, "Data");
+        using (new FileStream(vaultPath, FileMode.Open, FileAccess.Read, OperatingSystem.IsWindows() ? FileShare.Delete : FileShare.None)) // On Unix, only an exclusive lock stops a reader, and it does not prevent a rename.
         {// Reading fails (in use), although the file could be renamed.
             await Assert.ThrowsAsync<PanicException>(control.LoadAsync);
         }
 
+        Assert.Equal(0, ui.PasswordRequests); // The read failed before the user was asked.
         Assert.Single(Directory.GetFiles(this.directory));
         Assert.Equal(new byte[] { 1, 2, 3, }, await File.ReadAllBytesAsync(vaultPath, TestContext.Current.CancellationToken));
     }
