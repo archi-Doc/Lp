@@ -7,7 +7,7 @@ using Netsphere.Stats;
 namespace Lp.T3cs;
 
 /// <summary>
-/// A merger for the credits that network relays use, with its own key and files. It also keeps the <see cref="RelayStatus"/> of these credits.<br/>
+/// A merger for the credits that network relays use, with its own key and files. It also holds the stored <see cref="RelayStatus"/> of these credits, but nothing sets a status yet.<br/>
 /// It is inactive unless <see cref="Data.LpOptions.RelayMergerCode"/> specifies its key.
 /// </summary>
 public class RelayMerger : Merger
