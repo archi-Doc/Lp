@@ -15,7 +15,7 @@ public partial class MergedEvidence : Evidence
     #region GoshujinClass
 
     /// <summary>
-    /// A placeholder for the collection of evidences. It has no members while the ValueLinkObject attribute of <see cref="MergedEvidence"/> is disabled.
+    /// A placeholder for a collection of <see cref="MergedEvidence"/>. It has no members while the ValueLinkObject attribute of that class is disabled.
     /// </summary>
     [TinyhandObject(External = true)]
     public partial class GoshujinClass

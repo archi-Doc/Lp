@@ -6,7 +6,7 @@ namespace Lp.T3cs;
 
 /// <summary>
 /// A proof for tests of linkages, signed by the owner of the value.<br/>
-/// <see cref="Validate"/> always returns <c>true</c>, also if the value is not valid or the proof has expired.
+/// <see cref="Validate"/> always returns <c>true</c>, even if the value is not valid or the proof has expired.
 /// </summary>
 [TinyhandObject]
 public partial class TestLinkageProof : ContractableProofWithSigner

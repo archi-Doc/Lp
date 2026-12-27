@@ -9,7 +9,7 @@ namespace Lp.T3cs;
 /// <summary>
 /// The evidence for one side of a <see cref="Linkage"/>: both contracts, signed by the mergers of the credit on this side.<br/>
 /// <see cref="IsPrimary"/> selects the side: <see cref="Contract1"/> if it is <c>true</c>, otherwise <see cref="Contract2"/>.<br/>
-/// The evidences for both sides must have the same contracts, link time and expiration.
+/// The evidence for both sides must have the same contracts, link time and expiration.
 /// </summary>
 [TinyhandObject(ReservedKeyCount = ContractableEvidence.ReservedKeyCount, AddAlternateKey = true)]
 public sealed partial class ContractableEvidence : Evidence

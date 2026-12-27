@@ -32,7 +32,7 @@ public enum ProofKey : int
 }
 
 /// <summary>
-/// The base class of the proofs, which are signed statements with a signing time and a validity period. The derived class determines the key that signs it.<br/>
+/// The base class of the proofs, which are signed statements with a signing time and a validity period. The derived class determines the key that signs the proof.<br/>
 /// Register a derived class in <see cref="ProofKey"/>, and here with a TinyhandUnion attribute. Otherwise, its signature does not cover its content.
 /// </summary>
 // [TinyhandUnion((int)ProofKey.EvolProof2, typeof(EvolProof2))]

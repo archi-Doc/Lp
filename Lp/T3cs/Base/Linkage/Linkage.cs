@@ -10,7 +10,7 @@ namespace Lp.T3cs;
 
 /// <summary>
 /// Two contracts joined into one: signed by the mergers of both sides, then by the linker that the proofs name.<br/>
-/// <c>TryCreate()</c> joins the evidences for both sides. The linkage is valid after the linker has signed it (<see cref="SeedKeyExtensions.TrySign(SeedKey, Linkage)"/>).
+/// <c>TryCreate()</c> joins the evidence for both sides. The linkage is valid after the linker has signed it (<see cref="SeedKeyExtensions.TrySign(SeedKey, Linkage)"/>).
 /// </summary>
 [TinyhandObject(ReservedKeyCount = Linkage.ReservedKeyCount)]
 public partial class Linkage

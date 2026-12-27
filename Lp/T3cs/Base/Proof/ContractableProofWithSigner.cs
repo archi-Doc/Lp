@@ -24,10 +24,11 @@ public abstract partial class ContractableProofWithSigner : ContractableProof
     public Value Value { get; protected set; }
 
     /// <summary>
-    /// Gets or sets the signer, which determines the key of the signature. Other values are not valid.<br/>
+    /// Gets or sets the signer, which determines the key of the signature.<br/>
     /// <c>0</c>: the owner (<see cref="Value.Owner"/>).<br/>
     /// <c>1</c> to <c>Value.Credit.MergerCount</c>: the merger with the index <c>Signer - 1</c>.<br/>
-    /// <c>-1</c>: the Lp key (<see cref="LpConstants.LpPublicKey"/>).
+    /// <c>-1</c>: the Lp key (<see cref="LpConstants.LpPublicKey"/>).<br/>
+    /// Other values are not valid.
     /// </summary>
     [Key(ContractableProof.ReservedKeyCount + 1)]
     public int Signer { get; protected set; }

@@ -15,7 +15,7 @@ public partial class MergeableEvidence : Evidence
     #region GoshujinClass
 
     /// <summary>
-    /// A collection of evidences with a unique <see cref="MergeableEvidence.SignedMics"/>, for example those of an owner (<see cref="OwnerData"/>).
+    /// A collection of <see cref="MergeableEvidence"/> with a unique <see cref="MergeableEvidence.SignedMics"/>, for example that of an owner (<see cref="OwnerData"/>).
     /// </summary>
     [TinyhandObject(External = true)]
     public partial class GoshujinClass

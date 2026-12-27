@@ -20,8 +20,8 @@ public partial class EvolLinkage : Linkage
     #region Integrality
 
     /// <summary>
-    /// Adds linkages, for example those received from another node, to a collection.<br/>
-    /// A linkage must be verified, and it replaces that of the same linker only if its link time is later.
+    /// Adds linkages, for example those received from another node, to a collection, if they pass the verification.<br/>
+    /// A linkage replaces that of the same linker only if its link time is later.
     /// </summary>
     public class Integrality : Integrality<EvolLinkage.GoshujinClass, EvolLinkage>
     {
