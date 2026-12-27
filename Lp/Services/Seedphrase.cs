@@ -36,13 +36,6 @@ public static class Seedphrase
     private static uint divisor;
     private static uint mask;
 
-    /// <summary>
-    /// The dictionary mapping words to their indices in the seed phrase dictionary.
-    /// </summary>
-    private static Dictionary<string, ushort> dictionary = new(StringComparer.InvariantCultureIgnoreCase);
-
-    private static FrozenDictionary<string, ushort> fastDictionary = FrozenDictionary<string, ushort>.Empty;
-
     #endregion
 
     static Seedphrase()
@@ -60,12 +53,6 @@ public static class Seedphrase
                         words = wordsArray;
                         divisor = (uint)words.Length;
                         mask = divisor - 1;
-                        for (ushort i = 0; i < wordsArray.Length; i++)
-                        {
-                            dictionary.TryAdd(words[i], i);
-                        }
-
-                        fastDictionary = dictionary.ToFrozenDictionary(StringComparer.OrdinalIgnoreCase);
                     }
                 }
             }
@@ -159,8 +146,8 @@ public static class Seedphrase
             : (rentedIndices = ArrayPool<ushort>.Shared.Rent(wordCount)).AsSpan(0, wordCount);
         try
         {
-            var lookup = dictionary.GetAlternateLookup<ReadOnlySpan<char>>();
-            var fastLookup = fastDictionary.GetAlternateLookup<ReadOnlySpan<char>>();
+            var lookup = WordIndex.Dictionary.GetAlternateLookup<ReadOnlySpan<char>>();
+            var fastLookup = WordIndex.FastDictionary.GetAlternateLookup<ReadOnlySpan<char>>();
             var i = 0;
             foreach (var range in phrase.Split(' '))
             {
@@ -180,24 +167,7 @@ public static class Seedphrase
                 return null;
             }
 
-            var byteCount = Encoding.UTF8.GetByteCount(phrase);
-            byte[]? rentedUtf8 = null;
-            Span<byte> utf8 = byteCount <= 1024
-                ? stackalloc byte[byteCount]
-                : (rentedUtf8 = ArrayPool<byte>.Shared.Rent(byteCount)).AsSpan(0, byteCount);
-            try
-            {
-                Encoding.UTF8.GetBytes(phrase, utf8);
-                return Sha3Helper.Get256ByteArray(utf8);
-            }
-            finally
-            {
-                utf8.Clear();
-                if (rentedUtf8 is not null)
-                {
-                    ArrayPool<byte>.Shared.Return(rentedUtf8);
-                }
-            }
+            return GetSeed(phrase);
         }
         finally
         {
@@ -207,6 +177,54 @@ public static class Seedphrase
                 ArrayPool<ushort>.Shared.Return(rentedIndices);
             }
         }
+    }
+
+    /// <summary>
+    /// Gets the 32-byte seed (SHA3-256) of a seed phrase that is known to be valid, because <see cref="Create(ReadOnlySpan{ushort})"/> has just returned it.
+    /// </summary>
+    /// <param name="phrase">The seed phrase.</param>
+    /// <returns>The seed, which is the same as the one of <see cref="TryGetSeed(string)"/>.</returns>
+    internal static byte[] GetSeed(ReadOnlySpan<char> phrase)
+    {
+        var byteCount = Encoding.UTF8.GetByteCount(phrase);
+        byte[]? rentedUtf8 = null;
+        Span<byte> utf8 = byteCount <= 1024
+            ? stackalloc byte[byteCount]
+            : (rentedUtf8 = ArrayPool<byte>.Shared.Rent(byteCount)).AsSpan(0, byteCount);
+        try
+        {
+            Encoding.UTF8.GetBytes(phrase, utf8);
+            return Sha3Helper.Get256ByteArray(utf8);
+        }
+        finally
+        {
+            utf8.Clear();
+            if (rentedUtf8 is not null)
+            {
+                ArrayPool<byte>.Shared.Return(rentedUtf8);
+            }
+        }
+    }
+
+    /// <summary>
+    /// Maps the words to their indices. It is a separate class, because creating a phrase, and so a key from the master key at each start, does not need it.
+    /// </summary>
+    private static class WordIndex
+    {
+        static WordIndex()
+        {
+            Dictionary = new(StringComparer.InvariantCultureIgnoreCase);
+            for (ushort i = 0; i < words.Length; i++)
+            {
+                Dictionary.TryAdd(words[i], i);
+            }
+
+            FastDictionary = Dictionary.ToFrozenDictionary(StringComparer.OrdinalIgnoreCase);
+        }
+
+        public static Dictionary<string, ushort> Dictionary { get; }
+
+        public static FrozenDictionary<string, ushort> FastDictionary { get; }
     }
 
     private readonly ref struct PhraseState(ReadOnlySpan<ushort> indices, ushort checksum)
