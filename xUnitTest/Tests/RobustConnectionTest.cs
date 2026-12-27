@@ -1,5 +1,7 @@
 // Copyright (c) All contributors. All rights reserved. Licensed under the MIT license.
 
+using System.Net;
+using System.Net.Sockets;
 using Arc.Unit;
 using Lp;
 using Lp.Net;
@@ -55,6 +57,47 @@ public class RobustConnectionTest : IClassFixture<LpNetworkFixture>
         Assert.NotNull(newConnection);
         Assert.NotSame(connection, newConnection);
         Assert.Equal(2, authentications);
+    }
+
+    [Fact]
+    public async Task AConnectionThatHasBeenClosedIsReplaced()
+    {
+        using var robustConnection = this.fixture.CreateRobustConnection(null);
+        robustConnection.DurationToSuppressReconnection = 0;
+        var connection = await robustConnection.Get();
+        Assert.NotNull(connection);
+        Assert.Same(connection, await robustConnection.Get());
+
+        connection.Close(); // For example by the other node
+        Assert.False(robustConnection.IsConnected);
+        var newConnection = await robustConnection.Get();
+        Assert.NotNull(newConnection);
+        Assert.NotSame(connection, newConnection);
+        Assert.Equal("Server", await newConnection.GetService<IBasalService>().GetNodeInformation());
+    }
+
+    [Fact]
+    public async Task ANodeThatDoesNotAnswerIsNotAuthenticated()
+    {
+        using var silentSocket = new UdpClient(new IPEndPoint(IPAddress.Loopback, 0));
+        var node = new NetNode(new NetAddress(IPAddress.Loopback, (ushort)((IPEndPoint)silentSocket.Client.LocalEndPoint!).Port), Alternative.PublicKey);
+        var authenticated = false;
+        using var robustConnection = new RobustConnection.Factory(this.fixture.Client).Create(node, async x => authenticated = true);
+
+        var packetTerminal = this.fixture.Client.PacketTerminal;
+        var retransmissionTimeout = packetTerminal.RetransmissionTimeoutMics;
+        packetTerminal.RetransmissionTimeoutMics = Mics.FromMilliseconds(10);
+        try
+        {
+            Assert.Null(await robustConnection.Get());
+        }
+        finally
+        {
+            packetTerminal.RetransmissionTimeoutMics = retransmissionTimeout;
+        }
+
+        Assert.False(robustConnection.IsConnected);
+        Assert.False(authenticated);
     }
 
     [Fact]

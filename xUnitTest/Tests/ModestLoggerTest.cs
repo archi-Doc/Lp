@@ -29,4 +29,18 @@ public class ModestLoggerTest : IClassFixture<LpFixture>
         modestLogger.ResetNonConsecutive(); // e.g., the error has been resolved.
         Assert.NotNull(modestLogger.NonConsecutive(2, LogLevel.Error));
     }
+
+    [Fact]
+    public void NothingIsLoggedDuringTheSuppressionTime()
+    {// For example while the application is starting
+        var modestLogger = new ModestLogger(this.logger);
+        modestLogger.SetSuppressionTime(TimeSpan.FromHours(1));
+        Assert.Null(modestLogger.NonConsecutive(1, LogLevel.Error));
+        Assert.Null(modestLogger.Interval(TimeSpan.FromHours(1), 1, LogLevel.Error));
+
+        modestLogger.SetSuppressionTime(default);
+        Assert.NotNull(modestLogger.NonConsecutive(1, LogLevel.Error)); // The suppressed messages do not count.
+        Assert.NotNull(modestLogger.Interval(TimeSpan.FromHours(1), 1, LogLevel.Error));
+        Assert.Null(modestLogger.Interval(TimeSpan.FromHours(1), 1, LogLevel.Error));
+    }
 }

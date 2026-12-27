@@ -29,6 +29,15 @@ public class VisceralClassTest
     }
 
     [Fact]
+    public void AMemberThatThrowsIsAFailure()
+    {
+        var operation = VisceralClass.TryGet(new ThrowingTarget())!;
+        Assert.False(operation.TryGet<int>("Throwing", out _));
+        Assert.False(operation.TrySet("Throwing", 1));
+        Assert.False(operation.TryGet<int>("WriteOnly", out _));
+    }
+
+    [Fact]
     public void AStructureKeepsTheWrittenValues()
     {
         var operation = VisceralClass.TryGet(new TargetStruct() { Field = 1, })!;
@@ -47,6 +56,22 @@ public class VisceralClassTest
 #pragma warning restore SA1401 // Fields should be private
 
         public int Property { get; set; }
+    }
+
+    private sealed class ThrowingTarget
+    {
+        public int Throwing
+        {
+            get => throw new InvalidOperationException();
+            set => throw new InvalidOperationException();
+        }
+
+        public int WriteOnly
+        {
+            set
+            {
+            }
+        }
     }
 
     private sealed class Target
