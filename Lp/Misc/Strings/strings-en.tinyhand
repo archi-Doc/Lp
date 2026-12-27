@@ -139,7 +139,7 @@ AddStorageResult=
   WriteError="Could not write to the path"
 
 Merger=
-  NoPrivateKey="Merger private key could not be loaded from the environment variable or Vault ('{0}'). It will be newly created and saved in the Vault"
+  NoPrivateKey="The private key '{0}' was not found, so a new key was created and stored in the Vault"
   Registration="Registration to Domain: {0}"
 
 Peer=

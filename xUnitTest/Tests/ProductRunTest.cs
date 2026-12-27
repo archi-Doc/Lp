@@ -114,6 +114,21 @@ public sealed class ProductRunTest : IDisposable
         Assert.Contains(HashedString.Get(Hashed.Error.InvalidMasterKey), this.ReadLog());
     }
 
+    [Fact]
+    public async Task ANewKeyIsAnnouncedOnce()
+    {
+        this.options = this.options with { MergerCode = "my-merger", RelayMergerCode = "my-relay", };
+        string[] names = ["my-merger", "my-relay", this.options.RelayPeerPrivault, this.options.ContentPeerPrivault];
+
+        var ui = new ScriptedUserInterfaceService();
+        await this.Prepare(ui);
+        Assert.Equal(names.Select(x => HashedString.Get(Hashed.Merger.NoPrivateKey, x)), ui.Lines.Where(x => names.Any(x.Contains)));
+
+        ui = new ScriptedUserInterfaceService();
+        await this.Prepare(ui);
+        Assert.DoesNotContain(ui.Lines, x => names.Any(x.Contains));
+    }
+
     [Theory]
     [InlineData(nameof(IUnitPersistable.LoadAsync))]
     [InlineData(nameof(IUnitPersistable.SaveAsync))]
@@ -166,6 +181,13 @@ public sealed class ProductRunTest : IDisposable
 
     private Task<UnitContext> Run(Action<IUnitConfigurationContext> configure)
         => this.Run(this.Build(configure));
+
+    private Task<UnitContext> Prepare(IUserInterfaceService userInterfaceService)
+        => this.Run(context =>
+        {
+            context.Services.AddScoped<IUserInterfaceService>(x => userInterfaceService);
+            AddUnit<CanceledUnit>(context);
+        });
 
     private async Task<UnitContext> Run(LpUnit.Product product)
     {

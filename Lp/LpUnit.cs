@@ -633,9 +633,7 @@ public class LpUnit
             {// 1st: Tries to parse as SignaturePrivateKey, 2nd : Tries to get from Vault.
                 if (!this.VaultControl.Root.TryGetObject<SeedKey>(privault, out seedKey, out _))
                 {
-                    this.UserInterfaceService.WriteLineError(Hashed.Merger.NoPrivateKey, privault);
-                    seedKey = SeedKey.NewSignature();
-                    this.VaultControl.Root.AddObject(privault, seedKey);
+                    seedKey = this.CreateSeedKey(privault);
                 }
             }
         }
@@ -647,9 +645,7 @@ public class LpUnit
             {// 1st: Tries to parse as SignaturePrivateKey, 2nd : Tries to get from Vault.
                 if (!this.VaultControl.Root.TryGetObject<SeedKey>(privault, out seedKey, out _))
                 {
-                    this.UserInterfaceService.WriteLineError(Hashed.Merger.NoPrivateKey, privault);
-                    seedKey = SeedKey.NewSignature();
-                    this.VaultControl.Root.AddObject(privault, seedKey);
+                    seedKey = this.CreateSeedKey(privault);
                 }
             }
         }
@@ -689,11 +685,7 @@ public class LpUnit
         if (!string.IsNullOrEmpty(code))
         {// Enable merger
             var seedKey = await this.lpService.GetSeedKeyForStartup(code);
-            if (seedKey is null)
-            {
-                seedKey = SeedKey.New(KeyOrientation.Signature);
-                this.VaultControl.Root.AddObject(code, seedKey);
-            }
+            seedKey ??= this.CreateSeedKey(code);
 
             context.ServiceProvider.GetRequiredService<Merger>().Initialize(crystalControl, seedKey);
             this.NetUnit.Services.EnableNetService<IMergerService>();
@@ -709,12 +701,7 @@ public class LpUnit
         {// RelayMergerCode is valid
             var relayMergerCode = this.LpBase.Options.RelayMergerCode;
             var seedKey = await this.lpService.GetSeedKeyForStartup(relayMergerCode);
-            if (seedKey is null)
-            {
-                this.UserInterfaceService.WriteLineError(Hashed.Merger.NoPrivateKey, relayMergerCode);
-                seedKey = SeedKey.New(KeyOrientation.Signature);
-                this.VaultControl.Root.AddObject(relayMergerCode, seedKey);
-            }
+            seedKey ??= this.CreateSeedKey(relayMergerCode);
 
             context.ServiceProvider.GetRequiredService<RelayMerger>().Initialize(crystalControl, seedKey);
             this.NetUnit.Services.EnableNetService<IRelayMergerService>();
@@ -941,6 +928,19 @@ public class LpUnit
         {
             this.BigMachine.RelayPeerMachine.GetOrCreate();
         }
+    }
+
+    /// <summary>
+    /// Creates the key of a merger or a peer for which no key exists, and adds it to the vault.
+    /// </summary>
+    /// <param name="code">The code, which becomes the name of the key.</param>
+    /// <returns>The new key.</returns>
+    private SeedKey CreateSeedKey(string code)
+    {
+        var seedKey = SeedKey.NewSignature();
+        this.VaultControl.Root.AddObject(code, seedKey);
+        this.UserInterfaceService.WriteLineWarning(Hashed.Merger.NoPrivateKey, code);
+        return seedKey;
     }
 
     private async Task LoadKeyVault_NodeKey()

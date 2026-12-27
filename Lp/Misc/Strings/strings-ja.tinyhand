@@ -114,7 +114,7 @@ AddStorageResult=
   WriteError="Could not write to the path"
 
 Merger=
-  NoPrivateKey="Merger private key could not be loaded from the environment variable or Vault ('{0}'). It will be newly created and saved in the Vault"
+  NoPrivateKey="秘密鍵 '{0}' が見つからなかったため、新しい鍵を作成してVaultに保存しました"
 
 Linker=
   NoPrivateKey="Linker private key could not be loaded from the environment variable or Vault ('{0}'). It will be newly created and saved in the Vault"
