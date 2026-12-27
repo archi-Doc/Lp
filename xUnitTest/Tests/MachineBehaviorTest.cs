@@ -1,5 +1,6 @@
 // Copyright (c) All contributors. All rights reserved. Licensed under the MIT license.
 
+using System.Runtime.CompilerServices;
 using BigMachines;
 using Lp;
 using Lp.Machines;
@@ -51,6 +52,34 @@ public class MachineBehaviorTest : IClassFixture<LpNetworkFixture>
     }
 
     [Fact]
+    public async Task TheRootDoesNotTakeTheLockOfItsCreditAfterACancellation()
+    {
+        var domainControl = this.fixture.ServiceProvider.GetRequiredService<DomainControl>();
+        var creditService = this.fixture.ServiceProvider.GetRequiredService<CreditService>();
+        var seedKey = SeedKey.NewSignature();
+        var publicKey = seedKey.GetSignaturePublicKey();
+        var assignment = TestDomain.Create("canceled", seedKey, seedKey.UnsafeToString());
+        Assert.Equal(T3csResult.Success, await domainControl.AddDomain(assignment, cancellationToken: TestContext.Current.CancellationToken));
+        var domainData = domainControl.GetDomainData(assignment.GetDomainHash())!;
+
+        using var source = new CancellationTokenSource();
+        Task task;
+        using (var scope = await creditService.CreateEquityCredit(new CreditIdentity(default, publicKey, [publicKey]), TestContext.Current.CancellationToken))
+        {
+            Assert.True(scope.IsValid);
+            task = domainData.MaintainRoot(source.Token); // Waits for the lock.
+            source.Cancel();
+        }
+
+        await task;
+        Assert.Null(GetEquityCredit(domainData));
+
+        await domainData.MaintainRoot(TestContext.Current.CancellationToken);
+        Assert.NotNull(GetEquityCredit(domainData));
+        Assert.True(domainControl.TryRemoveDomain(assignment.GetDomainHash()));
+    }
+
+    [Fact]
     public async Task AMachineWithoutItsDomainTerminates()
     {
         var machine = this.bigMachine.DomainMachine.GetOrCreate(1);
@@ -85,6 +114,9 @@ public class MachineBehaviorTest : IClassFixture<LpNetworkFixture>
         Assert.Contains(Tinyhand.HashedString.Get(Hashed.Error.NoOnlineNode), await this.fixture.ReadLog());
         machine.Terminate();
     }
+
+    [UnsafeAccessor(UnsafeAccessorKind.Field, Name = "equityCredit")]
+    private static extern ref EquityCredit? GetEquityCredit(DomainData domainData);
 }
 
 [Collection(LpFixtureCollection.Name)]

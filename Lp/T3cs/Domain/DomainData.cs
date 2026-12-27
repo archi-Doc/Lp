@@ -92,7 +92,7 @@ public partial class DomainData
         }
 
         var creditIdentity = new CreditIdentity(default, seedKey.GetSignaturePublicKey(), this.Credit.Mergers);
-        using (var scope = await this.creditService.CreateEquityCredit(creditIdentity))
+        using (var scope = await this.creditService.CreateEquityCredit(creditIdentity, cancellationToken))
         {
             if (scope.IsValid)
             {

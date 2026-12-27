@@ -14,7 +14,13 @@ public class CreditService
         this.creditPoints = creditPoints;
     }
 
-    public async ValueTask<DataScope<EquityCredit>> CreateEquityCredit(CreditIdentity creditIdentity)
+    /// <summary>
+    /// Creates the credit if it does not exist, and locks it.
+    /// </summary>
+    /// <param name="creditIdentity">The identity of the credit.</param>
+    /// <param name="cancellationToken">The token to end the wait for the lock.</param>
+    /// <returns>The scope of the credit. It is not valid if the identity is not valid, or if the lock was not acquired before the timeout or the cancellation.</returns>
+    public async ValueTask<DataScope<EquityCredit>> CreateEquityCredit(CreditIdentity creditIdentity, CancellationToken cancellationToken = default)
     {
         var credit = creditIdentity.ToCredit();
         if (credit is null)
@@ -22,7 +28,7 @@ public class CreditService
             return new DataScope<EquityCredit>(DataScopeResult.Obsolete);
         }
 
-        var dataScope = await this.creditPoints.TryLock(credit, AcquisitionMode.GetOrCreate, LpParameters.LockTimeout, default, x =>
+        var dataScope = await this.creditPoints.TryLock(credit, AcquisitionMode.GetOrCreate, LpParameters.LockTimeout, cancellationToken, x =>
         {
             var obj = new EquityCredit();
             obj.Initialize(credit, creditIdentity);

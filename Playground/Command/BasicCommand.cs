@@ -33,7 +33,7 @@ public class BasicCommand : ISimpleCommand
 
     public async Task Execute(string[] args, CancellationToken cancellationToken)
     {
-        var r = await this.creditService.CreateEquityCredit(Lp.LpConstants.LpIdentity);
+        var r = await this.creditService.CreateEquityCredit(Lp.LpConstants.LpIdentity, cancellationToken);
         CreditBase CreateEquityCredit(CreditPoint creditPoint, CreditIdentity creditIdentity)
         {
             var obj = new EquityCredit();

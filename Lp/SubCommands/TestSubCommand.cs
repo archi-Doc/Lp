@@ -35,7 +35,7 @@ public class TestSubcommand : ISimpleCommand<TestOptions>
     {
         this.logger.GetWriter()?.Write($"Test subcommand: {options.ToString()}");
 
-        var r = await this.creditService.CreateEquityCredit(LpConstants.LpIdentity);
+        var r = await this.creditService.CreateEquityCredit(LpConstants.LpIdentity, cancellationToken);
         r.Dispose();
 
         try
