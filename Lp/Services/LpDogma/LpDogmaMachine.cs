@@ -75,13 +75,20 @@ public partial class LpDogmaMachine : Machine
             return StateResult.Continue;
         }
 
-        foreach (var x in this.lpDogma.Evols)
+        try
         {
-            var result = await this.Process(x);
-            if (result == StateResult.Terminate)
+            foreach (var x in this.lpDogma.Evols)
             {
-                return StateResult.Terminate;
+                var result = await this.Process(x);
+                if (result == StateResult.Terminate)
+                {
+                    return StateResult.Terminate;
+                }
             }
+        }
+        catch (IOException e)
+        {// A file of the merger could not be read. Try again in the next run, since an exception would end this machine.
+            this.modestLogger.Interval(TimeSpan.FromMinutes(1), Hashed.Error.Unexpected, LogLevel.Error)?.Write(Hashed.Error.Unexpected, e);
         }
 
         /*foreach (var x in this.lpDogma.Mergers)

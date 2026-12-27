@@ -72,3 +72,54 @@ public class LpDogmaMachineTest : IClassFixture<LpFixture>
     [UnsafeAccessor(UnsafeAccessorKind.Field, Name = "userInterfaceService")]
     private static extern ref IUserInterfaceService UserInterfaceServiceField(LpDogmaMachine machine);
 }
+
+[Collection(LpFixtureCollection.Name)]
+public class LpDogmaMachineStorageTest : IClassFixture<LpFixture>
+{
+    private readonly LpFixture fixture;
+
+    public LpDogmaMachineStorageTest(LpFixture fixture)
+    {
+        this.fixture = fixture;
+    }
+
+    [Fact]
+    public async Task AStorageThatCannotBeReadIsTriedAgain()
+    {
+        var merger = this.fixture.ServiceProvider.GetRequiredService<Merger>();
+        merger.Initialize(this.fixture.ServiceProvider.GetRequiredService<CrystalControl>(), SeedKey.NewSignature());
+
+        var userInterfaceService = new ScriptedUserInterfaceService();
+        var machine = LpDogmaMachineTest.CreateMachine(this.fixture, userInterfaceService, 0);
+        await machine.RunAsync();
+        Assert.Null(merger.GetCredit(LpConstants.LpCredit)); // Created only if there is an evol.
+
+        LpDogmaMachineTest.CreateMachine(this.fixture, userInterfaceService, 1);
+        await machine.RunAsync();
+        Assert.Equal("Credit created: Lp", Assert.Single(userInterfaceService.Lines));
+
+        var owners = merger.GetCredit(LpConstants.LpCredit)!.Owners;
+        owners.Set(new OwnerData.GoshujinClass());
+        Assert.True(await owners.StoreData(StoreMode.ForceRelease));
+
+        var files = Directory.GetFiles(Path.Combine(this.fixture.DataDirectory, "Merger", "Storage"), "*", SearchOption.AllDirectories)
+            .Select(x => new FileStream(x, FileMode.Open, FileAccess.Read, FileShare.None))
+            .ToArray();
+        Assert.NotEmpty(files);
+        try
+        {
+            await machine.RunAsync();
+            Assert.False(machine.IsTerminated);
+            Assert.Contains($"[ERR {nameof(LpDogmaMachine)}]", await this.fixture.ReadLog());
+            Assert.Contains(nameof(IOException), await this.fixture.ReadLog());
+        }
+        finally
+        {
+            Array.ForEach(files, x => x.Dispose());
+        }
+
+        await machine.RunAsync();
+        Assert.False(machine.IsTerminated);
+        Assert.NotNull(await owners.TryGet());
+    }
+}
