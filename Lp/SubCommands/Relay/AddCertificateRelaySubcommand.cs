@@ -47,7 +47,14 @@ public class AddCertificateRelaySubcommand : ISimpleCommand<AddCertificateRelayO
             relayCircuit.AllowUnknownIncoming = true;
         }
 
-        using (var relayConnection = await this.netTerminal.ConnectForRelay(netNode, true, 0))
+        var canAdd = relayCircuit.CanAddRelay(0, default);
+        if (canAdd != RelayResult.Success)
+        {// The circuit is full. Otherwise, the relay node would assign an exchange that remains until it expires.
+            this.userInterfaceService.WriteLine($"AddRelay: {canAdd.ToString()}");
+            return;
+        }
+
+        using (var relayConnection = await this.netTerminal.ConnectForRelay(netNode, options.Incoming, relayCircuit.NumberOfRelays))
         {
             if (relayConnection is null)
             {
