@@ -83,6 +83,76 @@ public class LinkageSignatureTest
         Assert.True(clone.ValidateAndVerify());
     }
 
+    [Fact]
+    public void ALinkageRequiresTheSameLinkerOnBothSides()
+    {
+        var linker1 = SeedKey.NewSignature();
+        var linker2 = SeedKey.NewSignature();
+        var (evidence1, evidence2, _, _) = CreateLinkEvidences(linker1, linker2);
+
+        Assert.False(Linkage.TryCreate(evidence1, evidence2, out var linkage));
+        Assert.Null(linkage);
+        Assert.False(LinkLinkage.TryCreate(evidence1, evidence2, out var link));
+        Assert.Null(link);
+    }
+
+    [Fact]
+    public void ALinkageWithDifferentLinkersCannotBeSigned()
+    {
+        var linker1 = SeedKey.NewSignature();
+        var linker2 = SeedKey.NewSignature();
+        var (evidence1, _, _, _) = CreateLinkEvidences(linker1, linker2);
+
+        var probe = new LinkageProbe(evidence1.Contract1, evidence1.Contract2);
+        Assert.False(probe.Validate());
+        Assert.False(linker1.TrySign(probe));
+        Assert.False(linker2.TrySign(probe));
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void ALinkageWithAHiddenProofIsSignedByItsLinker(bool hideProof1)
+    {
+        var linker = SeedKey.NewSignature();
+        var (evidence1, evidence2, signer1, signer2) = CreateLinkEvidences(linker, linker);
+        Assert.True(LinkLinkage.TryCreate(evidence1, evidence2, out var linkage));
+
+        var owner = hideProof1 ? signer2 : signer1;
+        linkage.StripProof(ref owner);
+        Assert.Equal(hideProof1, linkage.Contract1.IsIdentifier);
+        Assert.Equal(!hideProof1, linkage.Contract2.IsIdentifier);
+
+        Assert.False(SeedKey.NewSignature().TrySign(linkage));
+        Assert.True(linker.TrySign(linkage));
+        Assert.True(linkage.ValidateAndVerify());
+    }
+
+    internal static (ContractableEvidence Evidence1, ContractableEvidence Evidence2, SignaturePublicKey Signer1, SignaturePublicKey Signer2) CreateLinkEvidences(SeedKey linker1, SeedKey linker2)
+    {// Each proof is signed by a different merger of the same credit, so that StripProof() can hide one of them.
+        var merger1 = SeedKey.NewSignature();
+        var merger2 = SeedKey.NewSignature();
+        var credit = new Credit(default, [merger1.GetSignaturePublicKey(), merger2.GetSignaturePublicKey()]);
+        var value = new Value(SeedKey.NewSignature().GetSignaturePublicKey(), 1, credit);
+
+        var proof1 = new LinkProof(linker1.GetSignaturePublicKey(), value);
+        var proof2 = new LinkProof(linker2.GetSignaturePublicKey(), value);
+        Assert.True(merger1.TrySign(proof1, 60));
+        Assert.True(merger2.TrySign(proof2, 60));
+
+        var now = Mics.GetCorrected();
+        var expiration = now + Mics.FromSeconds(60);
+        var evidence1 = new ContractableEvidence(true, proof1, proof2, now, expiration);
+        var evidence2 = new ContractableEvidence(false, proof1, proof2, now, expiration);
+        foreach (var x in new[] { evidence1, evidence2, })
+        {
+            Assert.True(merger1.TrySign(x));
+            Assert.True(merger2.TrySign(x));
+        }
+
+        return (evidence1, evidence2, merger1.GetSignaturePublicKey(), merger2.GetSignaturePublicKey());
+    }
+
     private static (ContractableEvidence Evidence1, ContractableEvidence Evidence2, SeedKey Linker) CreateEvidences()
     {
         var owner = SeedKey.NewSignature();
@@ -103,5 +173,14 @@ public class LinkageSignatureTest
         Assert.True(merger.TrySign(evidence1));
         Assert.True(merger.TrySign(evidence2));
         return (evidence1, evidence2, linker);
+    }
+
+    private sealed class LinkageProbe : Linkage
+    {
+        public LinkageProbe(Contract contract1, Contract contract2)
+        {
+            this.Contract1 = contract1;
+            this.Contract2 = contract2;
+        }
     }
 }
