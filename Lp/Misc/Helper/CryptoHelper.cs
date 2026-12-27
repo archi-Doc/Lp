@@ -6,7 +6,7 @@ using Tinyhand.IO;
 namespace Lp;
 
 /// <summary>
-/// Verifies the signature of proofs.
+/// Validates proofs and verifies their signatures.
 /// </summary>
 public static class CryptoHelper
 {

@@ -7,7 +7,7 @@ namespace Lp.Services;
 
 /// <summary>
 /// Loads the vault file at startup, asks for its password if necessary, and saves the file. The items are in <see cref="Root"/>.<br/>
-/// The file has its own format and password, because the persistent data needs keys from the vault before it can be loaded.
+/// The file is separate from the persistent data, because keys from the vault can be necessary to load that data. It is encrypted with a password, because it contains secret keys.
 /// </summary>
 public partial class VaultControl
 {

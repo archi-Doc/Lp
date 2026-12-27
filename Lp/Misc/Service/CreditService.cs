@@ -6,7 +6,7 @@ using Lp.T3cs;
 namespace Lp.Services;
 
 /// <summary>
-/// Creates and locks equity credits in the persistent storage of this node. The root of a domain uses it for the credit of the domain.
+/// Creates and locks equity credits in the persistent storage of this node, for example for the root of a domain. The credits of a <see cref="Merger"/> are stored separately.
 /// </summary>
 public class CreditService
 {

@@ -3,7 +3,8 @@
 namespace Lp;
 
 /// <summary>
-/// Overloads that take an identifier of <see cref="Hashed"/> instead of a text, and one that reads a new password twice.
+/// Shortcuts for <see cref="IUserInterfaceService"/>: a method for each log level, and overloads that take an identifier of <see cref="Hashed"/> instead of a text.<br/>
+/// <see cref="ReadPasswordAndConfirm"/> reads a new password, which the user has to confirm.
 /// </summary>
 public static class IUserInterfaceServiceExtention
 {

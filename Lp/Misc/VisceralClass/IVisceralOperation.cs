@@ -6,7 +6,7 @@ namespace Lp.Data;
 
 /// <summary>
 /// Reads and writes the public fields and properties of an instance by name.<br/>
-/// The methods return false if there is no such member, or if it cannot be read or written with the specified type.
+/// <see cref="TryGet{TValue}"/> and <see cref="TrySet{TValue}"/> return false if there is no such member, or if it cannot be read or written with the specified type. <see cref="TryGet{TValue}"/> also returns false if the value is null.
 /// </summary>
 /// <typeparam name="T">The type of the instance.</typeparam>
 public interface IVisceralOperation<T>

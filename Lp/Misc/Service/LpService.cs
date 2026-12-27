@@ -10,7 +10,7 @@ namespace Lp.Services;
 
 /// <summary>
 /// Gets the keys that a user specifies as text, and connects to the merger of a credit as its owner.<br/>
-/// Passwords and messages go to the user of the current scope, who can be remote.
+/// It asks the user of the current scope, who can be remote, for passwords, and writes its messages to that user.
 /// </summary>
 public class LpService
 {
@@ -254,7 +254,7 @@ public class LpService
     }
 
     /// <summary>
-    /// Gets the key of a code. The code is <c>Merger</c>, <c>RelayMerger</c> or <c>Linker</c> for the key of an active role of this node, the name of an authority, the name of a key in the vault, or a private key, in this order.<br/>
+    /// Gets the key of a code. The code is <c>Merger</c>, <c>RelayMerger</c> or <c>Linker</c> for the key of this role if the node has it, the name of an authority, the name of a key in the vault, or a private key, in this order.<br/>
     /// The password of an authority is requested if necessary. The key is that of the authority itself, not of a credit.
     /// </summary>
     /// <param name="code">The code.</param>
