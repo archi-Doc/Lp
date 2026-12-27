@@ -89,7 +89,7 @@ public class Program
 
     /// <summary>
     /// Requests the termination of the unit, and waits until <see cref="Main"/> has saved the data, but not longer than <see cref="CloseTimeout"/>.<br/>
-    /// The system ends the process when the calling handler returns.
+    /// If the window is closed, the system ends the process when the calling handler returns. After a signal on Unix, the process continues until <see cref="Main"/> returns.
     /// </summary>
     private static void TerminateAndWait()
     {
