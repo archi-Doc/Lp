@@ -9,6 +9,9 @@ using Xunit;
 
 namespace xUnitTest;
 
+/// <summary>
+/// Tests <see cref="MergerProof"/>: the merger can sign its own proof, but not one that requires the Lp key.
+/// </summary>
 public class CreditNetTest
 {
     [Fact]

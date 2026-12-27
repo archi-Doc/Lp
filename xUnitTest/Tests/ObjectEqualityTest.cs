@@ -8,6 +8,9 @@ using Xunit;
 
 namespace xUnitTest;
 
+/// <summary>
+/// Tests the equality of the value types, proofs and domain assignments of T3cs: a copy is equal and has the same hash code, also if members are missing.
+/// </summary>
 public class ObjectEqualityTest
 {// Equals(T), Equals(object) and GetHashCode() must agree.
     private readonly SeedKey seedKey = SeedKey.NewSignature();

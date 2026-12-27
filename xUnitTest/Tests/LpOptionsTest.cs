@@ -11,6 +11,9 @@ using xUnitTest.Lp;
 
 namespace xUnitTest;
 
+/// <summary>
+/// Tests how <see cref="LpOptions"/> is read from the command line and the environment variables: an invalid value is ignored and reported without secrets, and an argument keeps its special characters.
+/// </summary>
 [Collection(LpFixtureCollection.Name)]
 public sealed class LpOptionsTest : IDisposable
 {// Builds the unit in the same way as the application: from the command line.

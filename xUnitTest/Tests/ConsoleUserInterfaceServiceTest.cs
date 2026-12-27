@@ -5,6 +5,9 @@ using Xunit;
 
 namespace xUnitTest;
 
+/// <summary>
+/// Tests <see cref="ReadLineOptions.YesNo"/>, which <see cref="global::Lp.Services.ConsoleUserInterfaceService"/> uses for its yes/no prompts: only yes or no is accepted.
+/// </summary>
 public class ConsoleUserInterfaceServiceTest
 {
     [Theory]

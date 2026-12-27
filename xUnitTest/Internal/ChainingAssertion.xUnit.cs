@@ -131,6 +131,9 @@ namespace Xunit
 {
     #region Extensions
 
+    /// <summary>
+    /// Provides assertions as extension methods, such as <c>actual.Is(expected)</c>. Third-party code: the examples are at the top of this file.
+    /// </summary>
     [System.Diagnostics.DebuggerStepThroughAttribute]
     public static partial class AssertEx
     {
@@ -447,7 +450,7 @@ namespace Xunit
             }
         }
 
-        /// <summary>Assert by deep recursive value equality compare.</summary>
+        /// <summary>Assert that a deep recursive value equality compare fails.</summary>
         public static void IsNotStructuralEqual(this object actual, object expected, string message = "")
         {
             message = string.IsNullOrEmpty(message) ? string.Empty : ", " + message;
@@ -638,6 +641,9 @@ namespace Xunit
 
     #endregion
 
+    /// <summary>
+    /// Thrown by the assertions of <see cref="AssertEx"/> that compare the structure of two objects.
+    /// </summary>
     public class AssertException : Exception
     {
         public AssertException(string message)
@@ -646,6 +652,9 @@ namespace Xunit
         }
     }
 
+    /// <summary>
+    /// Belongs to the third-party code, but nothing throws it. See <see cref="AssertException"/>.
+    /// </summary>
     public class AssertFailedException : Exception
     {
         public AssertFailedException(string message)

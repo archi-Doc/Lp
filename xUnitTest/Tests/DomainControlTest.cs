@@ -12,6 +12,9 @@ using xUnitTest.Lp;
 
 namespace xUnitTest;
 
+/// <summary>
+/// Tests <see cref="DomainControl"/> and <see cref="AddDomainSubcommand"/>: a domain is added, restored at the startup and removed together with its machine, and an invalid one is reported without its code.
+/// </summary>
 [Collection(LpFixtureCollection.Name)]
 public class DomainControlTest : IClassFixture<LpFixture>
 {

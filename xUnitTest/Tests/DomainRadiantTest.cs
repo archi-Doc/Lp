@@ -10,6 +10,9 @@ using xUnitTest.Lp;
 
 namespace xUnitTest;
 
+/// <summary>
+/// Tests <see cref="DomainRadiant"/>: its queue is limited, and is emptied every second.
+/// </summary>
 [Collection(LpFixtureCollection.Name)]
 public class DomainRadiantTest : IClassFixture<LpFixture>
 {

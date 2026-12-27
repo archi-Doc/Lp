@@ -14,6 +14,9 @@ using xUnitTest.Lp;
 
 namespace xUnitTest;
 
+/// <summary>
+/// Tests <see cref="VaultControl"/>: no key is lost when the vault file is unreadable, in use, shared by several processes, or not saved completely.
+/// </summary>
 [Collection(LpFixtureCollection.Name)]
 public sealed class VaultControlTest : IClassFixture<LpFixture>, IDisposable
 {

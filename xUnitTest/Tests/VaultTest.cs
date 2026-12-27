@@ -8,9 +8,15 @@ using Xunit;
 
 namespace xUnitTest.Lp;
 
+/// <summary>
+/// An object that the tests of the vault store.
+/// </summary>
 [TinyhandObject(ImplicitMemberNameAsKey = true)]
 public partial record VaultTestRecord(int Id, string Name);
 
+/// <summary>
+/// Tests <see cref="Vault"/>: byte arrays, objects and child vaults are added, read and restored from the serialized data.
+/// </summary>
 [Collection(LpFixtureCollection.Name)]
 public class VaultTest : IClassFixture<LpFixture>
 {

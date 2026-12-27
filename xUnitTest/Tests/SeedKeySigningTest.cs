@@ -9,6 +9,9 @@ using Xunit;
 
 namespace xUnitTest;
 
+/// <summary>
+/// Tests <see cref="SeedKeyExtensions"/>: which key can sign a proof, an evidence or a linkage, and which evidences form a linkage.
+/// </summary>
 public class SeedKeySigningTest
 {
     [Fact]

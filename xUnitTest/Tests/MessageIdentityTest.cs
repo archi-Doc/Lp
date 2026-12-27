@@ -8,6 +8,9 @@ using Xunit;
 
 namespace xUnitTest;
 
+/// <summary>
+/// Tests <see cref="MessageIdentity"/>: a received text that is missing or too long is invalid, while the properties shorten a text that is set.
+/// </summary>
 public class MessageIdentityTest
 {
     [Theory]

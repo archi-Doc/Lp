@@ -8,6 +8,9 @@ using Xunit;
 
 namespace xUnitTest;
 
+/// <summary>
+/// Tests <c>TryFormat()</c> of the credits, values and keys of T3cs: a buffer with the length of the text is accepted, and a shorter one is refused.
+/// </summary>
 public class StringFormatTest
 {// GetStringLength() is a sufficient length, but the text may be shorter: a default identifier is one character, and a key may have an alias.
     [Fact]

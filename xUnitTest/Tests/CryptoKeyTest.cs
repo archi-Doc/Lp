@@ -8,6 +8,9 @@ using Xunit;
 
 namespace xUnitTest;
 
+/// <summary>
+/// Tests <see cref="CryptoKey"/> and <see cref="CryptoOwnership"/>: encryption, decryption, the text and binary formats, and the rejection of malformed keys.
+/// </summary>
 public class CryptoKeyTest
 {
     [Theory]

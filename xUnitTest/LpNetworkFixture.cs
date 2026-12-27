@@ -17,7 +17,8 @@ namespace xUnitTest.Lp;
 
 /// <summary>
 /// Starts the network of the unit, and a second node (<see cref="Client"/>) which connects to it through the loopback address.<br/>
-/// The operating system assigns both ports, so several test processes can run at the same time. The machines do not run.
+/// The operating system assigns both ports, so several test processes can run at the same time. The machines do not run.<br/>
+/// The unit offers the basal service, the remote benchmark and the remote console. A test enables the other services that it needs with <c>NetUnit.Services</c>.
 /// </summary>
 public sealed class LpNetworkFixture : LpFixture
 {
@@ -33,17 +34,17 @@ public sealed class LpNetworkFixture : LpFixture
     public NetTerminal Client => this.ClientContext.ServiceProvider.GetRequiredService<NetTerminal>();
 
     /// <summary>
-    /// Gets the address of the unit.
+    /// Gets the address and the public key of the unit.
     /// </summary>
     public NetNode ServerNode { get; private set; } = new();
 
     /// <summary>
-    /// Gets the address of the client, which has both an IPv4 and an IPv6 address.
+    /// Gets the addresses (IPv4 and IPv6) and the public key of the client.
     /// </summary>
     public NetNode ClientNode { get; private set; } = new();
 
     /// <summary>
-    /// Gets the output of the remote console on the client.
+    /// Gets the user interface of the client, which records the output of the remote console and answers its prompts.
     /// </summary>
     internal ScriptedUserInterfaceService ClientUserInterface { get; } = new();
 

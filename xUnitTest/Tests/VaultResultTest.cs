@@ -10,6 +10,9 @@ using xUnitTest.Lp;
 
 namespace xUnitTest;
 
+/// <summary>
+/// Tests <see cref="Vault"/>: the <see cref="VaultResult"/> of each operation, child vaults, and which changes are saved.
+/// </summary>
 [Collection(LpFixtureCollection.Name)]
 public class VaultResultTest : IClassFixture<LpFixture>
 {
@@ -283,6 +286,9 @@ public class VaultResultTest : IClassFixture<LpFixture>
     }
 }
 
+/// <summary>
+/// An object for a vault that can make its own serialization fail (<see cref="ThrowOnSerialize"/>) or report it (<see cref="Serializing"/>).
+/// </summary>
 [TinyhandObject]
 public partial class ThrowingVaultObject
 {

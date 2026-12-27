@@ -15,6 +15,9 @@ using xUnitTest.Lp;
 
 namespace xUnitTest;
 
+/// <summary>
+/// Tests <see cref="DomainMachine"/>, <see cref="LpDogmaMachine"/> and <see cref="NodeControlMachine"/>: what each run does, and when a machine tries again or terminates.
+/// </summary>
 [Collection(LpFixtureCollection.Name)]
 public class MachineBehaviorTest : IClassFixture<LpNetworkFixture>
 {// The timer of BigMachine is not started: each test runs the machine itself.
@@ -164,6 +167,9 @@ public class MachineBehaviorTest : IClassFixture<LpNetworkFixture>
     private static extern ref EquityCredit? GetEquityCredit(DomainData domainData);
 }
 
+/// <summary>
+/// Tests <see cref="LpControlMachine"/>: the application is terminated after the time of the option <c>Lifespan</c>.
+/// </summary>
 [Collection(LpFixtureCollection.Name)]
 public class LifespanTest : IClassFixture<LifespanTest.Fixture>
 {
@@ -184,6 +190,9 @@ public class LifespanTest : IClassFixture<LifespanTest.Fixture>
         Assert.True(this.fixture.Context.ExecutionRoot.IsTerminated);
     }
 
+    /// <summary>
+    /// An <see cref="LpFixture"/> with a lifespan of 2 seconds.
+    /// </summary>
     public sealed class Fixture : LpFixture
     {
         public Fixture()

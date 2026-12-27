@@ -9,6 +9,9 @@ using Xunit;
 
 namespace xUnitTest;
 
+/// <summary>
+/// Tests <see cref="CredentialNodes"/>, <see cref="CredentialLinks"/> and <see cref="CredentialEvidence"/>: only a valid entry is added, and an alias is removed with the evidence that added it.
+/// </summary>
 public class CredentialNodesTest
 {
     [Fact]
@@ -192,7 +195,7 @@ public class CredentialNodesTest
         => Task.Run(func, TestContext.Current.CancellationToken).WaitAsync(TimeSpan.FromSeconds(10), TestContext.Current.CancellationToken);
 
     /// <summary>
-    /// The verification of a <see cref="CredentialEvidence"/> always fails until the authorization of credentials is decided (B8).
+    /// An evidence that always passes the verification. The verification of a <see cref="CredentialEvidence"/> fails until the authorization of credentials is decided (B8).
     /// </summary>
     private sealed class VerifiedEvidence : CredentialEvidence
     {

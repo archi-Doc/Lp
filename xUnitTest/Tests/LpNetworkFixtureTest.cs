@@ -7,6 +7,9 @@ using xUnitTest.Lp;
 
 namespace xUnitTest;
 
+/// <summary>
+/// Tests <see cref="LpNetworkFixture"/>: a node that does not end properly fails the test, but the server is still terminated and its data is deleted.
+/// </summary>
 [Collection(LpFixtureCollection.Name)]
 public class LpNetworkFixtureTest
 {// A unit that does not end properly must fail the test class, and must not prevent the cleanup.

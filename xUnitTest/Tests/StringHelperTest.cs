@@ -8,6 +8,9 @@ using Xunit;
 
 namespace xUnitTest;
 
+/// <summary>
+/// Tests <see cref="StringHelper"/>: prefixes, lists of mergers, quotes, control characters, and the text format of objects.
+/// </summary>
 public class StringHelperTest
 {
     private const string Control = "\u0001";

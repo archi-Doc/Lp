@@ -6,6 +6,9 @@ using Xunit;
 
 namespace xUnitTest;
 
+/// <summary>
+/// Tests <see cref="FullCredit.ContainsAsync"/>: a proof of an unknown owner is not found, whether or not there is owner data.
+/// </summary>
 public class FullCreditTest
 {
     [Fact]

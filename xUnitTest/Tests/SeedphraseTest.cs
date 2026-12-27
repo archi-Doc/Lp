@@ -7,6 +7,9 @@ using Xunit;
 
 namespace xUnitTest;
 
+/// <summary>
+/// Tests <see cref="Seedphrase"/>: a phrase always gives the same seed, and one with a wrong length, separator, word or checksum is rejected.
+/// </summary>
 public class SeedphraseTest
 {
     [Fact]

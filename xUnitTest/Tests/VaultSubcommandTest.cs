@@ -14,6 +14,9 @@ using xUnitTest.Lp;
 
 namespace xUnitTest;
 
+/// <summary>
+/// Tests <see cref="NewVaultSubcommand"/>, <see cref="ShowVaultSubcommand"/> and <see cref="RemoveVaultSubcommand"/>: invalid input is rejected before a key is shown, and only text is shown as text.
+/// </summary>
 [Collection(LpFixtureCollection.Name)]
 public class VaultSubcommandTest : IClassFixture<LpFixture>
 {

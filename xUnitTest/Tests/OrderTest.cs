@@ -7,6 +7,9 @@ using Xunit;
 
 namespace xUnitTest;
 
+/// <summary>
+/// Tests <see cref="Order"/>: its signature, validation and equality.
+/// </summary>
 public class OrderTest
 {
     [Fact]

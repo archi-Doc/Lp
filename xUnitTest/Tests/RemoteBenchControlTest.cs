@@ -14,6 +14,9 @@ using xUnitTest.Lp;
 
 namespace xUnitTest;
 
+/// <summary>
+/// Tests <see cref="RemoteBenchControl"/>: the records of the runners are aggregated, also if a runner fails, is disconnected or reports too late.
+/// </summary>
 [Collection(LpFixtureCollection.Name)]
 public class RemoteBenchControlTest : IClassFixture<LpNetworkFixture>
 {
@@ -195,6 +198,10 @@ public class RemoteBenchControlTest : IClassFixture<LpNetworkFixture>
     }
 }
 
+/// <summary>
+/// Reports the specified numbers as its record instead of running a benchmark, or nothing if the total is <see cref="NoReport"/>.<br/>
+/// Of the starts that would report a record, the third one in the process is refused.
+/// </summary>
 [NetObject]
 public class TestBenchRunner : IRemoteBenchRunner
 {// The third runner fails to start.

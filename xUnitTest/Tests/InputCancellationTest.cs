@@ -13,6 +13,9 @@ using xUnitTest.Lp;
 
 namespace xUnitTest;
 
+/// <summary>
+/// Tests that a prompt gets the cancellation token of its command, and that a canceled prompt is not reported as a missing key.
+/// </summary>
 [Collection(LpFixtureCollection.Name)]
 public sealed class InputCancellationTest : IClassFixture<LpFixture>, IDisposable
 {// Ctrl+Q cancels the token of the command. The prompt remains if the token does not reach it.

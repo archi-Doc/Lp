@@ -14,6 +14,9 @@ using xUnitTest.Lp;
 
 namespace xUnitTest;
 
+/// <summary>
+/// Tests <see cref="Merger"/> and <see cref="RelayMerger"/>: their files, configuration, credits and names, and when a role is active.
+/// </summary>
 [Collection(LpFixtureCollection.Name)]
 public class MergerTest : IClassFixture<LpFixture>
 {
@@ -186,6 +189,9 @@ public class MergerTest : IClassFixture<LpFixture>
     }
 }
 
+/// <summary>
+/// Tests the default names of <see cref="Merger"/>, <see cref="RelayMerger"/> and <see cref="Linker"/>: a long node name is shortened, so that the suffix of the role remains.
+/// </summary>
 [Collection(LpFixtureCollection.Name)]
 public class MergerNameTest : IClassFixture<MergerNameTest.Fixture>
 {
@@ -210,6 +216,9 @@ public class MergerNameTest : IClassFixture<MergerNameTest.Fixture>
         Assert.Equal(["LpTestNodeToky_M", "LpTestNodeTok_RM", "LpTestNodeToky_L"], [merger.GetName(), relayMerger.GetName(), linker.GetName()]);
     }
 
+    /// <summary>
+    /// An <see cref="LpFixture"/> with a node name that is as long as the name of a role can be (<see cref="Alias.MaxAliasLength"/>), so there is no room for a suffix.
+    /// </summary>
     public sealed class Fixture : LpFixture
     {
         public Fixture()

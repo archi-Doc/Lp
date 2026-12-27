@@ -9,6 +9,9 @@ using Xunit;
 
 namespace xUnitTest;
 
+/// <summary>
+/// Tests <see cref="LpLogger.Builder"/>: which logs are written to the file, kept in memory or discarded.
+/// </summary>
 [Collection(Lp.LpFixtureCollection.Name)]
 public class LpLoggerTest : IAsyncLifetime
 {// A unit that uses only LpLogger.Builder

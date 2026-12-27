@@ -8,6 +8,9 @@ using Xunit;
 
 namespace xUnitTest;
 
+/// <summary>
+/// Tests the English and Japanese strings: both have the same keys and placeholders, and the same prompts end with a separator.
+/// </summary>
 public partial class StringResourceTest
 {// A text that exists only in English is shown in English, and a missing placeholder hides a value.
     private static readonly KeyValuePair<string, string>[] English = Load("en");

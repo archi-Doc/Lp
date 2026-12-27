@@ -10,6 +10,9 @@ using Xunit;
 
 namespace xUnitTest;
 
+/// <summary>
+/// Tests <see cref="NestedCommand{TCommand}"/>: a canceled command returns to the prompt of the session, and a terminated session ends without an exception.
+/// </summary>
 public sealed class NestedCommandTest : IDisposable
 {
     private const string Exception = nameof(TaskCanceledException);

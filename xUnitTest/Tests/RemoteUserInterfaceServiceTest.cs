@@ -10,6 +10,9 @@ using Xunit;
 
 namespace xUnitTest;
 
+/// <summary>
+/// Tests <see cref="RemoteUserInterfaceService"/> without a network: the output is sent in order, a prompt waits for it unless it is canceled, and waiting lines of the same color are sent together.
+/// </summary>
 public class RemoteUserInterfaceServiceTest
 {
     private readonly ManualReceiver receiver = new();

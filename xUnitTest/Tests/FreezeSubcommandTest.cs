@@ -5,6 +5,9 @@ using Xunit;
 
 namespace xUnitTest;
 
+/// <summary>
+/// Tests <see cref="FreezeSubcommand"/>: a long duration can be canceled, and one that is too long is rejected.
+/// </summary>
 public class FreezeSubcommandTest
 {
     private readonly ScriptedUserInterfaceService ui = new();

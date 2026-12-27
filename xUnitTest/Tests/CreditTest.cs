@@ -8,6 +8,9 @@ using Xunit;
 
 namespace xUnitTest;
 
+/// <summary>
+/// Tests the text of <see cref="Credit"/>, <see cref="Value"/>, <see cref="CodeAndCredit"/> and <see cref="CryptoOwnership"/>: formatting, parsing, white space and aliases.
+/// </summary>
 public class CreditTest
 {
     [Theory]

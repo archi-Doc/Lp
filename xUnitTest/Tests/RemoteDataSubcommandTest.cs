@@ -17,7 +17,7 @@ using xUnitTest.Lp;
 namespace xUnitTest;
 
 /// <summary>
-/// Keeps the lengths of the received data in memory.
+/// Keeps the lengths of the received data in memory. Its state is static: a test has to clear <see cref="Lengths"/>, and to set <see cref="OnPut"/>, which returns the result of an upload.
 /// </summary>
 [NetObject]
 public class RemoteDataStub : IRemoteData
@@ -45,6 +45,9 @@ public class RemoteDataStub : IRemoteData
     }
 }
 
+/// <summary>
+/// Tests <see cref="RemoteDataSubcommand"/>: the data and the network log are sent, and a canceled upload is not an error.
+/// </summary>
 [Collection(LpFixtureCollection.Name)]
 public sealed class RemoteDataSubcommandTest : IClassFixture<LpNetworkFixture>, IDisposable
 {

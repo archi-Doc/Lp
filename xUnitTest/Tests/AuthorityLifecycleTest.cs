@@ -9,6 +9,9 @@ using Xunit;
 
 namespace xUnitTest;
 
+/// <summary>
+/// Tests <see cref="Authority"/>: its expiration, the keys derived from its seed and a credit, and its serialization.
+/// </summary>
 public class AuthorityLifecycleTest
 {
     [Fact]

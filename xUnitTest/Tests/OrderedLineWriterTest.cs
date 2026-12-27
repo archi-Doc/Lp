@@ -5,6 +5,9 @@ using Xunit;
 
 namespace xUnitTest;
 
+/// <summary>
+/// Tests <see cref="OrderedLineWriter"/>: lines that arrive out of order are written in order while they fit into the buffer. If the gap is too large, the output continues without the missing lines.
+/// </summary>
 public class OrderedLineWriterTest
 {
     [Fact]

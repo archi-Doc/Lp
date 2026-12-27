@@ -10,6 +10,9 @@ using Xunit;
 
 namespace xUnitTest;
 
+/// <summary>
+/// Tests the whole way from a proof to a <see cref="Linkage"/>: signing, verification, serialization, and hiding the proofs.
+/// </summary>
 public class ProofTest
 {
     private NetNode testNode;

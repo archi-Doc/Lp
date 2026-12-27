@@ -9,10 +9,13 @@ using Xunit;
 
 namespace xUnitTest;
 
+/// <summary>
+/// Creates the assignments of domains for tests.
+/// </summary>
 internal static class TestDomain
 {
     /// <summary>
-    /// Creates a domain with a valid certificate. The key is the originator, the owner and the merger of its credit, so its holder has the root role.
+    /// Creates a domain with a valid certificate. The key is the owner and the only merger of its credit, so a node that has the key gets the root role.
     /// </summary>
     /// <param name="name">The name of the domain.</param>
     /// <param name="seedKey">The key.</param>

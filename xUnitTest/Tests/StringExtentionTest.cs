@@ -7,6 +7,9 @@ using Xunit;
 
 namespace xUnitTest;
 
+/// <summary>
+/// Tests <see cref="StringHelper.CleanupInput"/> and <see cref="StringHelper.AppendPrefix"/> with special and very long texts. <see cref="StringHelperTest"/> tests the whole class.
+/// </summary>
 public class StringExtentionTest
 {
     [Theory]

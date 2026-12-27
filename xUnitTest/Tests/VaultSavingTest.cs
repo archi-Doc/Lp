@@ -14,6 +14,9 @@ using xUnitTest.Lp;
 
 namespace xUnitTest;
 
+/// <summary>
+/// Tests that the commands that change the vault also save it.
+/// </summary>
 [Collection(LpFixtureCollection.Name)]
 public class VaultSavingTest : IClassFixture<LpFixture>
 {// A command that changes the vault saves it. Otherwise, the change is lost if the process does not end normally.

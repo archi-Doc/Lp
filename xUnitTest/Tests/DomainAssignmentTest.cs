@@ -8,6 +8,9 @@ using Xunit;
 
 namespace xUnitTest;
 
+/// <summary>
+/// Tests <see cref="DomainAssignment"/>: its hash and validation depend only on the certificate, and both serialization formats restore it.
+/// </summary>
 public class DomainAssignmentTest
 {
     [Fact]

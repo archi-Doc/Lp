@@ -15,6 +15,9 @@ using xUnitTest.Lp;
 
 namespace xUnitTest;
 
+/// <summary>
+/// Tests the services of the remote console, <see cref="IRemoteUserInterfaceSender"/> and <see cref="IRemoteUserInterfaceReceiver"/>: output, prompts, cancellation, timeout and authentication. <see cref="RemoteSubcommandTest"/> tests the command.
+/// </summary>
 [Collection(LpFixtureCollection.Name)]
 public class RemoteConsoleTest : IClassFixture<LpNetworkFixture>
 {// Connects in the same way as RemoteSubcommand.
