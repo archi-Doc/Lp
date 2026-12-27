@@ -6,6 +6,11 @@ using Tinyhand.IO;
 
 namespace Lp.T3cs;
 
+/// <summary>
+/// The evidence for one side of a <see cref="Linkage"/>: both contracts, signed by the mergers of the credit on this side.<br/>
+/// <see cref="IsPrimary"/> selects the side: <see cref="Contract1"/> if it is <c>true</c>, otherwise <see cref="Contract2"/>.<br/>
+/// The evidences for both sides must have the same contracts, link time and expiration.
+/// </summary>
 [TinyhandObject(ReservedKeyCount = ContractableEvidence.ReservedKeyCount, AddAlternateKey = true)]
 public sealed partial class ContractableEvidence : Evidence
 {
@@ -86,6 +91,11 @@ public sealed partial class ContractableEvidence : Evidence
     {
     }
 
+    /// <summary>
+    /// Gets the proof of this side, and the index of the merger in its credit.
+    /// </summary>
+    /// <param name="publicKey">The key of the merger.</param>
+    /// <returns>The proof and the index. If the key does not belong to a merger of the credit, the proof is <c>null</c> and the index is <c>0</c>.</returns>
     public (Proof? Proof, int MergerIndex) GetMergerIndex(ref SignaturePublicKey publicKey)
     {
         if (this.BaseProof.TryGetCredit(out var credit))

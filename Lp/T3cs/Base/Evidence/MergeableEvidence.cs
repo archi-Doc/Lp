@@ -4,12 +4,19 @@ using ValueLink.Integrality;
 
 namespace Lp.T3cs;
 
+/// <summary>
+/// The evidence for a <see cref="MergeableProof"/>, that is, for a transaction inside one credit.<br/>
+/// The signing time of the proof identifies it in a collection.
+/// </summary>
 [TinyhandObject]
 [ValueLinkObject(Integrality = true)]
 public partial class MergeableEvidence : Evidence
 {
     #region GoshujinClass
 
+    /// <summary>
+    /// A collection of evidences with a unique <see cref="MergeableEvidence.SignedMics"/>, for example those of an owner (<see cref="OwnerData"/>).
+    /// </summary>
     [TinyhandObject(External = true)]
     public partial class GoshujinClass
     {
@@ -19,6 +26,10 @@ public partial class MergeableEvidence : Evidence
 
     #region Integrality
 
+    /// <summary>
+    /// Adds evidences, for example those received from another node, to a collection.<br/>
+    /// An evidence must be verified, and it replaces an existing one only if its proof was signed later.
+    /// </summary>
     public class Integrality : Integrality<MergeableEvidence.GoshujinClass, MergeableEvidence>
     {
         public static readonly Integrality Default = new()
