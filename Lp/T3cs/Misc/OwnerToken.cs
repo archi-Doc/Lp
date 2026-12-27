@@ -27,9 +27,7 @@ public sealed partial class OwnerToken : ISignAndVerify, IEquatable<OwnerToken>,
         token.SignedMics = MaxHelper.Int64;
         token.Salt = MaxHelper.UInt64;
         token.Credit = Credit.Max;
-        var rentMemory = TinyhandSerializer.SerializeObjectToRentMemory(token);
-        MaxStringLength = FastBase64Url.GetEncodedLength(rentMemory.Length) + 10;
-        rentMemory.Return();
+        MaxStringLength = TokenHelper.CalculateMaxStringLength(token);
     }
 
     public static OwnerToken CreateAndSign(SeedKey seedKey, Connection connection, Credit? credit)

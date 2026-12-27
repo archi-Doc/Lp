@@ -145,6 +145,27 @@ public class ProofEqualityTest
     }
 
     [Fact]
+    public void TheMaximumStringLengthIsTheLengthOfTheLongestOwnerToken()
+    {
+        var token = OwnerToken.UnsafeConstructor();
+        token.PublicKey = MaxHelper.SignaturePublicKey;
+        token.Signature = MaxHelper.Signature;
+        token.SignedMics = MaxHelper.Int64;
+        token.Salt = MaxHelper.UInt64;
+        typeof(OwnerToken).GetProperty(nameof(OwnerToken.Credit))!.SetValue(token, Credit.Max);
+
+        var text = token.ToString();
+        Assert.Equal(OwnerToken.MaxStringLength, text.Length);
+
+        var destination = new char[OwnerToken.MaxStringLength];
+        Assert.True(token.TryFormat(destination, out var written));
+        Assert.Equal(text, new string(destination, 0, written));
+        Assert.True(OwnerToken.TryParse(text, out var parsed, out var read));
+        Assert.Equal(text.Length, read);
+        Assert.True(token.Equals(parsed));
+    }
+
+    [Fact]
     public void OwnerTokenRequiresASignedTimestamp()
     {
         var token = OwnerToken.UnsafeConstructor();
