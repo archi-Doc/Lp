@@ -42,31 +42,39 @@ public class SeedKeySigningTest
 
     [Fact]
     public void OnlyTheResponsibleKeyCanSignAProofOfAValue()
-    {
+    {// Each role has its own key, so that a mistaken role is noticed.
         var owner = SeedKey.NewSignature();
-        var merger = SeedKey.NewSignature();
-        var keys = new[] { owner, merger, SeedKey.NewSignature(), };
+        var recipient = SeedKey.NewSignature();
+        SeedKey[] mergers = [SeedKey.NewSignature(), SeedKey.NewSignature()];
         var ownerKey = owner.GetSignaturePublicKey();
-        var credit = new Credit(default, [merger.GetSignaturePublicKey()]);
+        var recipientKey = recipient.GetSignaturePublicKey();
+        var credit = new Credit(default, [.. mergers.Select(x => x.GetSignaturePublicKey())]);
         var value = new Value(ownerKey, 1, credit);
 
-        Check(owner, new ValueProof(value));
-        Check(owner, new TransferProof(value));
-        Check(owner, new TransferProof2(credit, new CryptoKey(ref ownerKey), new CryptoKey(ref ownerKey)));
-        Check(owner, new EvolProof(default, value, value, default));
-        Check(merger, new MergedProof(value));
-        Check(merger, new LinkProof(default, value));
+        Check(new ValueProof(value), owner);
+        Check(new TransferProof(value), owner);
+        Check(new TransferProof2(credit, new CryptoKey(ref ownerKey), new CryptoKey(ref recipientKey)), owner);
+        Check(new EvolProof(default, value, new Value(recipientKey, 1, credit), default), owner);
+        Check(TestDomain.Create("n", owner, mergers, string.Empty).CertificateProof, owner);
+        Check(new MergedProof(value), mergers);
+        Check(new LinkProof(default, value), mergers);
 
-        void Check(SeedKey signer, Proof proof)
+        void Check(Proof proof, params SeedKey[] signers)
         {
-            foreach (var x in keys.Where(x => x != signer))
+            foreach (var x in new[] { owner, recipient, mergers[0], mergers[1], })
             {
-                Assert.False(x.TrySign(proof, 60));
-                Assert.Empty(proof.Signature);
+                if (signers.Contains(x))
+                {
+                    Assert.True(x.TrySignAndValidate(proof, 60));
+                    Assert.Equal(x.GetSignaturePublicKey(), proof.GetSignatureKey());
+                }
+                else
+                {
+                    var signature = proof.Signature;
+                    Assert.False(x.TrySign(proof, 60));
+                    Assert.Same(signature, proof.Signature);
+                }
             }
-
-            Assert.True(signer.TrySignAndValidate(proof, 60));
-            Assert.Equal(signer.GetSignaturePublicKey(), proof.GetSignatureKey());
         }
     }
 
