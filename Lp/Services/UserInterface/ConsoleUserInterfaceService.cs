@@ -42,20 +42,10 @@ public class ConsoleUserInterfaceService : IUserInterfaceService
     public void WriteLine(string? message = null, ConsoleColor color = ConsoleHelper.DefaultColor)
         => this.simpleConsole.WriteLine(message, color);
 
-#pragma warning disable SA1118 // Parameter should not span multiple lines
     public void WriteLine(LogLevel logLevel, string? message)
-    => this.WriteLine(
-        message,
-        logLevel switch
-        {
-            LogLevel.Debug => this.lpSettings.Color.Debug,
-            LogLevel.Information => this.lpSettings.Color.Information,
-            LogLevel.Warning => this.lpSettings.Color.Warning,
-            LogLevel.Error => this.lpSettings.Color.Error,
-            LogLevel.Fatal => this.lpSettings.Color.Fatal,
-            _ => this.lpSettings.Color.Information,
-        });
+        => this.WriteLine(logLevel, message.AsSpan());
 
+#pragma warning disable SA1118 // Parameter should not span multiple lines
     public void WriteLine(LogLevel logLevel, ReadOnlySpan<char> message)
     => this.WriteLine(
         message,
