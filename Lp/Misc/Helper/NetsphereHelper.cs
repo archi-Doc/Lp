@@ -23,7 +23,7 @@ public static class NetsphereHelper
 
         if (await robustConnection.Get() is not { } connection)
         {
-            logger.GetWriter()?.Write(Hashed.Error.Connect, robustConnection.DestinationNode.ToString());
+            logger.GetWriter(LogLevel.Error)?.Write(Hashed.Error.Connect, robustConnection.DestinationNode.ToString());
             return null;
         }
 

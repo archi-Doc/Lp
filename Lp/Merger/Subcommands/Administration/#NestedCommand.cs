@@ -93,7 +93,7 @@ public class Command : ISimpleCommand<CommandOptions>
 
         if (await this.nestedcommand.RobustConnection.Get() is not { } connection)
         {
-            this.logger.GetWriter()?.Write(Hashed.Error.Connect, node.ToString());
+            this.logger.GetWriter(LogLevel.Error)?.Write(Hashed.Error.Connect, node.ToString());
             return;
         }
 

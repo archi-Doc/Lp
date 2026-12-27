@@ -1,11 +1,14 @@
 // Copyright (c) All contributors. All rights reserved. Licensed under the MIT license.
 
+using Arc.Unit;
 using Lp;
 using Lp.Net;
 using Lp.Services;
 using Lp.T3cs;
+using Microsoft.Extensions.DependencyInjection;
 using Netsphere;
 using Netsphere.Crypto;
+using Tinyhand;
 using Xunit;
 using xUnitTest.Lp;
 
@@ -102,6 +105,17 @@ public class RobustConnectionTest : IClassFixture<LpNetworkFixture>
         Assert.Null(await robustConnection.Get());
         Assert.False(robustConnection.IsConnected);
         Assert.False(rejected!.IsActive);
+    }
+
+    [Fact]
+    public async Task AFailedConnectionIsLoggedAsAnError()
+    {
+        var logger = this.fixture.ServiceProvider.GetRequiredService<ILogger<RobustConnectionTest>>();
+        using var robustConnection = this.Create(async x => false);
+        Assert.Null(await robustConnection.Get(logger));
+
+        var message = HashedString.Get(Hashed.Error.Connect, this.fixture.ServerNode.ToString());
+        Assert.Contains($"[ERR {nameof(RobustConnectionTest)}] {message}", await this.fixture.ReadLog());
     }
 
     [Fact]
