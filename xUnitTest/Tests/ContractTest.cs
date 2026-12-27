@@ -1,5 +1,6 @@
 // Copyright (c) All contributors. All rights reserved. Licensed under the MIT license.
 
+using Lp;
 using Lp.T3cs;
 using Netsphere.Crypto;
 using Tinyhand;
@@ -73,6 +74,25 @@ public class ContractTest
         Assert.False(new Contract(proof, 1, 2).Equals(new Contract(proof, 1, 2).StripProof()));
         Assert.False(new Contract(proof, 1, 2).Equals(default(Contract)));
         Assert.True(new Contract(proof, 1, 2).StripProof().Equals(new Contract(proof, 1, 2).StripProof()));
+    }
+
+    [Fact]
+    public void EqualityComparesTheContentThatTheSignatureDoesNotCover()
+    {
+        var key = SeedKey.NewSignature();
+        var publicKey = key.GetSignaturePublicKey();
+        var identity = new CreditIdentity(default, publicKey, [publicKey]);
+        var value = new Value(publicKey, 1, identity.ToCredit()!);
+        var proof = new EvolProof(publicKey, value, value, identity);
+        Assert.True(key.TrySign(proof, 60));
+
+        var copy = TinyhandSerializer.Deserialize<EvolProof>(TinyhandSerializer.Serialize(proof))!;
+        Assert.True(new Contract(proof).Equals(new Contract(copy)));
+
+        typeof(EvolProof).GetProperty(nameof(EvolProof.DestinationIdentity))!.SetValue(copy, null);
+        Assert.True(copy.ValidateAndVerify());
+        Assert.False(new Contract(proof).Equals(new Contract(copy)));
+        Assert.False(new Contract(copy).Equals(new Contract(proof)));
     }
 
     [Fact]

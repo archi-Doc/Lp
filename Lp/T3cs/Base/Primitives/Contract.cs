@@ -236,6 +236,12 @@ public readonly partial struct Contract : IEquatable<Contract>, ITinyhandSeriali
         }
     }
 
+    /// <summary>
+    /// Determines whether the specified contract has the same amounts, and the same proof or identifier.<br/>
+    /// Two proofs are the same if their whole content is, including the members that their signature does not cover.
+    /// </summary>
+    /// <param name="other">The contract to compare with the current contract.</param>
+    /// <returns><c>true</c> if the contracts are equal; otherwise, <c>false</c>.</returns>
     public bool Equals(Contract other)
     {
         if (this.Partial != other.Partial ||
@@ -245,8 +251,9 @@ public readonly partial struct Contract : IEquatable<Contract>, ITinyhandSeriali
         }
 
         if (this.proofOrIdentifier is ContractableProof proof1 && other.proofOrIdentifier is ContractableProof proof2)
-        {
-            return proof1.Equals(proof2);
+        {// The equality of proofs relies on their signatures, which are not verified yet, so the content is compared, too.
+            return ReferenceEquals(proof1, proof2) ||
+                (proof1.Equals(proof2) && HashEquals(this, other));
         }
         else if (this.proofOrIdentifier is byte[] identifier1 && other.proofOrIdentifier is byte[] identifier2)
         {
@@ -260,5 +267,14 @@ public readonly partial struct Contract : IEquatable<Contract>, ITinyhandSeriali
         {
             return false;
         }
+    }
+
+    private static bool HashEquals(Contract contract1, Contract contract2)
+    {
+        Span<byte> hash1 = stackalloc byte[Identifier.Length];
+        Span<byte> hash2 = stackalloc byte[Identifier.Length];
+        contract1.GetHash(hash1);
+        contract2.GetHash(hash2);
+        return hash1.SequenceEqual(hash2);
     }
 }

@@ -83,6 +83,46 @@ public class LinkageSignatureTest
         Assert.True(clone.ValidateAndVerify());
     }
 
+    [Fact]
+    public void EvidencesWithACopyOfTheSameProofsCreateALinkage()
+    {
+        var (evidence1, evidence2, linker) = CreateEvidences();
+        evidence2 = TinyhandSerializer.Deserialize<ContractableEvidence>(TinyhandSerializer.Serialize(evidence2))!;
+        Assert.NotSame(evidence1.Proof2, evidence2.Proof2);
+        Assert.True(Linkage.TryCreate(evidence1, evidence2, out var linkage));
+        Assert.True(linker.TrySign(linkage));
+        Assert.True(linkage.ValidateAndVerify());
+    }
+
+    [Fact]
+    public void EvidencesWithDifferentProofsDoNotCreateALinkage()
+    {// The first evidence does not verify the second proof.
+        var owner = SeedKey.NewSignature();
+        var merger = SeedKey.NewSignature();
+        var linkerKey = SeedKey.NewSignature().GetSignaturePublicKey();
+        var ownerKey = owner.GetSignaturePublicKey();
+        var credit = new Credit(default, [merger.GetSignaturePublicKey()]);
+
+        var proof1 = new LinkProof(linkerKey, new Value(ownerKey, 1, credit));
+        var proof2 = new LinkProof(linkerKey, new Value(ownerKey, 2, credit));
+        Assert.True(merger.TrySign(proof1, 60));
+        Assert.True(merger.TrySign(proof2, 60));
+        var tampered = TinyhandSerializer.Deserialize<LinkProof>(TinyhandSerializer.Serialize(proof2))!;
+        typeof(ContractableProofWithSigner).GetProperty(nameof(LinkProof.Value))!.SetValue(tampered, new Value(ownerKey, 1_000_000, credit));
+        Assert.False(tampered.ValidateAndVerify());
+        Assert.False(new Contract(proof2).Equals(new Contract(tampered)));
+
+        var now = Mics.GetCorrected();
+        var expiration = now + Mics.FromSeconds(60);
+        var evidence1 = new ContractableEvidence(true, proof1, tampered, now, expiration);
+        var evidence2 = new ContractableEvidence(false, proof1, proof2, now, expiration);
+        Assert.True(merger.TrySign(evidence1));
+        Assert.True(merger.TrySign(evidence2));
+        Assert.True(evidence1.ValidateAndVerify());
+        Assert.True(evidence2.ValidateAndVerify());
+        Assert.False(Linkage.TryCreate(evidence1, evidence2, out _));
+    }
+
     [Theory]
     [InlineData(8)] // LinkedMics except for its last byte.
     [InlineData(16)] // LinkedMics, and ExpirationMics except for its last byte.
