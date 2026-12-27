@@ -212,6 +212,14 @@ public sealed partial class Vault
         }
     }
 
+    /// <summary>
+    /// Tries to get an object by name.
+    /// </summary>
+    /// <typeparam name="TObject">The type of the object. It must be the type that was stored: the data does not hold its type, so another type with a compatible format is accepted after the vault has been loaded, and it replaces the data at the next save.</typeparam>
+    /// <param name="name">The name of the object.</param>
+    /// <param name="object">The object if successful.</param>
+    /// <param name="result">The result of the operation. <see cref="VaultResult.KindMismatch"/> if the item is not an object, or if it is known to be an object of another type.</param>
+    /// <returns><see langword="true"/> if the object is found.</returns>
     public bool TryGetObject<TObject>(string name, [MaybeNullWhen(false)] out TObject @object, out VaultResult result)
         where TObject : class, ITinyhandSerializable<TObject>
     {
@@ -236,6 +244,11 @@ public sealed partial class Vault
             {
                 result = VaultResult.Success;
                 return true;
+            }
+            else if (item.Object is not null)
+            {// Another type: deserializing the data would replace the object.
+                result = VaultResult.KindMismatch;
+                return false;
             }
 
             // Deserialize

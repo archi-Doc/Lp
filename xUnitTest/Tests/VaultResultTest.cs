@@ -3,6 +3,7 @@
 using Arc.Crypto;
 using Lp.Services;
 using Microsoft.Extensions.DependencyInjection;
+using Netsphere.Crypto;
 using Tinyhand;
 using Xunit;
 using xUnitTest.Lp;
@@ -176,6 +177,21 @@ public class VaultResultTest : IClassFixture<LpFixture>
         Assert.True(TinyhandSerializer.TryDeserializeObject<Vault>(plaintext, out var restored));
         Assert.True(restored.TryGetObject<ThrowingVaultObject>("item", out var restoredObject, out _));
         Assert.Equal(42, restoredObject.Value); // The previously serialized data is saved.
+    }
+
+    [Fact]
+    public void AStoredObjectIsNotReplacedByAnotherType()
+    {
+        var vault = new Vault(null!);
+        var authority = new Authority(null, AuthorityLifecycle.Application, 0);
+        vault.AddObject("item", authority);
+        _ = vault.SerializeVault(); // The data of an Authority can be read as a SeedKey.
+
+        Assert.False(vault.TryGetObject<SeedKey>("item", out var seedKey, out var result));
+        Assert.Null(seedKey);
+        Assert.Equal(VaultResult.KindMismatch, result);
+        Assert.True(vault.TryGetObject<Authority>("item", out var stored, out _));
+        Assert.Same(authority, stored);
     }
 
     [Fact]
