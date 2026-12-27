@@ -211,8 +211,6 @@ public class LpUnit
 
                 SimpleConsole.Instance.EnableColor = lpOptions.ColorConsole; // The console services write to it, also before LpUnit is created.
 
-                var netOptions = context.GetOrCreateOptions<NetOptions>();
-
                 var lpBase = context.ServiceProvider.GetRequiredService<LpBase>();
                 lpBase.Initialize(context.DataDirectory, lpOptions, true, "merger");
 
@@ -533,6 +531,9 @@ public class LpUnit
 
                 // Prepare
                 await this.Context.SendPrepareAsync();
+
+                // Save the new keys before the units load and use them, because the process may end without the normal shutdown.
+                await lpUnit.SaveVault();
             }
             catch (Exception e)
             {
@@ -558,7 +559,7 @@ public class LpUnit
             {// Start, Main loop
                 await lpUnit.Start(this.Context);
 
-                await lpUnit.Main(this.Context);
+                await lpUnit.Main();
 
                 await this.Context.SendStopAsync();
                 await lpUnit.TerminateAsync(this.Context);
@@ -692,6 +693,7 @@ public class LpUnit
     private readonly SimpleParser subcommandParser;
     private readonly SimpleConsole simpleConsole;
     private readonly LpService lpService;
+    private SeedKey? storedNodeKey; // The node key that has been read from the vault or added to it.
 
     public async Task PreparePeer(UnitContext context)
     {
@@ -704,9 +706,7 @@ public class LpUnit
             {// 1st: Tries to parse as SignaturePrivateKey, 2nd : Tries to get from Vault.
                 if (!this.VaultControl.Root.TryGetObject<SeedKey>(privault, out seedKey, out _))
                 {
-                    this.UserInterfaceService.WriteLineError(Hashed.Merger.NoPrivateKey, privault);
-                    seedKey = SeedKey.NewSignature();
-                    this.VaultControl.Root.AddObject(privault, seedKey);
+                    seedKey = this.CreateSeedKey(nameof(LpOptions.RelayPeerPrivault), privault);
                 }
             }
         }
@@ -718,9 +718,7 @@ public class LpUnit
             {// 1st: Tries to parse as SignaturePrivateKey, 2nd : Tries to get from Vault.
                 if (!this.VaultControl.Root.TryGetObject<SeedKey>(privault, out seedKey, out _))
                 {
-                    this.UserInterfaceService.WriteLineError(Hashed.Merger.NoPrivateKey, privault);
-                    seedKey = SeedKey.NewSignature();
-                    this.VaultControl.Root.AddObject(privault, seedKey);
+                    seedKey = this.CreateSeedKey(nameof(LpOptions.ContentPeerPrivault), privault);
                 }
             }
         }
@@ -745,38 +743,10 @@ public class LpUnit
 
     public async Task PrepareMaster(UnitContext context)
     {
-        var key = this.LpBase.Options.MasterKey;
-        if (!string.IsNullOrEmpty(key))
+        // LpOptions.ToNetOptions() has already derived the codes, unless the master key was set after the unit had been built.
+        if (!this.LpBase.Options.PrepareMasterKey())
         {
-            if (!MasterKey.TryParse(key, out var masterKey, out _))
-            {
-                this.logger?.GetWriter(LogLevel.Error)?.Write(Hashed.Error.InvalidMasterKey);
-                return;
-            }
-
-            if (string.IsNullOrEmpty(this.LpBase.Options.NodeSecretKey))
-            {
-                (_, var seedKey) = masterKey.CreateSeedKey(MasterKey.Kind.Node);
-                this.LpBase.Options.NodeSecretKey = seedKey.UnsafeToString();
-            }
-
-            if (string.IsNullOrEmpty(this.LpBase.Options.MergerCode))
-            {
-                (_, var seedKey) = masterKey.CreateSeedKey(MasterKey.Kind.Merger);
-                this.LpBase.Options.MergerCode = seedKey.UnsafeToString();
-            }
-
-            if (string.IsNullOrEmpty(this.LpBase.Options.RelayMergerCode))
-            {
-                (_, var seedKey) = masterKey.CreateSeedKey(MasterKey.Kind.RelayMerger);
-                this.LpBase.Options.RelayMergerCode = seedKey.UnsafeToString();
-            }
-
-            if (string.IsNullOrEmpty(this.LpBase.Options.LinkerCode))
-            {
-                (_, var seedKey) = masterKey.CreateSeedKey(MasterKey.Kind.Linker);
-                this.LpBase.Options.LinkerCode = seedKey.UnsafeToString();
-            }
+            this.logger?.GetWriter(LogLevel.Error)?.Write(Hashed.Error.InvalidMasterKey);
         }
     }
 
@@ -788,11 +758,7 @@ public class LpUnit
         if (!string.IsNullOrEmpty(code))
         {// Enable merger
             var seedKey = await this.lpService.GetSeedKeyForStartup(code);
-            if (seedKey is null)
-            {
-                seedKey = SeedKey.New(KeyOrientation.Signature);
-                this.VaultControl.Root.AddObject(code, seedKey);
-            }
+            seedKey ??= this.CreateSeedKey(nameof(LpOptions.MergerCode), code);
 
             context.ServiceProvider.GetRequiredService<Merger>().Initialize(crystalControl, seedKey);
             this.NetUnit.Services.EnableNetService<IMergerService>();
@@ -808,12 +774,7 @@ public class LpUnit
         {// RelayMergerCode is valid
             var relayMergerCode = this.LpBase.Options.RelayMergerCode;
             var seedKey = await this.lpService.GetSeedKeyForStartup(relayMergerCode);
-            if (seedKey is null)
-            {
-                this.UserInterfaceService.WriteLineError(Hashed.Merger.NoPrivateKey, relayMergerCode);
-                seedKey = SeedKey.New(KeyOrientation.Signature);
-                this.VaultControl.Root.AddObject(relayMergerCode, seedKey);
-            }
+            seedKey ??= this.CreateSeedKey(nameof(LpOptions.RelayMergerCode), relayMergerCode);
 
             context.ServiceProvider.GetRequiredService<RelayMerger>().Initialize(crystalControl, seedKey);
             this.NetUnit.Services.EnableNetService<IRelayMergerService>();
@@ -862,12 +823,7 @@ public class LpUnit
         await this.LogFailure(async () => Directory.CreateDirectory(this.LpBase.DataDirectory));
 
         // Vault
-        if (this.NetUnit.NetBase.IsValidNodeKey)
-        {// The node key is not yet loaded if startup fails early; storing null would erase the saved key.
-            this.VaultControl.Root.AddObject(NetConstants.NodeSecretKeyName, this.NetUnit.NetBase.NodeSeedKey);
-        }
-
-        await this.VaultControl.SaveAsync(); // Creates the directory, and logs a failure.
+        await this.SaveVault();
 
         await this.LogFailure(() => context.SendSaveAsync());
 
@@ -969,7 +925,7 @@ public class LpUnit
             ReadCommandFromEnvironment = false, // Otherwise, a variable named Command replaces an unknown or empty command.
         };
 
-    private async Task Main(UnitContext unitContext)
+    private async Task Main()
     {
         var defaultComparison = StringComparison.InvariantCultureIgnoreCase;
         var options = new ReadLineOptions()
@@ -1076,6 +1032,32 @@ public class LpUnit
         }
     }
 
+    /// <summary>
+    /// Creates the key of a merger or a peer for which no key exists, and adds it to the vault.
+    /// </summary>
+    /// <param name="optionName">The name of the option that specifies the code.</param>
+    /// <param name="code">The code, which becomes the name of the key.</param>
+    /// <returns>The new key.</returns>
+    /// <exception cref="PanicException">The code is an invalid private key, or it names another item of the vault.</exception>
+    private SeedKey CreateSeedKey(string optionName, string code)
+    {
+        if (code.AsSpan().TrimStart().StartsWith(SeedKeyHelper.PrivateKeyBracket))
+        {// A mistyped private key is almost the correct secret. Neither show it nor use it as a name.
+            this.UserInterfaceService.WriteLineError(Hashed.Error.Parse, optionName);
+            throw new PanicException();
+        }
+
+        var seedKey = SeedKey.NewSignature();
+        if (!this.VaultControl.Root.TryAddObject(code, seedKey, out _))
+        {// The item is not a readable key. Do not replace it.
+            this.UserInterfaceService.WriteLineError(Hashed.Vault.NoRestore, code);
+            throw new PanicException();
+        }
+
+        this.UserInterfaceService.WriteLineWarning(Hashed.Merger.NoPrivateKey, code);
+        return seedKey;
+    }
+
     private async Task LoadKeyVault_NodeKey()
     {
         if (this.NetUnit.NetBase.IsValidNodeKey)
@@ -1083,7 +1065,8 @@ public class LpUnit
             return;
         }
 
-        if (!this.VaultControl.Root.TryGetObject<SeedKey>(NetConstants.NodeSecretKeyName, out var key, out _))
+        if (!this.VaultControl.Root.TryGetObject<SeedKey>(NetConstants.NodeSecretKeyName, out var key, out var result) &&
+            result == VaultResult.NotFound)
         {// Failure
             if (!this.VaultControl.NewlyCreated)
             {
@@ -1093,11 +1076,29 @@ public class LpUnit
             return;
         }
 
-        if (!this.NetUnit.NetBase.SetNodeSeedKey(key))
-        {
+        if (key is null || !this.NetUnit.NetBase.SetNodeSeedKey(key))
+        {// The item is not a readable key. Do not replace it.
             this.UserInterfaceService.WriteLineError(Hashed.Vault.NoRestore, NetConstants.NodeSecretKeyName);
-            return;
+            throw new PanicException();
         }
+
+        this.storedNodeKey = key;
+    }
+
+    /// <summary>
+    /// Saves the vault. A node key that is new, or was specified by the option, is added first.<br/>
+    /// Each key is added only once, because the user may replace or remove it in the vault afterwards.
+    /// </summary>
+    private async Task SaveVault()
+    {
+        if (this.NetUnit.NetBase.IsValidNodeKey &&
+            !ReferenceEquals(this.NetUnit.NetBase.NodeSeedKey, this.storedNodeKey))
+        {// The node key is not yet loaded if startup fails early; storing null would erase the saved key.
+            this.storedNodeKey = this.NetUnit.NetBase.NodeSeedKey;
+            this.VaultControl.Root.AddObject(NetConstants.NodeSecretKeyName, this.storedNodeKey);
+        }
+
+        await this.VaultControl.SaveAsync(); // Creates the directory, and logs a failure.
     }
 
     private async Task TerminateAsync(UnitContext context)

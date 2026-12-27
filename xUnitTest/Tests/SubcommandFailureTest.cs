@@ -62,6 +62,7 @@ public class SubcommandFailureTest : IClassFixture<LpFixture>
     [InlineData("new-token locked", "Could not get authority 'locked'")]
     [InlineData("new-token unknown", "Authority 'unknown' is not found")]
     [InlineData("lp-create-credit -Source unknown", "[ERR LpCreateCreditSubcommand]")] // The source of the log is the command.
+    [InlineData("new-master-key -seed AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA", "Seed is invalid")] // One character too many
     public async Task AFailedCommandIsLogged(string command, string expected)
     {
         this.fixture.ServiceProvider.GetRequiredService<VaultControl>().Root.AddVault("nested", out _);

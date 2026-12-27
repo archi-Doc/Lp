@@ -28,7 +28,7 @@ public class NewMasterKeySubcommand : ISimpleCommand<NewMasterKeySubcommand.Opti
         var st = options.Seed?.Trim();
         if (!string.IsNullOrEmpty(st))
         {
-            if (!MasterKey.TryParse(st, out masterKey, out _))
+            if (!MasterKey.TryParseWhole(st, out masterKey))
             {
                 this.logger.GetWriter(LogLevel.Error)?.Write(Hashed.Error.InvalidSeed);
                 return;

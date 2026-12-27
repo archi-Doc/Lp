@@ -71,8 +71,8 @@ A test class that builds a unit needs `[Collection(LpFixtureCollection.Name)]`, 
 
 1. Load the vault (`VaultControl`), which may ask for a password.
 2. Load the persistent data (`CrystalControl.PrepareAndLoad`).
-3. Create `LpUnit`, then prepare the master key, merger, relay, linker, peer and domains.
-4. Start the services and machines, and run the console loop.
+3. Create `LpUnit`, prepare the master key, merger, relay, linker, peer, domains and units, then save the vault with the new keys.
+4. Load the units, start the services and machines, and run the console loop.
 5. Stop the machines and the units, save the vault and data, and terminate.
 
 - Do not resolve `LpUnit`, or any service that depends on persistent data, before step 2 completes; CrystalData throws an exception. Use `Product.LpUnit`, which is `null` until then.

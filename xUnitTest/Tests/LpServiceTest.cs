@@ -79,6 +79,16 @@ public class LpServiceTest : IClassFixture<LpFixture>
     }
 
     [Fact]
+    public async Task TheTestKeyCanBeFollowedByACredit()
+    {
+        var service = this.serviceProvider.GetRequiredService<LpService>();
+        var result = await service.ParseAuthorityAndCredit($"{LpConstants.TestSecretKeyString}{LpConstants.LpCredit}", TestContext.Current.CancellationToken);
+        Assert.Equal(LpService.ParseResultCode.Success, result.Code);
+        Assert.Equal(LpConstants.TestSeedKey, result.SeedKey);
+        Assert.Equal(LpConstants.TestSecretKeyString, LpConstants.TestSeedKey.UnsafeToString());
+    }
+
+    [Fact]
     public async Task Test1()
     {
         var lpService = this.serviceProvider.GetRequiredService<LpService>();

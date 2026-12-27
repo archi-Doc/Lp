@@ -1,5 +1,6 @@
 // Copyright (c) All contributors. All rights reserved. Licensed under the MIT license.
 
+using Arc;
 using Arc.Threading;
 using Arc.Unit;
 using BigMachines;
@@ -118,6 +119,170 @@ public sealed class ProductRunTest : IDisposable
     }
 
     [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task TheKeysAreDerivedFromTheMasterKey(bool setAfterTheBuild)
+    {
+        var masterKey = MasterKey.New();
+        this.options.MasterKey = setAfterTheBuild ? string.Empty : masterKey.ConvertToString();
+        var product = this.Build(context => AddUnit<CanceledUnit>(context));
+        var options = product.Context.ServiceProvider.GetRequiredService<LpBase>().Options;
+        Assert.Equal(setAfterTheBuild, string.IsNullOrEmpty(options.MergerCode));
+        options.MasterKey = masterKey.ConvertToString();
+        await this.Run(product);
+
+        Assert.Equal(SeedKeyOf(MasterKey.Kind.Node).UnsafeToString(), options.NodeSecretKey);
+        Assert.Equal(SeedKeyOf(MasterKey.Kind.Merger), product.Context.ServiceProvider.GetRequiredService<Merger>().SeedKey);
+        Assert.Equal(SeedKeyOf(MasterKey.Kind.RelayMerger), product.Context.ServiceProvider.GetRequiredService<RelayMerger>().SeedKey);
+        Assert.Equal(SeedKeyOf(MasterKey.Kind.Linker), product.Context.ServiceProvider.GetRequiredService<Linker>().SeedKey);
+        Assert.DoesNotContain(HashedString.Get(Hashed.Error.InvalidMasterKey), this.ReadLog());
+
+        SeedKey SeedKeyOf(MasterKey.Kind kind) => masterKey.CreateSeedKey(kind).SeedKey;
+    }
+
+    [Fact]
+    public async Task AnInvalidMasterKeyIsReported()
+    {
+        this.options.MasterKey = "invalid";
+        await this.Run(context => AddUnit<CanceledUnit>(context));
+        Assert.Contains(HashedString.Get(Hashed.Error.InvalidMasterKey), this.ReadLog());
+    }
+
+    [Fact]
+    public async Task ANewKeyIsAnnouncedOnce()
+    {
+        this.options = this.options with { MergerCode = "my-merger", RelayMergerCode = "my-relay", };
+        string[] names = ["my-merger", "my-relay", this.options.RelayPeerPrivault, this.options.ContentPeerPrivault];
+
+        var ui = new ScriptedUserInterfaceService();
+        await this.Prepare(ui);
+        Assert.Equal(names.Select(x => HashedString.Get(Hashed.Merger.NoPrivateKey, x)), ui.Lines.Where(x => names.Any(x.Contains)));
+
+        ui = new ScriptedUserInterfaceService();
+        await this.Prepare(ui);
+        Assert.DoesNotContain(ui.Lines, x => names.Any(x.Contains));
+    }
+
+    [Theory]
+    [InlineData(nameof(LpOptions.MergerCode))]
+    [InlineData(nameof(LpOptions.RelayMergerCode))]
+    [InlineData(nameof(LpOptions.RelayPeerPrivault))]
+    [InlineData(nameof(LpOptions.ContentPeerPrivault))]
+    public async Task ANewKeyDoesNotReplaceAnotherItem(string option)
+    {
+        const string Authority = AuthorityControl.VaultPrefix + "locked";
+        this.DisableNtp();
+        var context = await this.Run(context =>
+        {
+            AddUnit<AuthorityUnit>(context);
+            AddUnit<CanceledUnit>(context);
+        });
+
+        var vaultControl = await LoadVault(context);
+        vaultControl.Root.AddByteArray("important", [1, 2, 3]);
+        await vaultControl.SaveAsync();
+
+        foreach (var name in new[] { "important", Authority, })
+        {
+            this.SetCode(option, name);
+            var ui = new ScriptedUserInterfaceService();
+            context = await this.Run(context => context.Services.AddScoped<IUserInterfaceService>(x => ui));
+            Assert.EndsWith("Aborted", this.ReadLog().TrimEnd());
+            Assert.Contains(HashedString.Get(Hashed.Vault.NoRestore, name), ui.Lines);
+        }
+
+        var vault = (await LoadVault(context)).Root;
+        Assert.True(vault.TryGetByteArray("important", out var data, out _));
+        Assert.Equal(new byte[] { 1, 2, 3, }, data);
+        Assert.True(vault.TryGetVault(Authority, "pass", out _, out _));
+    }
+
+    [Theory]
+    [InlineData(nameof(LpOptions.MergerCode))]
+    [InlineData(nameof(LpOptions.RelayMergerCode))]
+    [InlineData(nameof(LpOptions.RelayPeerPrivault))]
+    [InlineData(nameof(LpOptions.ContentPeerPrivault))]
+    public async Task AMistypedPrivateKeyIsNotUsedAsAName(string option)
+    {
+        var text = SeedKey.NewSignature().UnsafeToString();
+        var mistyped = $" {text[..10]}{(text[10] == 'A' ? 'B' : 'A')}{text[11..]}"; // SeedKey.TryParse ignores the space.
+        Assert.False(SeedKey.TryParse(mistyped, out _));
+        this.SetCode(option, mistyped);
+        this.DisableNtp();
+        var ui = new ScriptedUserInterfaceService();
+        var context = await this.Run(context => context.Services.AddScoped<IUserInterfaceService>(x => ui));
+
+        var log = this.ReadLog();
+        Assert.EndsWith("Aborted", log.TrimEnd());
+        Assert.Contains(HashedString.Get(Hashed.Error.Parse, option), ui.Lines);
+        Assert.DoesNotContain(mistyped.Trim(), log);
+        Assert.DoesNotContain(ui.Lines, x => x.Contains(mistyped.Trim()));
+        Assert.DoesNotContain((await LoadVault(context)).Root.GetNames(), x => x.Contains(mistyped.Trim()));
+    }
+
+    [Fact]
+    public async Task TheKeysAreSavedBeforeTheServicesStart()
+    {
+        VaultReaderUnit.Vault = default;
+        this.options = this.options with { MergerCode = "my-merger", };
+        var context = await this.Run(context => AddUnit<VaultReaderUnit>(context));
+
+        Assert.NotNull(VaultReaderUnit.Vault);
+        Assert.True(VaultReaderUnit.Vault.TryGetObject<SeedKey>("my-merger", out var mergerKey, out _));
+        Assert.Equal(context.ServiceProvider.GetRequiredService<Merger>().SeedKey, mergerKey);
+        Assert.True(VaultReaderUnit.Vault.TryGetObject<SeedKey>(NetConstants.NodeSecretKeyName, out var nodeKey, out _));
+        Assert.Equal(context.ServiceProvider.GetRequiredService<NetBase>().NodeSeedKey, nodeKey);
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task ANodeKeyReplacedByTheUserIsKept(bool specified)
+    {
+        this.DisableNtp();
+        await this.Prepare(new ScriptedUserInterfaceService()); // Creates the node key.
+        if (specified)
+        {
+            this.options.NodeSecretKey = SeedKey.NewEncryption().UnsafeToString();
+        }
+
+        NodeKeyUnit.NewKey = SeedKey.NewEncryption();
+        var context = await this.Run(context => AddUnit<NodeKeyUnit>(context));
+        Assert.EndsWith("Terminated", this.ReadLog().TrimEnd());
+        Assert.True((await LoadVault(context)).Root.TryGetObject<SeedKey>(NetConstants.NodeSecretKeyName, out var nodeKey, out _));
+        Assert.Equal(NodeKeyUnit.NewKey, nodeKey);
+    }
+
+    [Fact]
+    public async Task ASpecifiedNodeKeyIsSaved()
+    {
+        await this.Prepare(new ScriptedUserInterfaceService()); // Creates another node key.
+        var seedKey = SeedKey.NewEncryption();
+        this.options.NodeSecretKey = seedKey.UnsafeToString();
+        await this.Prepare(new ScriptedUserInterfaceService());
+
+        this.options = this.options with { NodeSecretKey = string.Empty, };
+        var context = await this.Prepare(new ScriptedUserInterfaceService());
+        Assert.Equal(seedKey, context.ServiceProvider.GetRequiredService<NetBase>().NodeSeedKey);
+    }
+
+    [Fact]
+    public async Task AnUnreadableNodeKeyIsNotReplaced()
+    {
+        this.DisableNtp();
+        var vaultControl = await LoadVault(await this.Prepare(new ScriptedUserInterfaceService()));
+        vaultControl.Root.AddByteArray(NetConstants.NodeSecretKeyName, [1, 2, 3]);
+        await vaultControl.SaveAsync();
+
+        var ui = new ScriptedUserInterfaceService();
+        var context = await this.Run(context => context.Services.AddScoped<IUserInterfaceService>(x => ui));
+        Assert.EndsWith("Aborted", this.ReadLog().TrimEnd());
+        Assert.Contains(HashedString.Get(Hashed.Vault.NoRestore, NetConstants.NodeSecretKeyName), ui.Lines);
+        Assert.True((await LoadVault(context)).Root.TryGetByteArray(NetConstants.NodeSecretKeyName, out var data, out _));
+        Assert.Equal(new byte[] { 1, 2, 3, }, data);
+    }
+
+    [Theory]
     [InlineData(nameof(IUnitPersistable.LoadAsync))]
     [InlineData(nameof(IUnitPersistable.SaveAsync))]
     public async Task TheProcessEndsAfterAFailureOfTheData(string method)
@@ -180,9 +345,39 @@ public sealed class ProductRunTest : IDisposable
         context.RegisterInstanceCreation<TUnit>();
     }
 
-    private async Task<UnitContext> Run(Action<IUnitConfigurationContext> configure)
+    private static async Task<VaultControl> LoadVault(UnitContext context)
+    {// Reads the file, as the next start does.
+        var vaultControl = ActivatorUtilities.CreateInstance<VaultControl>(context.ServiceProvider);
+        await vaultControl.LoadAsync();
+        Assert.False(vaultControl.NewlyCreated);
+        return vaultControl;
+    }
+
+    private LpUnit.Product Build(Action<IUnitConfigurationContext> configure)
+        => TestUnit.CreateBuilder(this.options).Configure(configure).Build();
+
+    private Task<UnitContext> Run(Action<IUnitConfigurationContext> configure)
+        => this.Run(this.Build(configure));
+
+    private void SetCode(string option, string code)
+        => this.options = option switch
+        {
+            nameof(LpOptions.MergerCode) => this.options with { MergerCode = code, },
+            nameof(LpOptions.RelayMergerCode) => this.options with { RelayMergerCode = code, },
+            nameof(LpOptions.RelayPeerPrivault) => this.options with { RelayPeerPrivault = code, },
+            nameof(LpOptions.ContentPeerPrivault) => this.options with { ContentPeerPrivault = code, },
+            _ => throw new ArgumentOutOfRangeException(nameof(option)),
+        };
+
+    private Task<UnitContext> Prepare(IUserInterfaceService userInterfaceService)
+        => this.Run(context =>
+        {
+            context.Services.AddScoped<IUserInterfaceService>(x => userInterfaceService);
+            AddUnit<CanceledUnit>(context);
+        });
+
+    private async Task<UnitContext> Run(LpUnit.Product product)
     {
-        var product = TestUnit.CreateBuilder(this.options).Configure(configure).Build();
         await product.Run(this.options).WaitAsync(Timeout, TestContext.Current.CancellationToken);
         Assert.True(await product.Context.ExecutionRoot.WaitForTerminationAsync(Timeout, TerminationOptions.IncludeIndependent, TestContext.Current.CancellationToken));
         return product.Context;
@@ -208,6 +403,17 @@ public sealed class ProductRunTest : IDisposable
             => throw new InvalidOperationException("The reason of the failure");
     }
 
+    private class CanceledUnit : UnitBase, IUnitPreparable
+    {// Ends the startup after the keys have been prepared. The vault is saved.
+        public CanceledUnit(UnitContext context)
+            : base(context)
+        {
+        }
+
+        async Task IUnitPreparable.PrepareAsync(UnitContext unitContext, CancellationToken cancellationToken)
+            => throw new PanicException();
+    }
+
     private class AuthorityUnit : UnitBase, IUnitPreparable
     {
         private readonly AuthorityControl authorityControl;
@@ -220,6 +426,49 @@ public sealed class ProductRunTest : IDisposable
 
         async Task IUnitPreparable.PrepareAsync(UnitContext unitContext, CancellationToken cancellationToken)
             => this.authorityControl.NewAuthority("locked", "pass", new Authority(new byte[32], AuthorityLifecycle.Duration, Mics.FromMinutes(10)));
+    }
+
+    private class VaultReaderUnit : UnitBase, IUnitPersistable
+    {// Reads the vault file when the other units load their data, which is before they start, and then ends the startup.
+        public VaultReaderUnit(UnitContext context)
+            : base(context)
+        {
+        }
+
+        public static Vault? Vault { get; set; }
+
+        async Task IUnitPersistable.LoadAsync(UnitContext unitContext, CancellationToken cancellationToken)
+        {
+            Vault = (await LoadVault(unitContext)).Root;
+            throw new PanicException();
+        }
+
+        async Task IUnitPersistable.SaveAsync(UnitContext unitContext, CancellationToken cancellationToken)
+        {
+        }
+    }
+
+    private class NodeKeyUnit : UnitBase, IUnitPersistable
+    {// Replaces the node key as remove-vault and new-vault do, while the unit is running.
+        private readonly VaultControl vaultControl;
+
+        public NodeKeyUnit(UnitContext context, VaultControl vaultControl)
+            : base(context)
+        {
+            this.vaultControl = vaultControl;
+        }
+
+        public static SeedKey NewKey { get; set; } = SeedKey.Invalid;
+
+        async Task IUnitPersistable.LoadAsync(UnitContext unitContext, CancellationToken cancellationToken)
+        {
+            Assert.True(this.vaultControl.Root.Remove(NetConstants.NodeSecretKeyName));
+            Assert.True(this.vaultControl.Root.TryAddObject(NetConstants.NodeSecretKeyName, NewKey, out _));
+        }
+
+        async Task IUnitPersistable.SaveAsync(UnitContext unitContext, CancellationToken cancellationToken)
+        {
+        }
     }
 
     private class PersistenceFailureUnit : UnitBase, IUnitPersistable

@@ -1,7 +1,6 @@
 ﻿// Copyright (c) All contributors. All rights reserved. Licensed under the MIT license.
 
 using Lp.Data;
-using Lp.T3cs;
 using SimplePrompt;
 
 namespace Lp.Machines;
@@ -17,17 +16,15 @@ public partial class LpControlMachine : Machine
     private readonly ILogger logger;
     private readonly LpUnit lpUnit;
     private readonly LpOptions options;
-    private readonly Credentials credentials;
     private long lifespan;
 
     #endregion
 
-    public LpControlMachine(ILogger<LpControlMachine> logger, LpUnit lpUnit, LpOptions options, Credentials credentials)
+    public LpControlMachine(ILogger<LpControlMachine> logger, LpUnit lpUnit, LpOptions options)
     {
         this.logger = logger;
         this.lpUnit = lpUnit;
         this.options = options;
-        this.credentials = credentials;
         this.DefaultInterval = TimeSpan.FromSeconds(IntervalInSeconds);
 
         this.lifespan = -1;
@@ -66,8 +63,7 @@ public partial class LpControlMachine : Machine
             }
             else if (this.lifespan % DisplayIntervalInSeconds == 0)
             {
-                var x = this.lifespan / DisplayIntervalInSeconds * DisplayIntervalInSeconds;
-                this.logger.GetWriter(LogLevel.Information)?.Write($"Lp will terminate in {x} seconds.");
+                this.logger.GetWriter(LogLevel.Information)?.Write($"Lp will terminate in {this.lifespan} seconds.");
             }
         }
 
