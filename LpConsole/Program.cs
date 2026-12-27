@@ -15,28 +15,16 @@ namespace LpConsole;
 
 public class Program
 {
+    private static readonly TimeSpan CloseTimeout = TimeSpan.FromSeconds(5); // Windows ends the process about 5 seconds after the window is closed.
+    private static readonly ManualResetEventSlim Completed = new();
     private static LpUnit.Product? unit;
 
     public static async Task Main(string[] args)
     {
         AppCloseHandler.Register(() =>
         {// Console window closing or process terminated.
-            if (unit?.Context.ServiceProvider.GetService<ExecutionStack>() is { } executionStack)
-            {
-                // executionStack.TopContext?.Signal(ExecutionSignal.Terminate);
-                while (executionStack.FirstCore is { } core)
-                {
-                    core.Dispose();
-                    Thread.Sleep(100);
-                }
-            }
-
-            var result = unit?.Context.ExecutionRoot.WaitForTerminationAsync(TimeSpan.FromSeconds(2)).Result;
-            if (result != true)
-            {
-                unit?.Context.ExecutionRoot.RequestTermination(); // Send a termination signal to the root.
-                unit?.Context.ExecutionRoot.WaitForTerminationAsync(TimeSpan.FromSeconds(2)).Wait();
-            }
+            // executionStack.TopContext?.Signal(ExecutionSignal.Terminate);
+            TerminateAndWait();
         });
 
         Console.CancelKeyPress += (s, e) =>
@@ -73,6 +61,31 @@ public class Program
             // SimpleConsole.GetOrCreate().EnqueueKey(keyInfo);
         };
 
+        try
+        {
+            await Run(args);
+        }
+        finally
+        {
+            Completed.Set();
+        }
+    }
+
+    /// <summary>
+    /// Requests the termination of the unit, and waits until <see cref="Main"/> has saved the data.<br/>
+    /// The system ends the process when the calling handler returns.
+    /// </summary>
+    private static void TerminateAndWait()
+    {
+        if (unit is { } product)
+        {// The cores on the execution stack are children of the root, so they are canceled as well.
+            product.Context.ExecutionRoot.RequestTermination(); // Send a termination signal to the root.
+            Completed.Wait(CloseTimeout);
+        }
+    }
+
+    private static async Task Run(string[] args)
+    {
         var builder = new LpUnit.Builder()
             .PreConfigure(context =>
             {
