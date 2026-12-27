@@ -169,19 +169,25 @@ public class RemoteSubcommand : ISimpleCommand<RemoteSubcommand.Options>
                             this.userInterfaceService.WriteLineError(Hashed.Dialog.Canceled);
                         }
                     }))
-                    {
+                    using (var linkedSource = CancellationTokenSource.CreateLinkedTokenSource(executionGroup2.CancellationToken, connection.CancellationToken))
+                    {// Neither the answer to Send() nor the return of the control is certain, so stop waiting if the user cancels the command or the connection is closed.
                         receiver.Id = executionGroup2.Id;
-
-                        var netResult = await senderService.Send(executionGroup2.Id, result.Text).ConfigureAwait(false);
-                        if (netResult != NetResult.Success)
-                        {
-                            this.userInterfaceService.WriteLineError(HashedString.FromEnum(netResult));
-                            break;
-                        }
 
                         try
                         {
-                            await executionGroup2.CompletionTask.WaitAsync(executionGroup2.CancellationToken).ConfigureAwait(false);
+                            var netResult = await senderService.Send(executionGroup2.Id, result.Text).WaitAsync(linkedSource.Token).ConfigureAwait(false);
+                            if (netResult != NetResult.Success)
+                            {
+                                this.userInterfaceService.WriteLineError(HashedString.FromEnum(netResult));
+                                break;
+                            }
+
+                            await executionGroup2.CompletionTask.WaitAsync(linkedSource.Token).ConfigureAwait(false);
+                        }
+                        catch (OperationCanceledException) when (!executionGroup2.IsTerminated)
+                        {// The connection was closed.
+                            this.userInterfaceService.WriteLineError(HashedString.FromEnum(NetResult.Closed));
+                            break;
                         }
                         catch (OperationCanceledException)
                         {

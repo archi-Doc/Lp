@@ -1,0 +1,120 @@
+// Copyright (c) All contributors. All rights reserved. Licensed under the MIT license.
+
+using System.Net;
+using Arc.Threading;
+using Lp;
+using Lp.Services;
+using Lp.Subcommands;
+using Microsoft.Extensions.DependencyInjection;
+using Netsphere;
+using Tinyhand;
+using Xunit;
+using xUnitTest.Lp;
+
+namespace xUnitTest;
+
+[Collection(LpFixtureCollection.Name)]
+public sealed class RemoteSubcommandTest : IClassFixture<LpNetworkFixture>, IDisposable
+{// The client executes the command, and the unit is the server.
+    private static readonly TimeSpan Timeout = TimeSpan.FromSeconds(20);
+
+    private readonly LpNetworkFixture fixture;
+    private readonly ExecutionStack stack;
+    private readonly ScriptedUserInterfaceService ui = new();
+    private readonly bool skipValidation = NetAddress.SkipValidation;
+
+    public RemoteSubcommandTest(LpNetworkFixture fixture)
+    {
+        this.fixture = fixture;
+        this.stack = fixture.ClientContext.ServiceProvider.GetRequiredService<ExecutionStack>();
+        fixture.ServiceProvider.GetRequiredService<LpUnit>().NetUnit.Services.EnableNetService<IConnectionTestService>();
+        NetAddress.SkipValidation = true; // Otherwise, the command rejects the loopback address.
+    }
+
+    public void Dispose()
+        => NetAddress.SkipValidation = this.skipValidation;
+
+    [Fact]
+    public async Task TheCommandsAreExecutedOnTheServer()
+    {
+        this.Enter("freeze 0", "inspect", "exit");
+        await this.Execute(this.fixture.ServerNode);
+        Assert.Contains("[Server] Freeze completed", this.ui.Lines);
+        Assert.Contains(this.ui.Lines, x => x.StartsWith("[Server] NodeName:Server"));
+    }
+
+    [Fact]
+    public async Task ACanceledCommandReturnsThePrompt()
+    {
+        this.Enter("freeze 1000", "freeze 0", "exit");
+        var task = this.Execute(this.fixture.ServerNode);
+        await this.WaitFor(() => this.ui.Lines.Contains("[Server] Freeze for 1000 seconds"));
+        this.stack.LastCore!.SendSignal(ExecutionSignal.Cancel);
+        await task;
+        Assert.Contains(HashedString.Get(Hashed.Dialog.Canceled), this.ui.Lines);
+        Assert.Contains("[Server] Freeze completed", this.ui.Lines);
+    }
+
+    [Fact]
+    public async Task ALostConnectionEndsTheSession()
+    {// Nobody can return the control.
+        this.Enter("freeze 1000", "freeze 0");
+        var task = this.Execute(this.fixture.ServerNode);
+        await this.WaitFor(() => this.ui.Lines.Contains("[Server] Freeze for 1000 seconds"));
+
+        using (var connection = await this.fixture.Client.Connect(this.fixture.ServerNode, Connection.ConnectMode.ReuseOnly))
+        {// The connection of the command
+            Assert.NotNull(connection);
+            Assert.Equal(NetResult.Closed, await connection.GetService<IConnectionTestService>().Close());
+        }
+
+        await task;
+        Assert.Contains(HashedString.FromEnum(NetResult.Closed), this.ui.Lines);
+        Assert.DoesNotContain(HashedString.Get(Hashed.Dialog.Canceled), this.ui.Lines);
+        Assert.DoesNotContain("[Server] Freeze completed", this.ui.Lines);
+    }
+
+    [Fact]
+    public async Task ACommandThatCannotBeSentCanBeCanceled()
+    {
+        using var proxy = new UdpProxy(this.fixture.ServerNode.Address.Port);
+        this.Enter(() =>
+        {
+            proxy.Cut();
+            return "freeze 0";
+        });
+
+        var task = this.Execute(new(new NetAddress(IPAddress.Loopback, (ushort)proxy.Port), this.fixture.ServerNode.PublicKey));
+        await this.WaitFor(() => this.stack.Count == 2); // The session and its command
+        this.stack.LastCore!.SendSignal(ExecutionSignal.Cancel);
+        await task; // Otherwise, the prompt returns only after the timeout of the transmission (one minute).
+        Assert.Equal(2, this.ui.InputTokens.Count);
+        Assert.Contains(HashedString.Get(Hashed.Dialog.Canceled), this.ui.Lines);
+    }
+
+    private void Enter(params string[] lines)
+        => this.Enter(lines.Select(x => (Func<string>)(() => x)).ToArray());
+
+    private void Enter(params Func<string>[] lines)
+    {// The session ends if there is no more input.
+        var queue = new Queue<Func<string>>(lines);
+        this.ui.LineSource = () => queue.TryDequeue(out var line) ? line() : null;
+    }
+
+    private async Task Execute(NetNode node)
+    {
+        using var group = new ExecutionGroup(this.fixture.ClientContext.ExecutionRoot);
+        var command = ActivatorUtilities.CreateInstance<RemoteSubcommand>(this.fixture.ServiceProvider, this.ui, this.fixture.Client, this.stack);
+        await command.Execute(new() { Node = node.ToString(), Code = this.fixture.RemoteSeedKey.UnsafeToString(), }, [], group.CancellationToken).WaitAsync(Timeout, TestContext.Current.CancellationToken);
+    }
+
+    private async Task WaitFor(Func<bool> condition)
+    {
+        using var source = CancellationTokenSource.CreateLinkedTokenSource(TestContext.Current.CancellationToken);
+        source.CancelAfter(Timeout);
+        while (!condition())
+        {
+            await Task.Delay(10, source.Token);
+        }
+    }
+}
