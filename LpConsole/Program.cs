@@ -6,7 +6,6 @@ global using Arc;
 global using Arc.Threading;
 global using Arc.Unit;
 global using Lp;
-using Arc.Crypto;
 using Lp.Data;
 using Microsoft.Extensions.DependencyInjection;
 using SimpleCommandLine;
@@ -106,23 +105,33 @@ public class Program
 
         unit = builder.Build(commandLine);
 
-        var semaphoreName = OperatingSystem.IsWindows() ? $"LpConsole_{(int)XxHash3.Hash64(unit.Context.Options.DataDirectory):x8}" : default; // Named semaphores are not supported on Linux.
-        using var semaphore = new Semaphore(1, 1, semaphoreName);
-        if (!semaphore.WaitOne(0))
+        using var directoryLock = LockDataDirectory(unit.Context.Options.DataDirectory);
+        if (directoryLock is null)
         {
-            Console.WriteLine("The application is already running, so it will be terminated.");
             return;
         }
 
+        var options = unit.Context.ServiceProvider.GetRequiredService<LpOptions>();
+        await unit.Run(options);
+        await unit.Context.ExecutionRoot.WaitForTerminationAsync(TerminationOptions.IncludeIndependent); // Wait for the termination infinitely.
+    }
+
+    private static DataDirectoryLock? LockDataDirectory(string dataDirectory)
+    {
         try
         {
-            var options = unit.Context.ServiceProvider.GetRequiredService<LpOptions>();
-            await unit.Run(options);
-            await unit.Context.ExecutionRoot.WaitForTerminationAsync(TerminationOptions.IncludeIndependent); // Wait for the termination infinitely.
+            if (DataDirectoryLock.TryCreate(dataDirectory) is { } directoryLock)
+            {
+                return directoryLock;
+            }
+
+            Console.WriteLine("The application is already running, so it will be terminated.");
         }
-        finally
-        {
-            semaphore.Release();
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+        {// The directory is not writable, so neither the vault nor the data could be saved.
+            Console.WriteLine(e.Message);
         }
+
+        return default;
     }
 }
