@@ -61,10 +61,5 @@ public sealed partial class CredentialLinks
         => LinkLinkage.Integrality.Default.Integrate(this.goshujin, broker);
 
     public LinkLinkage[] ToArray()
-    {
-        using (this.goshujin.LockObject.EnterScope())
-        {
-            return this.goshujin.ToArray();
-        }
-    }
+        => this.goshujin.GetArray();
 }

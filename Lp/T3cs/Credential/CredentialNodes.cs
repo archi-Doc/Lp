@@ -76,12 +76,7 @@ public sealed partial class CredentialNodes
         => CredentialEvidence.Integrality.Default.Integrate(this.goshujin, broker);
 
     public CredentialEvidence[] ToArray()
-    {
-        using (this.goshujin.LockObject.EnterScope())
-        {
-            return this.goshujin.ToArray();
-        }
-    }
+        => this.goshujin.GetArray();
 
     internal void Validate()
     {
