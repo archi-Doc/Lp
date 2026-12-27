@@ -5,6 +5,7 @@ using Lp;
 using Lp.T3cs;
 using Netsphere;
 using Netsphere.Crypto;
+using Tinyhand;
 using Xunit;
 
 namespace xUnitTest;
@@ -120,6 +121,28 @@ public class SeedKeySigningTest
         Assert.False(stranger.TrySign(evidence, 0));
         Assert.True(merger.TrySign(evidence, 0));
         Assert.NotNull(evidence.GetSignature(0));
+    }
+
+    [Fact]
+    public void AReceivedEvidenceWithoutAProofCannotBeSigned()
+    {// A remote node can send nil as the proof.
+        Check(new CredentialEvidence(null!));
+        Check(new MergeableEvidence(null!));
+        Check(new MergedEvidence(null!, 1));
+
+        static void Check<TEvidence>(TEvidence evidence)
+            where TEvidence : Evidence
+        {
+            var received = TinyhandSerializer.Deserialize<TEvidence>(TinyhandSerializer.Serialize(evidence));
+            Assert.NotNull(received);
+            Assert.Null(received.BaseProof);
+
+            var key = SeedKey.NewSignature();
+            Assert.False(key.TrySign(received));
+            Assert.False(key.TrySign(received, 0));
+            Assert.Null(received.GetSignature(0));
+            Assert.Equal("{  }", received.ToString());
+        }
     }
 
     [Fact]

@@ -48,7 +48,8 @@ public class RemoteBenchControl
     }
 
     /// <summary>
-    /// Starts the registered runners and aggregates their records.
+    /// Starts the registered runners and aggregates their records.<br/>
+    /// If the node or the key of the options is invalid, an error is logged and the runners remain registered.
     /// </summary>
     /// <param name="options">The options.</param>
     /// <param name="cancellationToken">The cancellation token.</param>
@@ -57,6 +58,11 @@ public class RemoteBenchControl
     {
         return this.singleTask.TryRun(async () =>
         {// A rejected call must not change the current run, so everything is done here.
+            if (await this.netTerminal.ResolveNode(options.Node, options.RemotePrivateKey, this.logger, cancellationToken) is not { } node)
+            {// The runners get the options too, so check them before the start.
+                return;
+            }
+
             ClientConnection[] array;
             lock (this.syncObject)
             {
@@ -77,7 +83,7 @@ public class RemoteBenchControl
             async Task Process(int index, ClientConnection clientConnection)
             {
                 var service = clientConnection.GetService<IRemoteBenchRunner>();
-                var remoteNode = index == 0 ? null : options.Node;
+                var remoteNode = index == 0 ? null : node;
                 var remotePrivateKey = index == 0 ? null : options.RemotePrivateKey;
                 var result = await service.Start(options.Total, options.Concurrent, remoteNode, remotePrivateKey);
                 if (result == NetResult.Success)
@@ -155,13 +161,13 @@ public class RemoteBenchControl
             }
 
             // Send
-            if (string.IsNullOrEmpty(options.Node) ||
+            if (string.IsNullOrEmpty(node) ||
                 await this.fileLogger.FlushAndGetPath(this.logger) is null)
             {// The upload was not requested, or there is nothing to send.
                 return;
             }
 
-            var result = await RemoteDataHelper.SendLog(this.netTerminal, this.fileLogger, options.Node, options.RemotePrivateKey, "RemoteBench.Server.txt");
+            var result = await RemoteDataHelper.SendLog(this.netTerminal, this.fileLogger, node, options.RemotePrivateKey, "RemoteBench.Server.txt");
             if (result != NetResult.Success)
             {
                 this.logger.GetWriter(LogLevel.Error)?.Write(Hashed.Error.Save, "RemoteBench.Server.txt", HashedString.FromEnum(result));

@@ -1,5 +1,7 @@
 // Copyright (c) All contributors. All rights reserved. Licensed under the MIT license.
 
+using System.Collections.Concurrent;
+using System.Net;
 using System.Security.Cryptography;
 using Arc.Crypto;
 using Arc.Unit;
@@ -10,6 +12,7 @@ using Lp.Subcommands;
 using Microsoft.Extensions.DependencyInjection;
 using Netsphere;
 using Netsphere.Crypto;
+using Netsphere.Interfaces;
 using Tinyhand;
 using Xunit;
 using xUnitTest.Lp;
@@ -17,7 +20,7 @@ using xUnitTest.Lp;
 namespace xUnitTest;
 
 /// <summary>
-/// Tests <see cref="RemoteBenchControl"/>: the records of the runners are aggregated, also if a runner fails, is disconnected or reports too late.
+/// Tests <see cref="RemoteBenchControl"/>: the records of the runners are aggregated, also if a runner fails, is disconnected or reports too late, and the log is only sent to the specified node.
 /// </summary>
 [Collection(LpFixtureCollection.Name)]
 public class RemoteBenchControlTest : IClassFixture<LpNetworkFixture>
@@ -26,6 +29,7 @@ public class RemoteBenchControlTest : IClassFixture<LpNetworkFixture>
 
     private readonly LpNetworkFixture fixture;
     private readonly RemoteBenchControl control;
+    private readonly NetNode clientNode; // Receives the uploads.
     private int position; // The log of the test starts here.
 
     public RemoteBenchControlTest(LpNetworkFixture fixture)
@@ -33,6 +37,7 @@ public class RemoteBenchControlTest : IClassFixture<LpNetworkFixture>
         this.fixture = fixture;
         this.control = fixture.ServiceProvider.GetRequiredService<RemoteBenchControl>();
         this.control.CheckInterval = TimeSpan.FromMilliseconds(10);
+        this.clientNode = new(new NetAddress(IPAddress.Loopback, (ushort)fixture.Client.Port), fixture.Client.NodePublicKey);
     }
 
     [Fact]
@@ -162,6 +167,42 @@ public class RemoteBenchControlTest : IClassFixture<LpNetworkFixture>
         }
     }
 
+    [Theory]
+    [InlineData("typo", null)]
+    [InlineData(null, "typo")]
+    public async Task AnInvalidUploadOptionIsNotReplacedByTheEnvironment(string? node, string? remotePrivateKey)
+    {// Neither here nor by the runners, which also get the options.
+        var clientNode = this.clientNode.ToString();
+        var seedKey = SeedKey.NewSignature().UnsafeToString();
+        using var environment = new RemoteEnvironmentScope(clientNode, seedKey);
+        using var connection = await this.Register();
+
+        var error = node is null ? HashedString.Get(Hashed.Error.InvalidPrivateKey) : HashedString.Get(Hashed.Error.Connect, node);
+        var log = await this.RunAndUpload(connection, new() { Node = node ?? clientNode, RemotePrivateKey = remotePrivateKey ?? seedKey, });
+        Assert.Empty(RemoteDataStub.Lengths);
+        Assert.EndsWith($"[ERR {nameof(RemoteBenchControl)}] {error}", log);
+        Assert.DoesNotContain("Start: ", log);
+
+        await this.Run(new() { Total = TestBenchRunner.NoReport, }, () => this.WaitForLog("Start: ")); // The runner is still registered.
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task TheLogIsUploadedToTheResolvedNode(bool onlyAddress)
+    {
+        using var environment = new RemoteEnvironmentScope("typo", null);
+        using var connection1 = await this.Register();
+        using var connection2 = await this.Register();
+        TestBenchRunner.RemoteNodes.Clear();
+
+        var node = this.clientNode;
+        var log = await this.RunAndUpload(connection1, new() { Node = onlyAddress ? node.Address.ToString() : node.ToString(), RemotePrivateKey = SeedKey.NewSignature().UnsafeToString(), }, connection2);
+        Assert.DoesNotContain("[ERR", log);
+        Assert.Equal(("RemoteBench.Server.txt", 4), Assert.Single(RemoteDataStub.Lengths.Select(x => (x.Key, x.Value))));
+        await Polling.WaitFor(() => TestBenchRunner.RemoteNodes.Contains(node.ToString())); // The second runner uploads its log to the same node.
+    }
+
     [Fact]
     public async Task ARunnerNeedsATokenOfItsConnection()
     {
@@ -226,6 +267,43 @@ public class RemoteBenchControlTest : IClassFixture<LpNetworkFixture>
         return await this.ReadLog();
     }
 
+    private async Task<string> RunAndUpload(ClientConnection connection, RemoteBenchOptions options, ClientConnection? connection2 = null)
+    {// Runs until the end, with a network log of four bytes, and returns the log. The client receives the upload.
+        this.fixture.ClientContext.ServiceProvider.GetRequiredService<NetBase>().AllowUnsafeConnection = true; // The client reveals its public key.
+        this.fixture.ClientContext.ServiceProvider.GetRequiredService<NetUnit>().Services.EnableNetService<IRemoteData>();
+        RemoteDataStub.Lengths.Clear();
+        RemoteDataStub.OnPut = _ => NetResult.Success;
+        RemoteDataStub.OnUpdateAgreement = () => NetResult.Success;
+
+        var path = this.fixture.ServiceProvider.GetRequiredService<FileLogOutput<NetsphereLoggerOptions>>().GetCurrentPath();
+        Directory.CreateDirectory(Path.GetDirectoryName(path)!);
+        File.WriteAllText(path, "Previous");
+        try
+        {
+            return await this.fixture.ReadLog(async () =>
+            {
+                var task = this.control.Start(options with { Total = TestBenchRunner.NoReport, }, TestContext.Current.CancellationToken);
+                Assert.NotNull(task);
+                await Polling.WaitFor(() => task.IsCompleted || !File.Exists(path)); // The previous log is deleted at the start.
+                if (!task.IsCompleted)
+                {
+                    File.WriteAllText(path, "Test");
+                    await connection.GetService<IRemoteBenchHost>().Report(new());
+                    if (connection2 is not null)
+                    {
+                        await connection2.GetService<IRemoteBenchHost>().Report(new());
+                    }
+                }
+
+                await task.WaitAsync(Timeout, TestContext.Current.CancellationToken);
+            });
+        }
+        finally
+        {
+            File.Delete(path);
+        }
+    }
+
     private async Task<string> ReadLog()
         => (await this.fixture.ReadLog())[this.position..];
 
@@ -270,8 +348,11 @@ public class TestBenchRunner : IRemoteBenchRunner
 
     public static int StartCount => startCount;
 
+    public static ConcurrentBag<string?> RemoteNodes { get; } = new();
+
     async Task<NetResult> IRemoteBenchRunner.Start(int total, int concurrent, string? remoteNode, string? remotePrivateKey)
     {
+        RemoteNodes.Add(remoteNode);
         if (total == NoReport)
         {
             return NetResult.Success;

@@ -126,13 +126,13 @@ public abstract partial class Evidence
 
     public string ToString(IConversionOptions? conversionOptions)
     {
-        if (this.BaseProof.TryGetCredit(out var credit))
+        if (this.BaseProof?.TryGetCredit(out var credit) == true)
         {
             return $"{{{this.BaseProof.ToString(conversionOptions)}}}{credit.Mergers.ToMergerString(conversionOptions)}";
         }
         else
         {
-            return $"{{ {this.BaseProof.ToString(conversionOptions)} }}";
+            return $"{{ {this.BaseProof?.ToString(conversionOptions)} }}"; // A received evidence can lack its proof.
         }
     }
 

@@ -105,6 +105,7 @@ public class MergerServiceTest : IClassFixture<LpNetworkFixture>
         Assert.Equal(this.merger.PublicKey, await administratorService.GetMergerKey());
         Assert.Equal(T3csResult.Success, await administratorService.CreateCredit(creditIdentity));
         Assert.Equal(creditIdentity, (await this.merger.GetEquityCredit(credit))?.CreditIdentity);
+        Assert.Equal(T3csResult.NotSupported, await administratorService.AssignDomain(domain)); // Not implemented yet
 
         async Task AssertRefused()
         {

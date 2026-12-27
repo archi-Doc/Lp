@@ -18,6 +18,11 @@ public partial interface IMergerAdministration : INetService
 
     Task<SignaturePublicKey> GetMergerKey();
 
+    /// <summary>
+    /// Not implemented yet. The method ignores the domain.
+    /// </summary>
+    /// <param name="domainAssignment">The domain to be assigned to the merger.</param>
+    /// <returns><see cref="T3csResult.NotSupported"/>, or <see cref="T3csResult.NotAuthenticated"/> without an authentication.</returns>
     Task<T3csResult> AssignDomain(DomainAssignment domainAssignment);
 }
 
@@ -80,6 +85,6 @@ public class MergerAdministrationAgent : IMergerAdministration
             return Task.FromResult(T3csResult.NotAuthenticated);
         }
 
-        return Task.FromResult(T3csResult.Success);
+        return Task.FromResult(T3csResult.NotSupported);
     }
 }

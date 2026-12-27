@@ -66,11 +66,11 @@ public static class SeedKeyExtensions
     /// <param name="evidence">The evidence to be signed.</param>
     /// <param name="mergerIndex">The index of the merger in the credit of the proof.</param>
     /// <returns><see langword="true"/> if the evidence has the signature of the merger for its current content;<br/>
-    /// <see langword="false"/> if the proof has no credit, the key does not belong to that merger, or a preceding merger has not signed yet.</returns>
+    /// <see langword="false"/> if there is no proof or it has no credit, the key does not belong to that merger, or a preceding merger has not signed yet.</returns>
     public static bool TrySign(this SeedKey seedKey, Evidence evidence, int mergerIndex)
     {
-        if (!evidence.BaseProof.TryGetCredit(out var credit))
-        {
+        if (evidence.BaseProof is null || !evidence.BaseProof.TryGetCredit(out var credit))
+        {// A received evidence can lack its proof.
             return false;
         }
 
@@ -118,8 +118,8 @@ public static class SeedKeyExtensions
     /// <returns><see langword="true"/> if the evidence has the signature of the merger for its current content; otherwise, <see langword="false"/>.</returns>
     public static bool TrySign(this SeedKey seedKey, Evidence evidence)
     {
-        if (!evidence.BaseProof.TryGetCredit(out var credit))
-        {
+        if (evidence.BaseProof is null || !evidence.BaseProof.TryGetCredit(out var credit))
+        {// A received evidence can lack its proof.
             return false;
         }
 
