@@ -676,38 +676,10 @@ public class LpUnit
 
     public async Task PrepareMaster(UnitContext context)
     {
-        var key = this.LpBase.Options.MasterKey;
-        if (!string.IsNullOrEmpty(key))
+        // LpOptions.ToNetOptions() has already derived the codes, unless the master key was set after the unit had been built.
+        if (!this.LpBase.Options.PrepareMasterKey())
         {
-            if (!MasterKey.TryParse(key, out var masterKey, out _))
-            {
-                this.logger?.GetWriter(LogLevel.Error)?.Write(Hashed.Error.InvalidMasterKey);
-                return;
-            }
-
-            if (string.IsNullOrEmpty(this.LpBase.Options.NodeSecretKey))
-            {
-                (_, var seedKey) = masterKey.CreateSeedKey(MasterKey.Kind.Node);
-                this.LpBase.Options.NodeSecretKey = seedKey.UnsafeToString();
-            }
-
-            if (string.IsNullOrEmpty(this.LpBase.Options.MergerCode))
-            {
-                (_, var seedKey) = masterKey.CreateSeedKey(MasterKey.Kind.Merger);
-                this.LpBase.Options.MergerCode = seedKey.UnsafeToString();
-            }
-
-            if (string.IsNullOrEmpty(this.LpBase.Options.RelayMergerCode))
-            {
-                (_, var seedKey) = masterKey.CreateSeedKey(MasterKey.Kind.RelayMerger);
-                this.LpBase.Options.RelayMergerCode = seedKey.UnsafeToString();
-            }
-
-            if (string.IsNullOrEmpty(this.LpBase.Options.LinkerCode))
-            {
-                (_, var seedKey) = masterKey.CreateSeedKey(MasterKey.Kind.Linker);
-                this.LpBase.Options.LinkerCode = seedKey.UnsafeToString();
-            }
+            this.logger?.GetWriter(LogLevel.Error)?.Write(Hashed.Error.InvalidMasterKey);
         }
     }
 

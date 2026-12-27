@@ -105,7 +105,11 @@ public partial record LpOptions
         };
     }
 
-    private void PrepareMasterKey()
+    /// <summary>
+    /// Derives the codes that are not specified (node, merger, relay merger and linker) from <see cref="MasterKey"/>.
+    /// </summary>
+    /// <returns><see langword="false"/> if the master key is specified but invalid; otherwise, <see langword="true"/>.</returns>
+    internal bool PrepareMasterKey()
     {
         var key = this.MasterKey;
         if (!string.IsNullOrEmpty(key))
@@ -113,7 +117,7 @@ public partial record LpOptions
             if (!Lp.Services.MasterKey.TryParse(key, out var masterKey, out _))
             {
                 // this.logger?.GetWriter(LogLevel.Error)?.Write(Hashed.Error.InvalidMasterKey);
-                return;
+                return false;
             }
 
             if (string.IsNullOrEmpty(this.NodeSecretKey))
@@ -140,5 +144,7 @@ public partial record LpOptions
                 this.LinkerCode = seedKey.UnsafeToString();
             }
         }
+
+        return true;
     }
 }

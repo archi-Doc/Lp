@@ -1,5 +1,6 @@
 // Copyright (c) All contributors. All rights reserved. Licensed under the MIT license.
 
+using Arc;
 using Arc.Threading;
 using Arc.Unit;
 using BigMachines;
@@ -84,6 +85,36 @@ public sealed class ProductRunTest : IDisposable
     }
 
     [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task TheKeysAreDerivedFromTheMasterKey(bool setAfterTheBuild)
+    {
+        var masterKey = MasterKey.New();
+        this.options.MasterKey = setAfterTheBuild ? string.Empty : masterKey.ConvertToString();
+        var product = this.Build(context => AddUnit<CanceledUnit>(context));
+        var options = product.Context.ServiceProvider.GetRequiredService<LpBase>().Options;
+        Assert.Equal(setAfterTheBuild, string.IsNullOrEmpty(options.MergerCode));
+        options.MasterKey = masterKey.ConvertToString();
+        await this.Run(product);
+
+        Assert.Equal(SeedKeyOf(MasterKey.Kind.Node).UnsafeToString(), options.NodeSecretKey);
+        Assert.Equal(SeedKeyOf(MasterKey.Kind.Merger), product.Context.ServiceProvider.GetRequiredService<Merger>().SeedKey);
+        Assert.Equal(SeedKeyOf(MasterKey.Kind.RelayMerger), product.Context.ServiceProvider.GetRequiredService<RelayMerger>().SeedKey);
+        Assert.Equal(SeedKeyOf(MasterKey.Kind.Linker), product.Context.ServiceProvider.GetRequiredService<Linker>().SeedKey);
+        Assert.DoesNotContain(HashedString.Get(Hashed.Error.InvalidMasterKey), this.ReadLog());
+
+        SeedKey SeedKeyOf(MasterKey.Kind kind) => masterKey.CreateSeedKey(kind).SeedKey;
+    }
+
+    [Fact]
+    public async Task AnInvalidMasterKeyIsReported()
+    {
+        this.options.MasterKey = "invalid";
+        await this.Run(context => AddUnit<CanceledUnit>(context));
+        Assert.Contains(HashedString.Get(Hashed.Error.InvalidMasterKey), this.ReadLog());
+    }
+
+    [Theory]
     [InlineData(nameof(IUnitPersistable.LoadAsync))]
     [InlineData(nameof(IUnitPersistable.SaveAsync))]
     public async Task TheProcessEndsAfterAFailureOfTheData(string method)
@@ -130,9 +161,14 @@ public sealed class ProductRunTest : IDisposable
         context.RegisterInstanceCreation<TUnit>();
     }
 
-    private async Task<UnitContext> Run(Action<IUnitConfigurationContext> configure)
+    private LpUnit.Product Build(Action<IUnitConfigurationContext> configure)
+        => TestUnit.CreateBuilder(this.options).Configure(configure).Build();
+
+    private Task<UnitContext> Run(Action<IUnitConfigurationContext> configure)
+        => this.Run(this.Build(configure));
+
+    private async Task<UnitContext> Run(LpUnit.Product product)
     {
-        var product = TestUnit.CreateBuilder(this.options).Configure(configure).Build();
         await product.Run(this.options).WaitAsync(Timeout, TestContext.Current.CancellationToken);
         Assert.True(await product.Context.ExecutionRoot.WaitForTerminationAsync(Timeout, TerminationOptions.IncludeIndependent, TestContext.Current.CancellationToken));
         return product.Context;
@@ -156,6 +192,17 @@ public sealed class ProductRunTest : IDisposable
 
         async Task IUnitPreparable.PrepareAsync(UnitContext unitContext, CancellationToken cancellationToken)
             => throw new InvalidOperationException("The reason of the failure");
+    }
+
+    private class CanceledUnit : UnitBase, IUnitPreparable
+    {// Ends the startup after the keys have been prepared. The vault is saved.
+        public CanceledUnit(UnitContext context)
+            : base(context)
+        {
+        }
+
+        async Task IUnitPreparable.PrepareAsync(UnitContext unitContext, CancellationToken cancellationToken)
+            => throw new PanicException();
     }
 
     private class AuthorityUnit : UnitBase, IUnitPreparable
