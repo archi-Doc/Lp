@@ -234,6 +234,24 @@ public sealed class VaultControlTest : IClassFixture<LpFixture>, IDisposable
         Assert.Empty(Directory.GetFiles(targetDirectory));
     }
 
+    [Theory]
+    [InlineData("Link/Vault.th", "../Keys/Keys.th")] // The target is 'Disk/Keys/Keys.th'.
+    [InlineData("Vault.th", "Keys/Keys.th.")] // Windows removes the last dot from a path, but not from the target of a link.
+    public async Task AMissingTargetIsNotReplacedByTheFileAtThePathOfTheLink(string path, string target)
+    {
+        var otherFile = Path.Combine(this.directory, "Keys", "Keys.th");
+        await this.CreateVault(otherFile, "Key1");
+        var linkedDirectory = Directory.CreateDirectory(Path.Combine(this.directory, "Disk", "Data")).FullName;
+        CreateLink(Path.Combine(this.directory, "Link"), linkedDirectory);
+        var vaultPath = Path.Combine(this.directory, path);
+        CreateLink(vaultPath, target.Replace('/', Path.DirectorySeparatorChar));
+        Assert.ThrowsAny<IOException>(() => File.ReadAllBytes(vaultPath));
+
+        var control = this.CreateVaultControl(new ScriptedUserInterfaceService(), vaultPath, "Data", "pass");
+        control.RetryInterval = ShortInterval;
+        await Assert.ThrowsAsync<PanicException>(control.LoadAsync);
+    }
+
     [Fact]
     public async Task OnlyAChangeIsWritten()
     {// The salt is random, so the file is only equal if it has not been written again.

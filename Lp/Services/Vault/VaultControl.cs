@@ -269,7 +269,7 @@ public partial class VaultControl
     /// without it, <see cref="File.ResolveLinkTarget(string, bool)"/> returns a wrong path.
     /// </summary>
     /// <param name="fullPath">The full path of the link.</param>
-    /// <returns>The path of the target without the prefix.</returns>
+    /// <returns>The path of the target without the prefix, or <see langword="null"/> if the target is missing.</returns>
     private static string? GetFinalPath(string fullPath)
     {
         const string Prefix = @"\\?\";
@@ -281,12 +281,17 @@ public partial class VaultControl
         }
 
         var target = File.ResolveLinkTarget(fullPath, true)?.FullName;
-        if (target?.StartsWith(SharePrefix, StringComparison.Ordinal) == true)
+        if (!File.Exists(target))
+        {// Check it with the prefix: if the target is missing, the path contains the text of the link (e.g. with '..' or '/'), which could refer to another file without the prefix.
+            return null;
+        }
+
+        if (target.StartsWith(SharePrefix, StringComparison.Ordinal))
         {
             return @"\\" + target[SharePrefix.Length..];
         }
 
-        return target?.StartsWith(Prefix, StringComparison.Ordinal) == true ? target[Prefix.Length..] : target;
+        return target.StartsWith(Prefix, StringComparison.Ordinal) ? target[Prefix.Length..] : target;
     }
 
     /// <summary>
