@@ -48,17 +48,8 @@ internal class RemoteDataSubcommand : ISimpleCommand<RemoteDataOptions>
             var result = await sendStream.CompleteSendAndReceive(cancellationToken);
             this.LogResult(result, "RemoteData.data", sendStream.SentLength);
 
-            if (this.fileLogger is null)
+            if (await this.fileLogger.FlushAndGetPath(this.logger) is not { } path)
             {
-                return;
-            }
-
-            await this.fileLogger.FlushAsync(false);
-
-            var path = this.fileLogger.GetCurrentPath();
-            if (!File.Exists(path))
-            {// The network log is disabled, or nothing has been logged since the reset.
-                this.logger.GetWriter(LogLevel.Warning)?.Write(Hashed.Error.NoNetworkLog);
                 return;
             }
 
