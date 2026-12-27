@@ -3,6 +3,7 @@
 using Arc.Unit;
 using CrystalData;
 using Lp;
+using Lp.Services;
 using Lp.Subcommands.MergerRemote;
 using Lp.T3cs;
 using Microsoft.Extensions.DependencyInjection;
@@ -80,6 +81,29 @@ public class MergerSubcommandTest : IClassFixture<LpNetworkFixture>
             Assert.Contains(expected, await this.fixture.ReadLog());
         }
     }
+
+    [Fact]
+    public async Task TheDogmaServiceDistinguishesTheReasonOfAFailure()
+    {// LpDogmaHelper.TryConnect logs the text of this result. It cannot be called here, because it needs the Lp key.
+        var services = this.fixture.ServiceProvider.GetRequiredService<NetUnit>().Services;
+        Assert.Equal(NetResult.NoNetService, await Authenticate());
+
+        services.EnableNetService<LpDogmaNetService>();
+        Assert.Equal(NetResult.NotAuthenticated, await Authenticate());
+        services.DisableService<LpDogmaNetService>();
+
+        async Task<NetResult> Authenticate()
+        {
+            using var connection = await this.fixture.Client.Connect(this.fixture.ServerNode, Connection.ConnectMode.NoReuse);
+            Assert.NotNull(connection);
+            var r = await connection.GetService<LpDogmaNetService>().Authenticate(AuthenticationToken.CreateAndSign(SeedKey.NewSignature(), connection));
+            return r.Result;
+        }
+    }
+
+    [Fact]
+    public void EveryNetResultHasAText()
+        => Assert.All(Enum.GetValues<NetResult>(), x => Assert.NotEqual(HashedString.NotFoundMessage, HashedString.FromEnum(x)));
 
     private RobustConnection Create(RobustConnection.AuthenticationDelegate authenticationDelegate)
         => new RobustConnection.Factory(this.fixture.Client).Create(this.fixture.ServerNode, authenticationDelegate);
