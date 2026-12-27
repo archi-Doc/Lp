@@ -122,7 +122,7 @@ public record NewVaultOptions
     [SimpleOption("Name", Description = "Vault name", IsRequired = true)]
     public string Name { get; init; } = string.Empty;
 
-    [SimpleOption("Kind", Description = "Kind [string, encryption, signature]")]
+    [SimpleOption("Kind", Description = "Kind [String, EncryptionKey, SignatureKey]")]
     public VaultKind Kind { get; init; } = VaultKind.SignatureKey;
 
     [SimpleOption("Plaintext", Description = "Plaintext")]

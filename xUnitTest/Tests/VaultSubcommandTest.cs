@@ -1,10 +1,12 @@
 // Copyright (c) All contributors. All rights reserved. Licensed under the MIT license.
 
+using System.Reflection;
 using Lp;
 using Lp.Services;
 using Lp.Subcommands.VaultCommand;
 using Microsoft.Extensions.DependencyInjection;
 using Netsphere.Crypto;
+using SimpleCommandLine;
 using Tinyhand;
 using Xunit;
 using xUnitTest.Lp;
@@ -43,6 +45,14 @@ public class VaultSubcommandTest : IClassFixture<LpFixture>
 
         int Count(string log)
             => log.Split(error).Length - 1;
+    }
+
+    [Fact]
+    public void TheDescriptionOfTheKindNamesTheAcceptedValues()
+    {
+        var description = typeof(NewVaultOptions).GetProperty(nameof(NewVaultOptions.Kind))!.GetCustomAttribute<SimpleOptionAttribute>()!.Description!;
+        var start = description.IndexOf('[') + 1;
+        Assert.Equal(Enum.GetNames<VaultKind>(), description[start..description.IndexOf(']')].Split(", "));
     }
 
     [Fact]
