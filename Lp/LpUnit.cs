@@ -243,7 +243,7 @@ public class LpUnit
         /// Joins the arguments of <c>Main</c> into a command line for <see cref="UnitBuilder{TProduct}.Build(string)"/>, so that other options can be appended as text.<br/>
         /// The shell has already removed the quotes, so a value that the parser would split or change is enclosed in quotes again.
         /// </summary>
-        /// <param name="args">The arguments. One that starts with <c>-</c> is an option name, unless it contains whitespace or a double quote.</param>
+        /// <param name="args">The arguments. One that starts with <c>-</c> is an option name, unless a digit or <c>.</c> follows, or it contains whitespace or a double quote.</param>
         /// <returns>The command line. A newline in a value is read as a space.</returns>
         public static string JoinArguments(string[] args)
         {
@@ -255,7 +255,7 @@ public class LpUnit
                     sb.Append(' ');
                 }
 
-                var separators = x.StartsWith('-') ? "\"" : "\"',|{}";
+                var separators = SimpleParserHelper.IsOptionName(x) ? "\"" : "\"',|{}";
                 if (x.Length > 0 && !x.Any(y => char.IsWhiteSpace(y) || separators.Contains(y)))
                 {
                     sb.Append(x);

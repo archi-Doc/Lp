@@ -97,6 +97,9 @@ public sealed class LpOptionsTest : IDisposable
     [InlineData("C:\\My data\\")]
     [InlineData("\"a\" \\")]
     [InlineData("-a b")]
+    [InlineData("-5p|w")]
+    [InlineData("-5,3")]
+    [InlineData("-.5{")]
     [InlineData("")]
     public async Task AnElementOfTheArgumentsIsOneValue(string value)
     {
