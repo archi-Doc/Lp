@@ -128,7 +128,7 @@ public sealed partial class MasterKey : IStringConvertible<MasterKey>
         }
 
         var seedphrase = Seedphrase.Create(array);
-        var seed = Seedphrase.TryGetSeed(seedphrase);
+        var seed = Seedphrase.GetSeed(seedphrase);
         var orientation = kind switch
         {
             Kind.Node => KeyOrientation.Encryption,

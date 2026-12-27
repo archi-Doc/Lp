@@ -76,7 +76,7 @@ public sealed partial class Vault
     public Vault? ParentVault { get; private set; }
 
     [IgnoreMember]
-    public bool ModifiedFlag { get; private set; } // Since encryption in Vault (Argon2id) is a resource-intensive process, a modification flag is used to ensure that a nested vault is encrypted only when changes are made.
+    public bool ModifiedFlag { get; private set; } // Since encryption in Vault (Argon2id) is a resource-intensive process, a modification flag is used to ensure that a vault is encrypted only when changes are made.
 
     [Key(0)]
     private OrderedMap<string, Item> nameToItem = new(StringComparer.InvariantCultureIgnoreCase);
@@ -94,6 +94,13 @@ public sealed partial class Vault
     public bool TryAdd<T>(string name, T obj, out VaultResult result)
         => this.TryAddByteArray(name, TinyhandSerializer.Serialize(obj), out result);
 
+    /// <summary>
+    /// Adds a byte array if no item has this name.
+    /// </summary>
+    /// <param name="name">The name of the item.</param>
+    /// <param name="byteArray">The data. The vault keeps the array itself, so do not change it afterwards.</param>
+    /// <param name="result">The result of the operation.</param>
+    /// <returns><see langword="true"/> if the byte array has been added.</returns>
     public bool TryAddByteArray(string name, byte[] byteArray, out VaultResult result)
     {
         using (this.lockObject.EnterScope())
@@ -117,6 +124,11 @@ public sealed partial class Vault
     public void Add<T>(string name, T obj)
         => this.AddByteArray(name, TinyhandSerializer.Serialize(obj));
 
+    /// <summary>
+    /// Adds a byte array, or replaces the item that has this name.
+    /// </summary>
+    /// <param name="name">The name of the item.</param>
+    /// <param name="byteArray">The data. The vault keeps the array itself, so do not change it afterwards.</param>
     public void AddByteArray(string name, byte[] byteArray)
     {
         using (this.lockObject.EnterScope())
@@ -151,6 +163,13 @@ public sealed partial class Vault
         return false;
     }
 
+    /// <summary>
+    /// Tries to get a byte array by name.
+    /// </summary>
+    /// <param name="name">The name of the item.</param>
+    /// <param name="byteArray">The data if successful. It is the array of the vault itself, so do not change it: unlike a change of an object, such a change is not noticed and may not be saved. Use <see cref="AddByteArray"/> to change the item.</param>
+    /// <param name="result">The result of the operation.</param>
+    /// <returns><see langword="true"/> if the byte array is found.</returns>
     public bool TryGetByteArray(string name, [MaybeNullWhen(false)] out byte[] byteArray, out VaultResult result)
     {
         using (this.lockObject.EnterScope())
@@ -538,6 +557,37 @@ public sealed partial class Vault
         }
     }
 
+    /// <summary>
+    /// Serializes and encrypts this vault if it, one of its objects or a vault below it has changed since the last call.<br/>
+    /// If the encryption fails, the vault remains modified, so the next save tries again.
+    /// </summary>
+    /// <param name="ciphertext">The encrypted vault, or <see langword="null"/> if nothing has changed.</param>
+    /// <returns><see langword="true"/> if the vault has changed.</returns>
+    internal bool TrySerializeModified([MaybeNullWhen(false)] out byte[] ciphertext)
+    {
+        using (this.lockObject.EnterScope())
+        {// A change waits until the flag has been reset, so it is not missed by the next save. The lock is recursive, and it is always taken from the parent to the child.
+            var plaintext = TinyhandSerializer.SerializeObject(this); // Sets the flag if an object or a nested vault has changed.
+            if (!this.ModifiedFlag)
+            {
+                ciphertext = default;
+                return false;
+            }
+
+            PasswordEncryption.Encrypt(plaintext, this.password, out ciphertext);
+            this.ResetModifiedFlag();
+            return true;
+        }
+    }
+
+    internal void Initialize(Vault? parentVault, string password)
+    {
+        this.ParentVault = parentVault;
+        this.password = password;
+    }
+
+    internal void SetModifiedFlag() => this.ModifiedFlag = true;
+
     [TinyhandOnSerializing]
     private void OnBeforeSerialize()
     {
@@ -598,35 +648,6 @@ public sealed partial class Vault
         }
     }
 
-    /// <summary>
-    /// Serializes and encrypts this nested vault if it, one of its objects or a vault below it has changed since the last call.<br/>
-    /// If the encryption fails, the vault remains modified, so the next save tries again.
-    /// </summary>
-    /// <param name="ciphertext">The encrypted vault, or <see langword="null"/> if nothing has changed.</param>
-    /// <returns><see langword="true"/> if the vault has changed.</returns>
-    private bool TrySerializeModified([MaybeNullWhen(false)] out byte[] ciphertext)
-    {
-        using (this.lockObject.EnterScope())
-        {// A change waits until the flag has been reset, so it is not missed by the next save. The lock is recursive, and it is always taken from the parent to the child.
-            var plaintext = TinyhandSerializer.SerializeObject(this); // Sets the flag if an object or a nested vault has changed.
-            if (!this.ModifiedFlag)
-            {
-                ciphertext = default;
-                return false;
-            }
-
-            PasswordEncryption.Encrypt(plaintext, this.password, out ciphertext);
-            this.ResetModifiedFlag();
-            return true;
-        }
-    }
-
-    private void Initialize(Vault? parentVault, string password)
-    {
-        this.ParentVault = parentVault;
-        this.password = password;
-    }
-
     private bool RemoveInternal(string name)
     {
         if (this.nameToItem.FindNode(name) is { } node)
@@ -646,8 +667,6 @@ public sealed partial class Vault
             return false;
         }
     }
-
-    private void SetModifiedFlag() => this.ModifiedFlag = true;
 
     private void ResetModifiedFlag() => this.ModifiedFlag = false;
 }

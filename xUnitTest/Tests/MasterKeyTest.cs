@@ -2,8 +2,10 @@
 
 using Arc;
 using Arc.Crypto;
+using Lp;
 using Lp.Data;
 using Lp.Services;
+using Netsphere.Crypto;
 using Xunit;
 
 namespace xUnitTest;
@@ -40,6 +42,18 @@ public class MasterKeyTest
             Assert.Equal(encoded, master.ConvertToString());
         });
         Assert.Equal(kinds.Length, expected.Distinct().Count());
+    }
+
+    [Fact]
+    public void TheSeedphraseRestoresTheKey()
+    {
+        var masterKey = MasterKey.New();
+        foreach (var kind in Enum.GetValues<MasterKey.Kind>())
+        {
+            (var seedphrase, var seedKey) = masterKey.CreateSeedKey(kind);
+            var orientation = kind == MasterKey.Kind.Node ? KeyOrientation.Encryption : KeyOrientation.Signature;
+            Assert.Equal(SeedKey.New(Seedphrase.TryGetSeed(seedphrase)!, orientation).UnsafeToString(), seedKey.UnsafeToString());
+        }
     }
 
     [Theory]

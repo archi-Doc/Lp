@@ -167,6 +167,57 @@ public sealed class VaultControlTest : IClassFixture<LpFixture>, IDisposable
     }
 
     [Fact]
+    public async Task OnlyAChangeIsWritten()
+    {// The salt is random, so the file is only equal if it has not been written again.
+        var vaultPath = Path.Combine(this.directory, "Vault.th");
+        var control = this.CreateVaultControl(new ScriptedUserInterfaceService(), vaultPath, "Data", "pass");
+        await control.LoadAsync();
+        await AssertSave(true); // An empty vault is also saved.
+
+        control.Root.AddByteArray("Bytes", [1]);
+        control.Root.AddObject("Object", new ThrowingVaultObject() { Value = 1, });
+        control.Root.AddVault("Child", out var child);
+        child.SetPassword("child");
+        await AssertSave(true);
+        await AssertSave(false);
+
+        // The next start
+        control = this.CreateVaultControl(new ScriptedUserInterfaceService(), vaultPath, "Data", "pass");
+        await control.LoadAsync();
+        await AssertSave(false);
+        Assert.True(control.Root.TryGetObject<ThrowingVaultObject>("Object", out var obj, out _));
+        Assert.True(control.Root.TryGetVault("Child", "child", out child, out _));
+        await AssertSave(false);
+
+        obj.Value = 2;
+        await AssertSave(true);
+        child.AddByteArray("Bytes", [1]);
+        await AssertSave(true);
+        control.Root.Remove("Bytes");
+        await AssertSave(true);
+        control.Root.SetPassword("pass2");
+        await AssertSave(true);
+        File.Delete(vaultPath);
+        await AssertSave(true);
+
+        control = this.CreateVaultControl(new ScriptedUserInterfaceService(), vaultPath, "Data", "pass2");
+        await control.LoadAsync();
+        Assert.Equal(["Child", "Object"], control.Root.GetNames());
+        Assert.True(control.Root.TryGetObject<ThrowingVaultObject>("Object", out obj, out _));
+        Assert.Equal(2, obj.Value);
+        Assert.True(control.Root.TryGetVault("Child", "child", out child, out _));
+        Assert.True(child.Contains("Bytes"));
+
+        async Task AssertSave(bool written)
+        {
+            var before = File.Exists(vaultPath) ? await File.ReadAllBytesAsync(vaultPath, TestContext.Current.CancellationToken) : [];
+            await control.SaveAsync();
+            var after = await File.ReadAllBytesAsync(vaultPath, TestContext.Current.CancellationToken);
+            Assert.Equal(written, !before.AsSpan().SequenceEqual(after));
+        }
+    }
+
+    [Fact]
     public async Task ParallelSavesWriteEveryChange()
     {
         var vaultPath = Path.Combine(this.directory, "Vault.th");
@@ -425,6 +476,21 @@ public sealed class VaultControlTest : IClassFixture<LpFixture>, IDisposable
         await control.SaveAsync();
         Assert.Equal([vaultPath], Directory.GetFiles(this.directory)); // The process has removed the key itself, so it is not preserved.
         Assert.Equal(["Key1", "Key3"], await this.ReadNames(vaultPath));
+    }
+
+    [Fact]
+    public async Task AFailedSaveIsRepeatedWithoutAnotherChange()
+    {
+        var vaultPath = Path.Combine(this.directory, "Vault.th");
+        var control = await this.CreateVault(vaultPath, "Key1");
+        control.Root.AddByteArray("Key2", [2]);
+        Directory.CreateDirectory(vaultPath + ".lock"); // The save fails before it writes a file.
+        await control.SaveAsync();
+        Assert.Equal(["Key1"], await this.ReadNames(vaultPath));
+
+        Directory.Delete(vaultPath + ".lock");
+        await control.SaveAsync();
+        Assert.Equal(["Key1", "Key2"], await this.ReadNames(vaultPath));
     }
 
     [Fact]
