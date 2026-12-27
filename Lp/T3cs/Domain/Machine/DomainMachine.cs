@@ -54,7 +54,14 @@ public partial class DomainMachine : Machine<ulong>
             return StateResult.Terminate;
         }
 
-        await this.domainData.MaintainRoot(this.CancellationToken);
+        try
+        {
+            await this.domainData.MaintainRoot(this.CancellationToken);
+        }
+        catch (IOException e)
+        {// The credit cannot be read at the moment. An exception that leaves this method would terminate the machine, so try again at the next run.
+            this.logger.GetWriter(LogLevel.Error)?.Write(Hashed.Error.Unexpected, e);
+        }
 
         this.TimeUntilRun = TimeSpan.FromSeconds(5);
         return StateResult.Continue;

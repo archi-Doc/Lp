@@ -80,6 +80,43 @@ public class MachineBehaviorTest : IClassFixture<LpNetworkFixture>
     }
 
     [Fact]
+    public async Task TheRootTriesAgainIfItsCreditCannotBeRead()
+    {// For example, a backup or an antivirus program is using the file.
+        var domainControl = this.fixture.ServiceProvider.GetRequiredService<DomainControl>();
+        var seedKey = SeedKey.NewSignature();
+        var publicKey = seedKey.GetSignaturePublicKey();
+        var assignment = TestDomain.Create("unreadable", seedKey, seedKey.UnsafeToString());
+        Assert.Equal(T3csResult.Success, await domainControl.AddDomain(assignment, cancellationToken: TestContext.Current.CancellationToken));
+        Assert.True(this.bigMachine.DomainMachine.TryGet(assignment.GetDomainHash(), out var machine));
+        await machine.RunAsync(); // Root
+        await machine.RunAsync(); // Creates the credit.
+
+        var creditPoints = this.fixture.ServiceProvider.GetRequiredService<CreditPoint.GoshujinClass>();
+        var credit = new CreditIdentity(default, publicKey, [publicKey]).ToCredit()!;
+        Assert.True(await creditPoints.GetObject(credit)!.StoreData(Tinyhand.StoreMode.ForceRelease));
+        GetEquityCredit(domainControl.GetDomainData(assignment.GetDomainHash())!) = default; // After a restart, the credit has not been loaded.
+
+        var files = Directory.GetFiles(Path.Combine(this.fixture.DataDirectory, "Storage"), "*", SearchOption.AllDirectories)
+            .Select(x => new FileStream(x, FileMode.Open, FileAccess.Read, FileShare.None)).ToArray();
+        try
+        {
+            await machine.RunAsync();
+        }
+        finally
+        {
+            Array.ForEach(files, x => x.Dispose());
+        }
+
+        Assert.True(this.bigMachine.DomainMachine.TryGet(assignment.GetDomainHash(), out _));
+        Assert.Contains(nameof(IOException), await this.fixture.ReadLog());
+        Assert.Null(GetEquityCredit(domainControl.GetDomainData(assignment.GetDomainHash())!));
+
+        await machine.RunAsync();
+        Assert.NotNull(GetEquityCredit(domainControl.GetDomainData(assignment.GetDomainHash())!));
+        Assert.True(domainControl.TryRemoveDomain(assignment.GetDomainHash()));
+    }
+
+    [Fact]
     public async Task AMachineWithoutItsDomainTerminates()
     {
         var machine = this.bigMachine.DomainMachine.GetOrCreate(1);
