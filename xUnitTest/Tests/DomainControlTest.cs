@@ -3,6 +3,7 @@
 using Lp;
 using Lp.Services;
 using Lp.T3cs;
+using Lp.T3cs.Domain;
 using Microsoft.Extensions.DependencyInjection;
 using Netsphere;
 using Netsphere.Crypto;
@@ -123,11 +124,44 @@ public class DomainControlTest : IClassFixture<LpFixture>
         Assert.Contains(HashedString.Get(Hashed.Domain.Invalid, "unsigned"), await this.fixture.ReadLog());
     }
 
+    [Fact]
+    public async Task TheCommandConfirmsTheDomain()
+    {// This node is not the root of the domain, so there is no other output.
+        var ui = new ScriptedUserInterfaceService();
+        var assignment = TestDomain.Create("command", SeedKey.NewSignature(), SeedKey.NewSignature().UnsafeToString());
+        await this.AddDomain(ui, assignment);
+        Assert.Equal(HashedString.Get(Hashed.Domain.Added, "command"), Assert.Single(ui.Lines));
+        Assert.True(this.domainControl.TryRemoveDomain(assignment.GetDomainHash()));
+    }
+
+    [Fact]
+    public async Task TheCommandRequiresACodeAndAValidCertificate()
+    {
+        var ui = new ScriptedUserInterfaceService();
+        var assignment = TestDomain.Create("command", SeedKey.NewSignature(), string.Empty);
+        await this.AddDomain(ui, assignment); // The parser accepts an empty code.
+        Assert.Equal(HashedString.Get(Hashed.Error.NoPrivateKey), Assert.Single(ui.Lines));
+        Assert.Null(this.domainControl.GetDomainData(assignment.GetDomainHash()));
+
+        ui.Lines.Clear();
+        assignment = CreateAssignment("command", SeedKey.NewSignature(), "missing-authority");
+        await this.AddDomain(ui, assignment);
+        Assert.Equal(HashedString.Get(Hashed.Subcommands.InvalidCertificateProof), Assert.Single(ui.Lines));
+        Assert.Null(this.domainControl.GetDomainData(assignment.GetDomainHash()));
+    }
+
     private static DomainAssignment CreateAssignment(string name, SeedKey seedKey, string code)
     {
         var publicKey = seedKey.GetSignaturePublicKey();
         var value = new Value(publicKey, 1, new Credit(default, [publicKey]));
         var proof = new CertificateProof(new MergedProof(value), new NetNode());
         return new DomainAssignment(name, code, proof);
+    }
+
+    private Task AddDomain(ScriptedUserInterfaceService ui, DomainAssignment assignment)
+    {
+        _ = this.fixture.ServiceProvider.GetRequiredService<LpUnit>(); // Creates the parser.
+        var command = ActivatorUtilities.CreateInstance<AddDomainSubcommand>(this.fixture.ServiceProvider, ui);
+        return command.Execute(new() { Name = assignment.Name, Code = assignment.Code, CertificateProof = assignment.CertificateProof, }, [], TestContext.Current.CancellationToken);
     }
 }

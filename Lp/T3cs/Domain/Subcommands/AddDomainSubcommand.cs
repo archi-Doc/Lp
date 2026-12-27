@@ -16,7 +16,7 @@ public class AddDomainSubcommand : ISimpleCommand<AddDomainSubcommand.Options>
         [SimpleOption("Name", Description = "Domain name", IsRequired = true)]
         public string Name { get; init; } = string.Empty;
 
-        [SimpleOption("Code", Description = "Domain name", IsRequired = true)]
+        [SimpleOption("Code", Description = LpConstants.CodeDescription, IsRequired = true)]
         public string Code { get; init; } = string.Empty;
 
         [SimpleOption("CertificateProof", Description = "", IsRequired = true)]
@@ -25,13 +25,11 @@ public class AddDomainSubcommand : ISimpleCommand<AddDomainSubcommand.Options>
 
     // private readonly ILogger logger;
     private readonly IUserInterfaceService userInterfaceService;
-    private readonly LpService lpService;
     private readonly DomainControl domainControl;
 
-    public AddDomainSubcommand(IUserInterfaceService userInterfaceService, LpService lpService, DomainControl domainControl, SimpleParser parser)
+    public AddDomainSubcommand(IUserInterfaceService userInterfaceService, DomainControl domainControl, SimpleParser parser)
     {
         this.userInterfaceService = userInterfaceService;
-        this.lpService = lpService;
         this.domainControl = domainControl;
 
         if (parser.TryGetOption(CommandName, OptionName, out var option))
@@ -42,9 +40,9 @@ public class AddDomainSubcommand : ISimpleCommand<AddDomainSubcommand.Options>
 
     public async Task Execute(Options options, string[] args, CancellationToken cancellationToken)
     {
-        var seedKey = await this.lpService.GetSeedKeyFromCode(options.Code, cancellationToken).ConfigureAwait(false);
-        if (seedKey is null)
-        {
+        if (string.IsNullOrEmpty(options.Code))
+        {// DomainControl would add the domain without its key.
+            this.userInterfaceService.WriteLineError(Hashed.Error.NoPrivateKey);
             return;
         }
 
@@ -56,5 +54,9 @@ public class AddDomainSubcommand : ISimpleCommand<AddDomainSubcommand.Options>
 
         var assignment = new DomainAssignment(options.Name, options.Code, options.CertificateProof);
         var result = await this.domainControl.AddDomain(assignment, true, cancellationToken).ConfigureAwait(false);
+        if (result == T3csResult.Success)
+        {// A failure has already been reported.
+            this.userInterfaceService.WriteLine(Hashed.Domain.Added, options.Name);
+        }
     }
 }
