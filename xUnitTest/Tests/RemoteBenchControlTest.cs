@@ -1,5 +1,7 @@
 // Copyright (c) All contributors. All rights reserved. Licensed under the MIT license.
 
+using System.Security.Cryptography;
+using Arc.Crypto;
 using Arc.Unit;
 using Lp;
 using Lp.Logging;
@@ -157,6 +159,51 @@ public class RemoteBenchControlTest : IClassFixture<LpNetworkFixture>
         }
     }
 
+    [Fact]
+    public async Task ARunnerNeedsATokenOfItsConnection()
+    {
+        using var connection1 = await this.Connect();
+        using var connection2 = await this.Connect();
+        var log = await this.fixture.ReadLog(async () =>
+        {
+            var service = connection1.GetService<IRemoteBenchHost>();
+            Assert.Equal(NetResult.NotAuthenticated, await service.ConnectBidirectionally(default));
+            Assert.Equal(NetResult.NotAuthenticated, await service.ConnectBidirectionally(this.CreateToken(connection2, connection2.Agreement)));
+        });
+
+        Assert.DoesNotContain("Registered(", log);
+    }
+
+    [Fact]
+    public async Task ALimitIsRaisedOnlyWithATokenOfTheConnection()
+    {
+        using var connection1 = await this.Connect();
+        using var connection2 = await this.Connect();
+        var service = connection1.GetService<IRemoteBenchHost>();
+        var length = connection1.Agreement.MaxStreamLength + 1;
+        var agreement = connection1.Agreement with { MaxStreamLength = length, };
+        Assert.Equal(NetResult.NotAuthenticated, await service.UpdateAgreement(this.CreateToken(connection2, agreement)));
+        Assert.Null(await service.GetHash(length));
+        Assert.Equal(NetResult.Success, await service.UpdateAgreement(this.CreateToken(connection1, agreement)));
+        Assert.NotNull(await service.GetHash(length));
+    }
+
+    [Fact]
+    public async Task TheReceivedDataIsReturnedOrHashed()
+    {
+        var data = RandomNumberGenerator.GetBytes(250_000); // The agent reads a stream in several parts.
+        using var connection = await this.Connect();
+        var service = connection.GetService<IRemoteBenchHost>();
+        Assert.Equal(data, await service.Pingpong(data));
+        Assert.Equal(FarmHash.Hash64(data), await service.GetHash(data));
+
+        var stream = await service.GetHash(data.Length);
+        Assert.NotNull(stream);
+        Assert.Equal(NetResult.Success, await stream.Send(data, TestContext.Current.CancellationToken));
+        var result = await stream.CompleteSendAndReceive(TestContext.Current.CancellationToken);
+        Assert.Equal((NetResult.Success, XxHash3.Hash64(data)), (result.Result, result.Value));
+    }
+
     private async Task<string> Run(RemoteBenchOptions options, Func<Task> action)
     {// Starts the runners, cancels the aggregation after the action, and returns the log.
         this.position = (await this.fixture.ReadLog()).Length;
@@ -184,14 +231,26 @@ public class RemoteBenchControlTest : IClassFixture<LpNetworkFixture>
 
     private async Task<ClientConnection> Register()
     {
-        var connection = await this.fixture.Client.Connect(this.fixture.ServerNode, Connection.ConnectMode.NoReuse);
-        Assert.NotNull(connection);
-        var token = new CertificateToken<ConnectionAgreement>(connection.Agreement with { EnableBidirectionalConnection = true, });
-        connection.SignWithSalt(token, SeedKey.NewSignature());
+        var connection = await this.Connect();
+        var token = this.CreateToken(connection, connection.Agreement with { EnableBidirectionalConnection = true, });
         var serverConnection = connection.PrepareBidirectionalConnection();
         serverConnection.GetContext().EnableNetService<IRemoteBenchRunner>();
         Assert.Equal(NetResult.Success, await connection.GetService<IRemoteBenchHost>().ConnectBidirectionally(token));
         return connection;
+    }
+
+    private async Task<ClientConnection> Connect()
+    {
+        var connection = await this.fixture.Client.Connect(this.fixture.ServerNode, Connection.ConnectMode.NoReuse);
+        Assert.NotNull(connection);
+        return connection;
+    }
+
+    private CertificateToken<ConnectionAgreement> CreateToken(ClientConnection connection, ConnectionAgreement agreement)
+    {
+        var token = new CertificateToken<ConnectionAgreement>(agreement);
+        connection.SignWithSalt(token, this.fixture.RemoteSeedKey);
+        return token;
     }
 }
 
